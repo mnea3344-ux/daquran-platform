@@ -612,9 +612,11 @@ body{font-size:16px; line-height:1.7; letter-spacing:0}
       </div>
       <div class="card">
         <h3>🤖 الذكاء الاصطناعي (اختياري)</h3>
-        <p class="mut">الصقي مفتاح Gemini API لتفعيل إجابات ذكاء اصطناعي حقيقية في المساعد. تُرسل إحصاءات إجمالية فقط — لا تُرسل أرقام هويات ولا جوالات أبداً. يُحفظ المفتاح على هذا الجهاز فقط. عند أي خطأ يعود المساعد للمحرك المحلي تلقائياً.</p>
+        <p class="mut">الصقي مفتاح Gemini API لتفعيل إجابات ذكاء اصطناعي حقيقية في المساعد. تُرسل إحصاءات إجمالية ودليل المراكز والدورات والمدرّسات (أسماء فقط) — لا تُرسل أرقام هويات ولا جوالات أبداً. يُحفظ المفتاح على هذا الجهاز فقط. إذا تعذّر الوصول للذكاء الاصطناعي يظهر تنبيه داخل المحادثة مع إجابة من البيانات المحلية.</p>
         <div class="field"><label>مفتاح ذكاء اصطناعي (اختياري) — Gemini API Key</label><input type="password" id="aiKey" placeholder="AIza..."></div>
         <button class="btn btn-gold" onclick="withLoading(this, saveAiKey)">حفظ المفتاح</button>
+        <button class="btn btn-ghost" id="aiTestBtn" onclick="withLoading(this, testAiKey)">🔍 اختبار المفتاح</button>
+        <p id="aiTestResult" style="margin-top:8px; display:none"></p>
         <hr style="border-color:var(--line); margin:18px 0">
         <h3>👥 المستخدمون</h3>
         <div id="usersBox"></div>
@@ -1945,33 +1947,78 @@ function localAnswer(raw) {
   }
   return 'أهلاً بك أستاذة منى 🌙 أستطيع الإجابة فوراً عن:\n• كم عاملة في [محافظة]؟\n• التوزيع حسب العقد أو النمط\n• مين مشرفة مركز [اسم المركز]؟\n• أكبر المراكز بعدد الطالبات\n• إجمالي الطالبات والمراكز والدورات\n• ابحث عن [اسم]\nجرّبي أحد الأسئلة الجاهزة بالأعلى.';
 }
+const AI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+function aiFailReason(status) {
+  if (status === 400 || status === 403) return 'المفتاح غير صالح أو غير مفعّل';
+  if (status === 429) return 'تم تجاوز حد الاستخدام المجاني مؤقتاً';
+  if (status === 404) return 'النموذج غير متاح لهذا المفتاح';
+  return 'خطأ غير متوقع من خدمة الذكاء الاصطناعي (HTTP ' + status + ')';
+}
+/* سياق آمن للذكاء الاصطناعي: إحصاءات + دليل مراكز + دورات + مدرّسات (أسماء فقط) — بلا هويات ولا جوالات إطلاقاً */
+function buildAiContext() {
+  const s = stats();
+  let ctx = 'إحصاءات إجمالية: إجمالي العاملات: ' + s.total + '، المراكز: ' + s.centers + '، إجمالي الطالبات: ' + s.students +
+    '، حسب المحافظة: ' + groupCount('gov').map(e => e[0] + '=' + e[1]).join('، ') +
+    '، حسب العقد: ' + groupCount('contract').map(e => e[0] + '=' + e[1]).join('، ') +
+    '، وجاهي: ' + s.waj + '، الكتروني: ' + s.elk + '، الدورات: ' + courses.length + '، المدرّسات: ' + teachers.length + '.';
+  const centers = centerAgg().filter(c => c.center && c.center !== 'بدون مركز');
+  const byStudents = centers.slice().sort((a, b) => b.students - a.students);
+  if (byStudents.length) ctx += '\n\nأكبر ١٠ مراكز بعدد الطالبات:\n' + byStudents.slice(0, 10).map((c, i) => (i + 1) + '. ' + c.center + ' — ' + c.students + ' طالبة (' + c.staff + ' عاملات)').join('\n');
+  if (courses.length) ctx += '\n\nالدورات:\n' + courses.map(c => '• ' + c.title + ' | المركز: ' + (c.center || '—') + ' | المدرّسة: ' + (c.teacher || '—') + ' | الحالة: ' + (c.status || '—')).join('\n');
+  if (teachers.length) ctx += '\n\nالمدرّسات:\n' + teachers.map(t => '• ' + t.name + ' — المركز: ' + (t.center || '—')).join('\n');
+  if (centers.length) {
+    const head = '\n\nدليل المراكز (المركز | المحافظة | المشرفة | عدد العاملات | عدد الطالبات):\n';
+    const lines = centers.slice().sort((a, b) => a.center.localeCompare(b.center, 'ar')).map(c => '• ' + c.center + ' | ' + (Object.keys(c.govs).filter(Boolean)[0] || '—') + ' | ' + (c.supervisor || 'غير مسجلة') + ' | ' + c.staff + ' | ' + c.students);
+    let dir = '';
+    for (const ln of lines) {
+      if ((ctx + head + dir + ln).length > 11500) { dir += (dir ? '\n' : '') + '(تم اختصار دليل المراكز لطول البيانات)'; break; }
+      dir += (dir ? '\n' : '') + ln;
+    }
+    if (dir) ctx += head + dir;
+  }
+  return ctx.slice(0, 12000);
+}
+async function geminiAsk(key, promptText) {
+  let lastReason = aiFailReason(404);
+  for (const model of AI_MODELS) {
+    let resp;
+    try {
+      resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+      });
+    } catch (e) { return { ok: false, reason: 'مشكلة اتصال بالإنترنت' }; }
+    if (resp.status === 404) { lastReason = aiFailReason(404); continue; }
+    if (!resp.ok) return { ok: false, reason: aiFailReason(resp.status) };
+    const data = await resp.json().catch(() => null);
+    const ans = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts ? data.candidates[0].content.parts.map(p => p.text || '').join('').trim() : '';
+    if (ans) return { ok: true, text: ans, model: model };
+    lastReason = 'وصل رد فارغ من النموذج';
+  }
+  return { ok: false, reason: lastReason };
+}
 async function askAssistant() {
   const inp = $('chatInput');
   const text = inp.value.trim(); if (!text) return;
   inp.value = '';
   addMsg(text, 'me');
   const key = localStorage.getItem('daquran_ai_key') || '';
-  if (key) {
-    const wait = addMsg('⏳ لحظة... أستشير الذكاء الاصطناعي', 'bot');
-    try {
-      const s = stats();
-      const agg = 'إجمالي العاملات: ' + s.total + '، المراكز: ' + s.centers + '، إجمالي الطالبات: ' + s.students +
-        '، حسب المحافظة: ' + groupCount('gov').map(e => e[0] + '=' + e[1]).join('، ') +
-        '، حسب العقد: ' + groupCount('contract').map(e => e[0] + '=' + e[1]).join('، ') +
-        '، وجاهي: ' + s.waj + '، الكتروني: ' + s.elk + '، الدورات: ' + courses.length + '، المدرّسات: ' + teachers.length;
-      const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=' + encodeURIComponent(key), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: 'أنت مساعد نظام إدارة قسم الدورات (وزارة الأوقاف والشؤون الدينية الفلسطينية). أجب بالعربية باختصار ووضوح اعتماداً على هذه الإحصاءات الإجمالية فقط، وإذا لم تكفِ المعلومات قل ذلك بلطف.\nالإحصاءات: ' + agg + '\nالسؤال: ' + text }] }] })
-      });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const data = await resp.json();
-      const ans = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts.map(p => p.text || '').join('');
-      if (!ans) throw new Error('empty');
-      wait.textContent = ans;
-      return;
-    } catch (e) { wait.remove(); }
-  }
-  addMsg(localAnswer(text), 'bot');
+  if (!key) { addMsg(localAnswer(text), 'bot'); return; }
+  const wait = addMsg('⏳ لحظة... أستشير الذكاء الاصطناعي', 'bot');
+  const prompt = 'أنت مساعد ذكي لنظام إدارة قسم الدورات (وزارة الأوقاف والشؤون الدينية الفلسطينية). أجب بالعربية باختصار ووضوح، واستخدم فقط البيانات التالية؛ إذا لم تكن الإجابة موجودة في البيانات قل ذلك بلطف. يمكنك حساب المجاميع والمقارنات من دليل المراكز.\n\nالبيانات:\n' + buildAiContext() + '\n\nالسؤال: ' + text;
+  const res = await geminiAsk(key, prompt);
+  if (res.ok) { wait.textContent = res.text; return; }
+  wait.textContent = '⚠️ ما قدرت أوصل للذكاء الاصطناعي: ' + res.reason + ' — وهاي إجابة من البيانات المحلية:\n' + localAnswer(text);
+}
+async function testAiKey() {
+  const out = $('aiTestResult');
+  const show = (msg, ok) => { out.style.display = 'block'; out.style.color = ok ? '#2e7d32' : '#c62828'; out.style.fontWeight = '600'; out.textContent = msg; };
+  const key = $('aiKey').value.trim();
+  if (!key) { show('❌ أدخلي المفتاح أولاً ثم اختبريه.', false); return; }
+  out.style.display = 'block'; out.style.color = ''; out.style.fontWeight = ''; out.textContent = '⏳ جارٍ اختبار المفتاح...';
+  const res = await geminiAsk(key, 'قل: يعمل');
+  if (res.ok) show('✔️ المفتاح يعمل — النموذج: ' + res.model, true);
+  else show('❌ المفتاح لا يعمل: ' + res.reason, false);
 }
 function initChat() {
   $('chips').innerHTML = CHIPS.map(c => '<button onclick="askChip(this)">' + esc(c) + '</button>').join('');
