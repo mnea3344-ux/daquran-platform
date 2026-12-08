@@ -1978,24 +1978,88 @@ function buildAiContext() {
   }
   return ctx.slice(0, 12000);
 }
-async function geminiAsk(key, promptText) {
+/* اكتشاف ديناميكي: نسأل Google عن النماذج المتاحة فعلياً لهذا المفتاح ونختار أفضل Flash يدعم generateContent */
+async function discoverModel(key) {
+  let resp;
+  try {
+    resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+  } catch (e) {
+    const err = new Error('network');
+    err.network = true;
+    throw err;
+  }
+  if (!resp.ok) {
+    const err = new Error('HTTP ' + resp.status);
+    err.status = resp.status;
+    throw err;
+  }
+  const data = await resp.json().catch(() => null);
+  const models = (data && data.models) || [];
+  const usable = models.filter(m => m.name && m.name.toLowerCase().indexOf('flash') !== -1 && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') !== -1);
+  const chosen = usable.find(m => m.name.indexOf('2.5') !== -1) || usable.find(m => m.name.indexOf('2.0') !== -1) || usable[0] || null;
+  if (!chosen) return null;
+  const id = chosen.name.replace(/^models\//, '');
+  try { localStorage.setItem('daquran_ai_model', id); } catch (e) {}
+  return id;
+}
+async function geminiGenerate(key, model, promptText) {
+  const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
+  });
+  if (!resp.ok) return { status: resp.status, text: '' };
+  const data = await resp.json().catch(() => null);
+  const ans = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts ? data.candidates[0].content.parts.map(p => p.text || '').join('').trim() : '';
+  return { status: 200, text: ans };
+}
+/* السلسلة الثابتة — ملاذ أخير عند فشل الاكتشاف الديناميكي */
+async function geminiChainAsk(key, promptText) {
   let lastReason = aiFailReason(404);
   for (const model of AI_MODELS) {
-    let resp;
-    try {
-      resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
-        method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
-      });
-    } catch (e) { return { ok: false, reason: 'مشكلة اتصال بالإنترنت' }; }
-    if (resp.status === 404) { lastReason = aiFailReason(404); continue; }
-    if (!resp.ok) return { ok: false, reason: aiFailReason(resp.status) };
-    const data = await resp.json().catch(() => null);
-    const ans = data && data.candidates && data.candidates[0] && data.candidates[0].content && data.candidates[0].content.parts ? data.candidates[0].content.parts.map(p => p.text || '').join('').trim() : '';
-    if (ans) return { ok: true, text: ans, model: model };
+    let r;
+    try { r = await geminiGenerate(key, model, promptText); }
+    catch (e) { return { ok: false, reason: 'مشكلة اتصال بالإنترنت' }; }
+    if (r.status === 404) { lastReason = aiFailReason(404); continue; }
+    if (r.status !== 200) return { ok: false, reason: aiFailReason(r.status) };
+    if (r.text) return { ok: true, text: r.text, model: model };
     lastReason = 'وصل رد فارغ من النموذج';
   }
   return { ok: false, reason: lastReason };
+}
+function aiDiscoverFail(e) {
+  if (e && e.status) return { ok: false, reason: aiFailReason(e.status) };
+  return { ok: false, reason: 'مشكلة اتصال بالإنترنت' };
+}
+async function geminiAsk(key, promptText) {
+  let model = '';
+  try { model = localStorage.getItem('daquran_ai_model') || ''; } catch (e) {}
+  if (!model) {
+    try { model = await discoverModel(key); }
+    catch (e) { return aiDiscoverFail(e); }
+    if (!model) return geminiChainAsk(key, promptText);
+  }
+  for (let attempt = 0; attempt < 2; attempt++) {
+    let r;
+    try { r = await geminiGenerate(key, model, promptText); }
+    catch (e) { return { ok: false, reason: 'مشكلة اتصال بالإنترنت' }; }
+    if (r.status === 200) {
+      if (r.text) return { ok: true, text: r.text, model: model };
+      return { ok: false, reason: 'وصل رد فارغ من النموذج' };
+    }
+    if (r.status !== 404) return { ok: false, reason: aiFailReason(r.status) };
+    /* 404: النموذج المحفوظ/المكتشف لم يعد متاحاً — نمسح الكاش ونعيد الاكتشاف مرة واحدة ثم نعيد المحاولة */
+    if (attempt === 0) {
+      try { localStorage.removeItem('daquran_ai_model'); } catch (e) {}
+      let fresh = null;
+      try { fresh = await discoverModel(key); }
+      catch (e) { return aiDiscoverFail(e); }
+      if (!fresh || fresh === model) return geminiChainAsk(key, promptText);
+      model = fresh;
+      continue;
+    }
+    return geminiChainAsk(key, promptText);
+  }
+  return geminiChainAsk(key, promptText);
 }
 async function askAssistant() {
   const inp = $('chatInput');
@@ -2016,6 +2080,16 @@ async function testAiKey() {
   const key = $('aiKey').value.trim();
   if (!key) { show('❌ أدخلي المفتاح أولاً ثم اختبريه.', false); return; }
   out.style.display = 'block'; out.style.color = ''; out.style.fontWeight = ''; out.textContent = '⏳ جارٍ اختبار المفتاح...';
+  /* نمسح النموذج المحفوظ لنجبر اكتشافاً جديداً يناسب هذا المفتاح بالذات */
+  try { localStorage.removeItem('daquran_ai_model'); } catch (e) {}
+  let model = null;
+  try { model = await discoverModel(key); }
+  catch (e) {
+    if (e && e.status) show('❌ المفتاح لا يعمل: ' + aiFailReason(e.status), false);
+    else show('❌ المفتاح لا يعمل: مشكلة اتصال بالإنترنت', false);
+    return;
+  }
+  if (!model) { show('❌ المفتاح صالح لكن لا توجد نماذج متاحة له — تأكد أن المفتاح أُنشئ من Google AI Studio', false); return; }
   const res = await geminiAsk(key, 'قل: يعمل');
   if (res.ok) show('✔️ المفتاح يعمل — النموذج: ' + res.model, true);
   else show('❌ المفتاح لا يعمل: ' + res.reason, false);
@@ -2039,6 +2113,7 @@ function fillSettings() {
 function saveAiKey() {
   const k = $('aiKey').value.trim();
   if (k) localStorage.setItem('daquran_ai_key', k); else localStorage.removeItem('daquran_ai_key');
+  try { localStorage.removeItem('daquran_ai_model'); } catch (e) {} /* النموذج المكتشف خاص بالمفتاح القديم */
   toast('success', 'تم ✔️', k ? 'تم حفظ مفتاح الذكاء الاصطناعي على هذا الجهاز' : 'تم مسح المفتاح');
 }
 function saveFirebaseCfg() {
