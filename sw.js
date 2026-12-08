@@ -1,7 +1,7 @@
-/* Service worker — منصة دار القرآن الكريم والسنة ⚡
+/* Service worker — نظام إدارة قسم الدورات — وزارة الأوقاف ⚡
    Cache-first for same-origin app files; network fallback for CDN assets.
    Best-effort: if anything fails, the app simply works online as before. */
-const CACHE = 'daquran-v1';
+const CACHE = 'daquran-v2';
 const CORE = ['./', './index.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
