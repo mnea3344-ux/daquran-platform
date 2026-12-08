@@ -122,7 +122,7 @@ body.light .btn-danger{background:rgba(241,65,108,.12); border-color:rgba(241,65
 .field textarea{min-height:70px; resize:vertical}
 .field input:focus,.field select:focus,.field textarea:focus{outline:none; border-color:var(--primary); box-shadow:0 0 0 3px rgba(0,158,247,.13)}
 .form-grid{display:grid; grid-template-columns:1fr 1fr; gap:0 14px}
-@media(max-width:640px){.form-grid{grid-template-columns:1fr}}
+@media(max-width:576px){.form-grid{grid-template-columns:1fr}}
 .toolbar{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:0 0 12px}
 .toolbar .grow{flex:1; min-width:180px}
 .toolbar input,.toolbar select{
@@ -280,6 +280,157 @@ section[id^="view-"]{animation:viewIn .3s ease both}
   #printArea th{background:#F5F8FA !important; color:#000; border:1px solid #999; padding:6px}
   #printArea td{border:1px solid #999; padding:6px; color:#000}
   #printArea .p-foot{margin-top:14px; font-size:13px; display:flex; justify-content:space-between}
+}
+
+/* ================= RESPONSIVE OVERHAUL — تناسق كامل: جوال / تابلت / لابتوب =================
+   Breakpoints: ≤576px phones · 577–992px tablets & small laptops · >992px desktop */
+
+/* ----- Global safety & typography ----- */
+html,body{overflow-x:hidden; max-width:100%}
+body{font-size:16px; line-height:1.7; letter-spacing:0}
+.mut{font-size:14px; line-height:1.7}
+.field label{font-size:14px; font-weight:700}
+.field input,.field select,.field textarea{font-size:16px}
+.toolbar input,.toolbar select{font-size:16px}
+.gsearch input{font-size:16px}
+.chat-in input{font-size:16px}
+.btn{font-size:15px}
+.tablebox th{font-size:13px}
+.tablebox td{font-size:14px; line-height:1.65}
+.pill{font-size:12.5px}
+.page-title .pt{font-size:clamp(15px,2.2vw,17px)}
+.card h3{font-size:clamp(15.5px,2.4vw,16.5px)}
+.modal-box h3{font-size:clamp(16.5px,4.5vw,18px)}
+.login-card h1{font-size:clamp(23px,6vw,27px)}
+.gov-card h3{font-size:clamp(19px,4.5vw,22px)}
+.stat .num{font-size:clamp(24px,3.4vw,30px)}
+.stat .lbl{font-size:13.5px; line-height:1.6}
+.card{padding:20px}
+.wrap{padding-bottom:calc(56px + env(safe-area-inset-bottom))}
+#appAside{padding-bottom:env(safe-area-inset-bottom); overscroll-behavior:contain}
+.modal-box{overscroll-behavior:contain}
+
+/* ----- Table wrapper: touch scrolling + subtle scroll shadow ----- */
+.tablebox{
+  -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain;
+  background-image:
+    linear-gradient(to left, var(--card), rgba(127,127,127,0)),
+    linear-gradient(to right, var(--card), rgba(127,127,127,0)),
+    radial-gradient(farthest-side at 0 50%, rgba(24,28,50,.16), rgba(24,28,50,0)),
+    radial-gradient(farthest-side at 100% 50%, rgba(24,28,50,.16), rgba(24,28,50,0));
+  background-position:0 0, 100% 0, 0 0, 100% 0;
+  background-repeat:no-repeat;
+  background-size:34px 100%, 34px 100%, 14px 100%, 14px 100%;
+  background-attachment:local, local, scroll, scroll;
+}
+
+/* ----- Card grids: equal heights & consistent rhythm ----- */
+.stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); align-items:stretch}
+.stat{display:flex; flex-direction:column; height:100%}
+.centers{align-items:stretch}
+.center-card,.gov-card{height:100%}
+.center-card{display:flex; flex-direction:column}
+.bar-row .bl{overflow:hidden; text-overflow:ellipsis; white-space:nowrap}
+.bar-track{min-width:56px}
+.top5 li{flex-wrap:wrap; row-gap:2px}
+.chatlog{max-height:52dvh}
+
+/* ----- Desktop (>992px) ----- */
+@media screen and (min-width:993px){
+  .stats{grid-template-columns:repeat(auto-fit,minmax(180px,1fr))}
+}
+
+/* ----- Tablets & small laptops (577–992px) ----- */
+@media screen and (min-width:577px) and (max-width:992px){
+  .stats{grid-template-columns:repeat(3,1fr)}
+  .centers{grid-template-columns:repeat(2,1fr)}
+}
+
+/* ----- Sidebar drawer polish (≤992px) ----- */
+@media screen and (max-width:992px){
+  #appAside{width:min(300px,85vw); transition:transform .32s cubic-bezier(.32,.72,.28,1)}
+}
+
+/* ----- Small laptops / large tablets & below (≤768px): header search row + table card-mode ----- */
+@media screen and (max-width:768px){
+  .top-in{flex-wrap:wrap; row-gap:6px}
+  .page-title .ps{display:none}
+  .page-title .pt{white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .gsearch{order:10; flex:1 1 100%; min-width:0}
+  .gsearch-panel{min-width:0; max-height:56dvh}
+  .btn-sm{min-height:44px; padding:10px 14px}
+
+  /* Tables become stacked cards with labeled fields */
+  .tablebox{overflow:visible; background-image:none; background-color:transparent; border:none; box-shadow:none; border-radius:0}
+  .tablebox table{min-width:0 !important; font-size:14px}
+  .tablebox thead{display:none}
+  .tablebox tbody tr{display:block; background:var(--card); border:1px solid var(--line); border-radius:12px; padding:8px 14px; margin-bottom:10px; box-shadow:var(--shadow)}
+  .tablebox tbody tr:hover{background:var(--card)}
+  .tablebox td{display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:4px 16px; padding:9px 0; min-height:42px; border-top:1px dashed var(--line); text-align:left; overflow-wrap:anywhere}
+  .tablebox td:first-child{border-top:none}
+  .tablebox td::before{content:attr(data-label); flex:0 0 auto; font-size:13px; font-weight:700; color:var(--muted)}
+  .tablebox td .mut{flex:1 1 100%; text-align:left}
+  .tablebox td[colspan]{display:block; text-align:center; padding:16px 0; border-top:none}
+  .tablebox td[colspan]::before{display:none}
+}
+
+/* ----- Phones (≤576px) ----- */
+@media screen and (max-width:576px){
+  .stats{grid-template-columns:repeat(2,1fr); gap:10px}
+  .stat{padding:14px}
+  .centers{grid-template-columns:1fr !important; gap:10px}
+  .card{padding:16px}
+  .center-card{padding:16px}
+  .gov-card{padding:18px}
+  .top-in{gap:8px}
+  .userchip{padding:4px}
+  .userchip>div:not(.av){display:none}
+  .toolbar .grow{flex:1 1 100%}
+  .toolbar .sel{flex:1 1 44%}
+  .bar-row{gap:8px; font-size:13.5px}
+  .bar-row .bl{width:86px}
+  .bar-row .bv{width:auto; min-width:34px}
+  .toast-wrap{top:12px; left:12px; right:12px; max-width:none}
+  .chat-in .btn{min-height:48px}
+
+  /* Modals become bottom sheets with sticky header & footer */
+  .modal{padding:0; align-items:flex-end}
+  .modal-box{
+    width:100%; max-width:100% !important; max-height:94dvh; overflow-y:auto; -webkit-overflow-scrolling:touch;
+    border-radius:18px 18px 0 0; padding:20px 16px calc(16px + env(safe-area-inset-bottom));
+    animation:sheetUp .28s ease;
+  }
+  .modal-box h3{
+    position:sticky; top:0; z-index:3; background:var(--card);
+    margin:-20px -16px 14px; padding:18px 16px 12px;
+    border-bottom:1px solid var(--line); border-radius:18px 18px 0 0;
+  }
+  .modal-box>div:last-child{
+    position:sticky; bottom:0; z-index:3; background:var(--card);
+    margin:14px -16px calc(-16px - env(safe-area-inset-bottom));
+    padding:12px 16px calc(12px + env(safe-area-inset-bottom));
+    border-top:1px solid var(--line);
+  }
+  @keyframes sheetUp{from{transform:translateY(26px); opacity:.5} to{transform:none; opacity:1}}
+
+  /* Login fits small screens */
+  #loginView{min-height:100dvh; padding:18px 12px; gap:14px}
+  .login-card{padding:26px 18px 20px}
+  .login-logo{height:72px}
+  .login-card .emblem{width:64px; height:64px}
+}
+
+/* ----- Landscape phones: login stays reachable ----- */
+@media screen and (max-height:520px){
+  #loginView{justify-content:flex-start}
+  .login-logo{height:52px}
+  .login-card{padding-top:22px}
+}
+
+/* ----- Very small phones (≤340px) ----- */
+@media screen and (max-width:340px){
+  .stats{grid-template-columns:1fr}
+  .toolbar .sel{flex:1 1 100%}
 }
 </style>
 </head>
@@ -1136,13 +1287,13 @@ function renderRecords() {
   const pageItems = list.slice(start, start + size);
   $('recCount').textContent = 'عرض ' + pageItems.length + ' من ' + list.length + ' سجل' + (state.centerFilter ? ' — مركز: ' + state.centerFilter + ' (اضغطي مسح الفلاتر للعودة)' : '') + ' • إجمالي الطالبات في النتائج: ' + list.reduce((a, r) => a + num(r.students), 0);
   $('recBody').innerHTML = pageItems.map((r, i) => '<tr onclick="openEdit(\'' + r._id + '\')">' +
-    '<td>' + esc(r.num || (start + i + 1)) + (r._sample ? ' <span class="sample-tag">نموذج تجريبي</span>' : '') + '</td>' +
-    '<td><b>' + esc(r.name) + '</b>' + (r.notes ? '<div class="mut">' + esc(r.notes) + '</div>' : '') + '</td>' +
-    '<td>' + esc(r.idNo) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.center) + '</td>' +
-    '<td><b>' + esc(r.students) + '</b></td><td>' + esc(r.supervisor) + '</td><td>' + esc(r.contract) + '</td>' +
-    '<td>' + esc(r.schedule) + '</td>' +
-    '<td><span class="pill ' + (r.mode === 'الكتروني' ? 'elk' : 'waj') + '">' + esc(r.mode || 'وجاهي') + '</span></td>' +
-    '<td>' + esc(r.dept) + '</td><td>' + esc(r.gov) + '</td></tr>').join('') ||
+    '<td data-label="#">' + esc(r.num || (start + i + 1)) + (r._sample ? ' <span class="sample-tag">نموذج تجريبي</span>' : '') + '</td>' +
+    '<td data-label="الاسم"><b>' + esc(r.name) + '</b>' + (r.notes ? '<div class="mut">' + esc(r.notes) + '</div>' : '') + '</td>' +
+    '<td data-label="الهوية">' + esc(r.idNo) + '</td><td data-label="الجوال">' + esc(r.phone) + '</td><td data-label="المركز">' + esc(r.center) + '</td>' +
+    '<td data-label="الطالبات"><b>' + esc(r.students) + '</b></td><td data-label="المشرفة">' + esc(r.supervisor) + '</td><td data-label="العقد">' + esc(r.contract) + '</td>' +
+    '<td data-label="الموعد">' + esc(r.schedule) + '</td>' +
+    '<td data-label="النمط"><span class="pill ' + (r.mode === 'الكتروني' ? 'elk' : 'waj') + '">' + esc(r.mode || 'وجاهي') + '</span></td>' +
+    '<td data-label="القسم">' + esc(r.dept) + '</td><td data-label="المحافظة">' + esc(r.gov) + '</td></tr>').join('') ||
     '<tr><td colspan="12" style="text-align:center" class="mut">لا توجد نتائج مطابقة</td></tr>';
   $('pager').innerHTML = pages > 1 ?
     '<button class="btn btn-ghost btn-sm" onclick="state.page--;renderRecords()" ' + (state.page <= 1 ? 'disabled' : '') + '>السابق</button>' +
@@ -1280,9 +1431,9 @@ function openGov(g) {
   $('govContracts').innerHTML = barsHtml(Object.entries(cm).sort((a, b) => b[1] - a[1]), recs.length);
   $('govCenters').innerHTML = centers.length ? '<ul class="top5">' + centers.sort((a, b) => b.students - a.students).map(c => '<li><span>🕌 ' + esc(c.center) + '</span><b>' + c.students + ' طالبة • ' + c.staff + ' عاملات</b></li>').join('') + '</ul>' : '<p class="mut">لا توجد مراكز</p>';
   $('govRecBody').innerHTML = recs.map((r, i) => '<tr onclick="openEdit(\'' + r._id + '\')">' +
-    '<td>' + esc(r.num || (i + 1)) + '</td><td><b>' + esc(r.name) + '</b></td><td>' + esc(r.idNo) + '</td><td>' + esc(r.phone) + '</td>' +
-    '<td>' + esc(r.center) + '</td><td><b>' + esc(r.students) + '</b></td><td>' + esc(r.supervisor) + '</td><td>' + esc(r.contract) + '</td>' +
-    '<td>' + esc(r.schedule) + '</td><td><span class="pill ' + (r.mode === 'الكتروني' ? 'elk' : 'waj') + '">' + esc(r.mode || 'وجاهي') + '</span></td><td>' + esc(r.dept) + '</td></tr>').join('') ||
+    '<td data-label="#">' + esc(r.num || (i + 1)) + '</td><td data-label="الاسم"><b>' + esc(r.name) + '</b></td><td data-label="الهوية">' + esc(r.idNo) + '</td><td data-label="الجوال">' + esc(r.phone) + '</td>' +
+    '<td data-label="المركز">' + esc(r.center) + '</td><td data-label="الطالبات"><b>' + esc(r.students) + '</b></td><td data-label="المشرفة">' + esc(r.supervisor) + '</td><td data-label="العقد">' + esc(r.contract) + '</td>' +
+    '<td data-label="الموعد">' + esc(r.schedule) + '</td><td data-label="النمط"><span class="pill ' + (r.mode === 'الكتروني' ? 'elk' : 'waj') + '">' + esc(r.mode || 'وجاهي') + '</span></td><td data-label="القسم">' + esc(r.dept) + '</td></tr>').join('') ||
     '<tr><td colspan="11" style="text-align:center" class="mut">لا توجد سجلات في هذه المحافظة</td></tr>';
   showView('gov');
 }
@@ -1393,7 +1544,7 @@ function renderTeachers() {
   const q = ($('teacherQ').value || '').trim().toLowerCase();
   const list = teachers.filter(t => !q || (t.name + ' ' + t.idNo + ' ' + t.phone + ' ' + t.center + ' ' + t.specialty).toLowerCase().includes(q));
   $('teachersCount').textContent = 'عدد المدرّسات: ' + list.length;
-  $('teacherBody').innerHTML = list.map(t => '<tr onclick="openTeacher(\'' + t.id + '\')"><td><b>' + esc(t.name) + '</b></td><td>' + esc(t.idNo) + '</td><td>' + esc(t.phone) + '</td><td>' + esc(t.center) + '</td><td>' + esc(t.gov) + '</td><td>' + esc(t.dept) + '</td><td>' + esc(t.specialty) + '</td><td class="mut">' + esc(t.notes) + '</td></tr>').join('') ||
+  $('teacherBody').innerHTML = list.map(t => '<tr onclick="openTeacher(\'' + t.id + '\')"><td data-label="الاسم"><b>' + esc(t.name) + '</b></td><td data-label="الهوية">' + esc(t.idNo) + '</td><td data-label="الجوال">' + esc(t.phone) + '</td><td data-label="المركز">' + esc(t.center) + '</td><td data-label="المحافظة">' + esc(t.gov) + '</td><td data-label="القسم">' + esc(t.dept) + '</td><td data-label="التخصص">' + esc(t.specialty) + '</td><td data-label="ملاحظات" class="mut">' + esc(t.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد مدرّسات بعد</td></tr>';
   buildCourseFilters();
 }
@@ -1450,7 +1601,7 @@ function renderStudents() {
     return true;
   });
   $('studentsCount').textContent = 'عدد الطالبات: ' + list.length;
-  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td><b>' + esc(s.name) + '</b></td><td>' + esc(s.idNo) + '</td><td>' + esc(s.phone) + '</td><td>' + esc(s.center) + '</td><td>' + esc(s.gov) + '</td><td>' + esc(courseTitle(s.courseId) || '—') + '</td><td>' + esc(s.level) + '</td><td class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
+  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + esc(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="المستوى / الجزء">' + esc(s.level) + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد طالبات بعد</td></tr>';
 }
 const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'notes'];
