@@ -1043,13 +1043,15 @@ const SAMPLE_RECORDS = [
 /* بيانات الدخول الأولية المؤقتة (تُغيَّر إجبارياً عند أول دخول):
    اسم المستخدم: mona — كلمة المرور المؤقتة موجودة في تعليق seedAdmin أدناه */
 async function seedUsers() {
+  // Remove the legacy built-in administrator account from older installations.
+  // A public client-side default password must never grant administrative access.
   let users = DB.loadUsers();
-  if (!users.length) {
-    // TEMP ADMIN (parent agent: relay these to the user privately):
-    //   username: mona
-    //   temporary password: mona2026  (forced change on first login)
-    const h = await sha256('mona2026');
-    users = [{ username: 'mona', passHash: h, role: 'admin', mustChange: true }];
+  const legacyHash = await sha256('mona2026');
+  const hasLegacyDefault = users.some(u =>
+    u && u.username === 'mona' && u.passHash === legacyHash && u.mustChange === true
+  );
+  if (hasLegacyDefault) {
+    users = users.filter(u => !(u && u.username === 'mona' && u.passHash === legacyHash && u.mustChange === true));
     DB.saveUsers(users);
   }
   return users;
@@ -1066,8 +1068,8 @@ let state = { page: 1, centerFilter: '' };
 let records = [];
 function session() { try { return JSON.parse(sessionStorage.getItem('daquran_session') || 'null'); } catch (e) { return null; } }
 function setSession(u) { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); }
-function isAdmin() { const s = session(); return s && s.role === 'admin' && !Cloud.enabled; }
-function canEdit() { const s = session(); return !!s && (s.role === 'admin' || s.role === 'editor' || Cloud.enabled); }
+function isAdmin() { const s = session(); return !!s && s.role === 'admin'; }
+function canEdit() { const s = session(); return !!s && (s.role === 'admin' || s.role === 'editor'); }
 function roleLabel(r) { return r === 'admin' ? 'مديرة النظام' : (r === 'editor' ? 'موظفة إدخال' : 'مشاهدة فقط'); }
 
 /* ---------- Theme ---------- */
@@ -1092,6 +1094,10 @@ async function doLogin() {
   if (!okLogin) { showLoginError('أدخلي اسم المستخدم وكلمة المرور'); return; }
   if (Cloud.enabled) return Cloud.login(u, p);
   const users = await seedUsers();
+  if (!users.length) {
+    showLoginError('لا يوجد حساب محلي آمن. أنشئي حساباً من Firebase Authentication وامنحيه الصلاحية المناسبة.');
+    return;
+  }
   const user = users.find(x => x.username.toLowerCase() === u.toLowerCase());
   const h = await sha256(p);
   if (!user || h !== user.passHash) { showLoginError('بيانات الدخول غير صحيحة — تحققي من اسم المستخدم وكلمة المرور'); markInvalid($('loginPass'), ''); return; }
@@ -2237,9 +2243,20 @@ const Cloud = {
       this.enabled = true;
       this.auth.onAuthStateChanged(async user => {
         if (user) {
-          setSession({ username: user.email, role: 'admin' });
-          await this.pull();
-          enterApp();
+          try {
+            const tokenResult = await user.getIdTokenResult();
+            const claims = tokenResult && tokenResult.claims ? tokenResult.claims : {};
+            const role = claims.admin === true || claims.role === 'admin'
+              ? 'admin'
+              : (claims.editor === true || claims.role === 'editor' ? 'editor' : 'viewer');
+            setSession({ username: user.email || user.uid, role });
+            await this.pull();
+            enterApp();
+          } catch (e) {
+            console.warn('Unable to verify Firebase role claims:', e);
+            setSession(null);
+            showLoginError('تعذر التحقق من صلاحيات الحساب. تواصلي مع مديرة النظام.');
+          }
         } else { setSession(null); }
       });
     } catch (e) { console.warn('Firebase init failed, staying local:', e); this.enabled = false; }
