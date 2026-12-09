@@ -913,10 +913,13 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
    إذا بقي فارغاً تعمل المنصة بالكامل بالتخزين المحلي على الجهاز.
    ===================================================================== */
 const FIREBASE_CONFIG = {
-  apiKey: "",
-  authDomain: "",
-  projectId: "",
-  appId: ""
+  apiKey: "AIzaSyCpHCXUQHs0rfRtfv8RjfajEpXNfVGopXI",
+  authDomain: "mona-7df16.firebaseapp.com",
+  projectId: "mona-7df16",
+  storageBucket: "mona-7df16.firebasestorage.app",
+  messagingSenderId: "849279267925",
+  appId: "1:849279267925:web:e34f624a66ea84d28750dc",
+  measurementId: "G-8PDCZW4DF6"
 };
 
 /* ---------- Modern UX: تنبيهات عصرية + تأكيد داخلي + تحقق ضمني ---------- */
@@ -2233,9 +2236,8 @@ const Cloud = {
     try {
       await this.auth.signInWithEmailAndPassword(email, pass);
     } catch (e) {
-      if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential')) {
-        try { await this.auth.createUserWithEmailAndPassword(email, pass); return; }
-        catch (e2) { showLoginError('تعذر إنشاء الحساب: ' + e2.message); return; }
+      if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password')) {
+        showLoginError('بيانات الدخول غير صحيحة، أو الحساب غير موجود — يجب إنشاء الحساب أولاً من لوحة تحكم Firebase.'); return;
       }
       showLoginError('فشل الدخول السحابي: ' + e.message);
     }
