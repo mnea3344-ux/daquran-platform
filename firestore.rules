@@ -1,0 +1,69 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return signedIn() &&
+        (request.auth.token.admin == true || request.auth.token.role == 'admin');
+    }
+
+    function isEditor() {
+      return signedIn() &&
+        (request.auth.token.editor == true || request.auth.token.role == 'editor');
+    }
+
+    function isViewer() {
+      return signedIn() &&
+        (request.auth.token.viewer == true || request.auth.token.role == 'viewer');
+    }
+
+    function canReadPlatformData() {
+      return isAdmin() || isEditor() || isViewer();
+    }
+
+    match /daquran/{documentId} {
+      allow read: if documentId == 'main' && canReadPlatformData();
+      allow create, update: if documentId == 'main' && (isAdmin() || isEditor());
+      allow delete: if documentId == 'main' && isAdmin();
+    }
+
+    match /registrations/{registrationId} {
+      allow create: if
+        request.resource.data.keys().hasOnly([
+          'studentName', 'idNo', 'phone', 'gov', 'center',
+          'supervisor', 'notes', 'status', 'createdAt'
+        ]) &&
+        request.resource.data.keys().hasAll([
+          'studentName', 'idNo', 'phone', 'gov', 'center',
+          'supervisor', 'notes', 'status', 'createdAt'
+        ]) &&
+        request.resource.data.studentName is string &&
+        request.resource.data.studentName.size() > 0 &&
+        request.resource.data.studentName.size() <= 120 &&
+        request.resource.data.idNo is string &&
+        request.resource.data.idNo.size() <= 30 &&
+        request.resource.data.phone is string &&
+        request.resource.data.phone.size() >= 7 &&
+        request.resource.data.phone.size() <= 30 &&
+        request.resource.data.gov in ['غزة', 'الشمال', 'الوسطى', 'خانيونس', 'رفح'] &&
+        request.resource.data.center is string &&
+        request.resource.data.center.size() > 0 &&
+        request.resource.data.center.size() <= 120 &&
+        request.resource.data.supervisor is string &&
+        request.resource.data.supervisor.size() > 0 &&
+        request.resource.data.supervisor.size() <= 120 &&
+        request.resource.data.notes is string &&
+        request.resource.data.notes.size() <= 1000 &&
+        request.resource.data.status == 'جديد' &&
+        request.resource.data.createdAt == request.time;
+
+      allow read, delete: if isAdmin();
+      allow update: if isAdmin() &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']) &&
+        request.resource.data.status in ['جديد', 'مقبولة'];
+    }
+  }
+}
