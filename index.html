@@ -2396,7 +2396,7 @@ function renderRegistrations() {
   }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
 }
 async function acceptRegistration(btn, fid) {
-  if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه القبول');
+  if (!isAdmin()) return toast('error', 'غير مصرح', 'اعتماد طلبات التسجيل متاح للمديرة فقط');
   const r = registrations.find(x => x._fid === fid);
   if (!r) return;
   await withLoading(btn, async () => {
@@ -2422,7 +2422,7 @@ async function acceptRegistration(btn, fid) {
   });
 }
 async function deleteRegistration(btn, fid) {
-  if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  if (!isAdmin()) return toast('error', 'غير مصرح', 'حذف طلبات التسجيل متاح للمديرة فقط');
   const r = registrations.find(x => x._fid === fid);
   const okDel = await confirmDialog({ title: 'حذف طلب التسجيل؟', text: 'سيتم حذف طلب تسجيل «' + (r ? r.studentName : '') + '» نهائياً.', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
