@@ -1947,7 +1947,7 @@ function localAnswer(raw) {
   }
   return 'أهلاً بك أستاذة منى 🌙 أستطيع الإجابة فوراً عن:\n• كم عاملة في [محافظة]؟\n• التوزيع حسب العقد أو النمط\n• مين مشرفة مركز [اسم المركز]؟\n• أكبر المراكز بعدد الطالبات\n• إجمالي الطالبات والمراكز والدورات\n• ابحث عن [اسم]\nجرّبي أحد الأسئلة الجاهزة بالأعلى.';
 }
-const AI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash'];
+const AI_MODELS = ['gemini-2.5-flash', 'gemini-2.0-flash', 'gemini-1.5-flash', 'gemini-2.5-pro', 'gemini-1.5-pro'];
 function aiFailReason(status) {
   if (status === 400 || status === 403) return 'المفتاح غير صالح أو غير مفعّل';
   if (status === 429) return 'تم تجاوز حد الاستخدام المجاني مؤقتاً';
@@ -1995,8 +1995,9 @@ async function discoverModel(key) {
   }
   const data = await resp.json().catch(() => null);
   const models = (data && data.models) || [];
-  const usable = models.filter(m => m.name && m.name.toLowerCase().indexOf('flash') !== -1 && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') !== -1);
-  const chosen = usable.find(m => m.name.indexOf('2.5') !== -1) || usable.find(m => m.name.indexOf('2.0') !== -1) || usable[0] || null;
+  /* أي نموذج يدعم generateContent يصلح — نفضّل Flash الأحدث، ثم أي Flash، ثم أي نموذج متاح (مثل Pro) لأن بعض المفاتيح لا تتيح Flash */
+  const usable = models.filter(m => m.name && Array.isArray(m.supportedGenerationMethods) && m.supportedGenerationMethods.indexOf('generateContent') !== -1);
+  const chosen = usable.find(m => /flash/i.test(m.name) && m.name.indexOf('2.5') !== -1) || usable.find(m => /flash/i.test(m.name) && m.name.indexOf('2.0') !== -1) || usable.find(m => /flash/i.test(m.name)) || usable.find(m => m.name.indexOf('2.5') !== -1) || usable[0] || null;
   if (!chosen) return null;
   const id = chosen.name.replace(/^models\//, '');
   try { localStorage.setItem('daquran_ai_model', id); } catch (e) {}
