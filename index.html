@@ -432,6 +432,23 @@ body{font-size:16px; line-height:1.7; letter-spacing:0}
   .stats{grid-template-columns:1fr}
   .toolbar .sel{flex:1 1 100%}
 }
+
+/* ---------- طلبات التسجيل (من صفحة المشرفات) ---------- */
+.reg-badge{display:inline-flex; align-items:center; justify-content:center; min-width:21px; height:21px; padding:0 6px; margin-inline-start:auto; border-radius:999px; background:var(--danger); color:#fff; font-size:11.5px; font-weight:800; line-height:1}
+.bottomnav .reg-badge{position:absolute; top:4px; inset-inline-end:calc(50% - 24px); margin:0; min-width:18px; height:18px; font-size:10.5px}
+.bottomnav button{position:relative}
+.reg-card{background:var(--card); border:1px solid var(--line); border-radius:12px; padding:18px 20px; box-shadow:var(--shadow); margin-bottom:12px}
+.reg-card.is-new{border-color:var(--warning); box-shadow:0 0 0 1px var(--warning), var(--shadow)}
+.reg-head{display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:8px}
+.reg-head b{font-size:16.5px}
+.st-badge{display:inline-flex; align-items:center; padding:3px 11px; border-radius:999px; font-size:12px; font-weight:800}
+.st-new{background:#FFF8DD; color:#B8860B}
+.st-ok{background:rgba(80,205,137,.15); color:#1F9D66}
+body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
+.reg-row{display:flex; justify-content:space-between; gap:14px; padding:5px 0; font-size:14px; border-bottom:1px dashed var(--line); color:var(--muted)}
+.reg-row b{color:var(--text); font-weight:700; text-align:left; overflow-wrap:anywhere}
+.reg-row:last-of-type{border-bottom:none}
+.reg-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px}
 </style>
 </head>
 <body>
@@ -477,6 +494,7 @@ body{font-size:16px; line-height:1.7; letter-spacing:0}
     <button data-view="courses" onclick="showView('courses')">📚 الدورات</button>
     <button data-view="teachers" onclick="showView('teachers')">👩‍🏫 المدرّسات</button>
     <button data-view="students" onclick="showView('students')">🎓 الطالبات</button>
+    <button data-view="registrations" onclick="showView('registrations')">📥 طلبات التسجيل<span class="reg-badge hidden">0</span></button>
     <div class="menu-label">الإدارة</div>
     <button data-view="assistant" onclick="showView('assistant')">🤖 المساعد الذكي</button>
     <button data-view="data" onclick="showView('data')">📥 استيراد وتصدير</button>
@@ -709,6 +727,18 @@ body{font-size:16px; line-height:1.7; letter-spacing:0}
     </table></div>
   </section>
 
+  <section id="view-registrations" class="hidden">
+    <div class="card hidden" id="regHint">
+      <h3>📥 طلبات التسجيل</h3>
+      <p style="margin:0; line-height:2">هذه الشاشة تستقبل تسجيلات الطالبات التي ترسلها المشرفات من صفحة التسجيل العامة <b>register.html</b>.<br>
+      فعّلي <b>التخزين السحابي</b> من <a href="#" onclick="showView('settings'); return false;">الإعدادات</a> لاستقبال تسجيلات المشرفات هنا فور وصولها.</p>
+    </div>
+    <div id="regListWrap" class="hidden">
+      <div class="mut" id="regCount" style="margin-bottom:10px"></div>
+      <div id="regList"></div>
+    </div>
+  </section>
+
   <p class="foot">نظام إدارة قسم الدورات — وزارة الأوقاف والشؤون الدينية</p>
 </div>
 </div><!-- /app-main -->
@@ -721,6 +751,7 @@ body{font-size:16px; line-height:1.7; letter-spacing:0}
   <button data-view="courses" onclick="showView('courses')"><span class="ic">📚</span>الدورات</button>
   <button data-view="teachers" onclick="showView('teachers')"><span class="ic">👩‍🏫</span>المدرّسات</button>
   <button data-view="students" onclick="showView('students')"><span class="ic">🎓</span>الطالبات</button>
+  <button data-view="registrations" onclick="showView('registrations')"><span class="ic">📥</span>التسجيل<span class="reg-badge hidden">0</span></button>
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
   <button data-view="data" onclick="showView('data')"><span class="ic">📥</span>البيانات</button>
   <button data-view="settings" onclick="showView('settings')"><span class="ic">⚙️</span>الإعدادات</button>
@@ -1072,6 +1103,7 @@ function enterApp() {
   $('addBtn').style.display = canEdit() ? '' : 'none';
   records = ensureRecords();
   buildFilterOptions(); renderAll(); renderUsers(); fillSettings(); refreshWebauthnUI(); initGlobalSearch();
+  initRegistrations();
 }
 async function changePassword() {
   const s = session(); if (!s) return;
@@ -1166,7 +1198,7 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'courses', 'teachers', 'students', 'assistant', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'courses', 'teachers', 'students', 'registrations', 'assistant', 'data', 'settings'];
 function showView(v) {
   VIEWS.forEach(x => { const el = $('view-' + x); if (el) el.classList.toggle('hidden', x !== v); });
   document.querySelectorAll('#mainNav button, #bottomNav button').forEach(b => b.classList.toggle('active', b.dataset.view === v || (v === 'gov' && b.dataset.view === 'govs')));
@@ -1177,6 +1209,7 @@ function showView(v) {
   if (v === 'courses') renderCourses();
   if (v === 'teachers') renderTeachers();
   if (v === 'students') renderStudents();
+  if (v === 'registrations') renderRegistrations();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
 function renderAll() { renderDashboard(); renderRecords(); renderCenters(); buildDatalists(); }
@@ -2235,6 +2268,109 @@ function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej;
     document.head.appendChild(s);
+  });
+}
+
+/* =====================================================================
+   📥 طلبات التسجيل — تصل من صفحة المشرفات العامة (register.html)
+   عبر مجموعة Firestore: registrations — تعمل في وضع السحابة فقط
+   ===================================================================== */
+let registrations = [];
+let _regUnsub = null;
+function initRegistrations() {
+  updateRegBadge();
+  if (!Cloud.enabled || !Cloud.db || _regUnsub) return;
+  try {
+    _regUnsub = Cloud.db.collection('registrations').orderBy('createdAt', 'desc').onSnapshot(snap => {
+      registrations = snap.docs.map(d => Object.assign({ _fid: d.id }, d.data()));
+      updateRegBadge();
+      const view = $('view-registrations');
+      if (view && !view.classList.contains('hidden')) renderRegistrations();
+    }, err => console.warn('registrations listener failed:', err));
+  } catch (e) { console.warn('registrations init failed:', e); }
+}
+function updateRegBadge() {
+  const n = registrations.filter(r => (r.status || 'جديد') === 'جديد').length;
+  document.querySelectorAll('.reg-badge').forEach(b => {
+    b.textContent = n;
+    b.classList.toggle('hidden', n === 0);
+  });
+}
+function fmtRegDate(ts) {
+  try {
+    if (!ts) return '—';
+    const d = ts.toDate ? ts.toDate() : new Date(ts);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('ar-EG') + ' — ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return '—'; }
+}
+function renderRegistrations() {
+  const hint = $('regHint'), wrap = $('regListWrap');
+  if (!hint || !wrap) return;
+  if (!Cloud.enabled) {
+    hint.classList.remove('hidden');
+    wrap.classList.add('hidden');
+    return;
+  }
+  hint.classList.add('hidden');
+  wrap.classList.remove('hidden');
+  initRegistrations();
+  const newCount = registrations.filter(r => (r.status || 'جديد') === 'جديد').length;
+  $('regCount').textContent = 'إجمالي الطلبات: ' + registrations.length + (newCount ? ' — منها ' + newCount + ' جديد' : '');
+  $('regList').innerHTML = registrations.map(r => {
+    const st = r.status || 'جديد';
+    const isNew = st === 'جديد';
+    const fid = esc(r._fid);
+    return '<div class="reg-card' + (isNew ? ' is-new' : '') + '">' +
+      '<div class="reg-head"><b>🎓 ' + esc(r.studentName) + '</b>' +
+      '<span class="st-badge ' + (isNew ? 'st-new' : 'st-ok') + '">' + (isNew ? '🆕 جديد' : '✔️ ' + esc(st)) + '</span></div>' +
+      '<div class="reg-row"><span>📱 الجوال</span><b>' + esc(r.phone) + '</b></div>' +
+      (r.idNo ? '<div class="reg-row"><span>🪪 الهوية</span><b>' + esc(r.idNo) + '</b></div>' : '') +
+      '<div class="reg-row"><span>🗺️ المحافظة</span><b>' + esc(r.gov) + '</b></div>' +
+      '<div class="reg-row"><span>🕌 المركز</span><b>' + esc(r.center) + '</b></div>' +
+      '<div class="reg-row"><span>👩‍🏫 المشرفة</span><b>' + esc(r.supervisor) + '</b></div>' +
+      '<div class="reg-row"><span>🕐 تاريخ الإرسال</span><b>' + fmtRegDate(r.createdAt) + '</b></div>' +
+      (r.notes ? '<div class="reg-row"><span>📝 ملاحظات</span><b>' + esc(r.notes) + '</b></div>' : '') +
+      '<div class="reg-actions">' +
+      (isNew ? '<button class="btn btn-gold btn-sm" onclick="acceptRegistration(this, \'' + fid + '\')">✔️ قبول كطالبة</button>' : '') +
+      '<button class="btn btn-danger btn-sm" onclick="deleteRegistration(this, \'' + fid + '\')">🗑 حذف</button>' +
+      '</div></div>';
+  }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
+}
+async function acceptRegistration(btn, fid) {
+  if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه القبول');
+  const r = registrations.find(x => x._fid === fid);
+  if (!r) return;
+  await withLoading(btn, async () => {
+    const noteParts = [];
+    if (r.notes) noteParts.push(r.notes);
+    if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
+    students.unshift({
+      id: uid(),
+      name: r.studentName || '',
+      idNo: r.idNo || '',
+      phone: r.phone || '',
+      center: r.center || '',
+      gov: r.gov || 'غزة',
+      courseId: '',
+      level: '',
+      notes: noteParts.join(' — ')
+    });
+    saveStudents();
+    Cloud.push(records);
+    await Cloud.db.collection('registrations').doc(fid).update({ status: 'مقبولة' });
+    renderStudents(); renderDashboard();
+    toast('success', 'تم ✔️', 'أصبحت «' + (r.studentName || '') + '» طالبة مسجلة');
+  });
+}
+async function deleteRegistration(btn, fid) {
+  if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  const r = registrations.find(x => x._fid === fid);
+  const okDel = await confirmDialog({ title: 'حذف طلب التسجيل؟', text: 'سيتم حذف طلب تسجيل «' + (r ? r.studentName : '') + '» نهائياً.', confirmText: 'نعم، حذف', danger: true });
+  if (!okDel) return;
+  await withLoading(btn, async () => {
+    await Cloud.db.collection('registrations').doc(fid).delete();
+    toast('success', 'تم', 'تم حذف الطلب');
   });
 }
 
