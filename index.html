@@ -1013,9 +1013,21 @@ const LS = {
   get(k, d) { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }
 };
+/* ---------- Sync arbitration stamps ----------
+   daquran_synced_at : وقت آخر مزامنة ناجحة مع السحابة (ms)
+   daquran_local_dirty: وقت آخر تعديل محلي لم يُرفع بعد (ms) */
+let _applyingCloud = false; // true أثناء تطبيق بيانات السحابة محلياً (يمنع ختم "تعديل محلي")
+function markLocalDirty() {
+  try { if (!_applyingCloud) localStorage.setItem('daquran_local_dirty', String(Date.now())); } catch (e) {}
+}
+function localSyncStamp() {
+  const s = Number(localStorage.getItem('daquran_synced_at') || 0) || 0;
+  const d = Number(localStorage.getItem('daquran_local_dirty') || 0) || 0;
+  return Math.max(s, d);
+}
 const DB = {
   loadRecords() { return LS.get('daquran_records', null); },
-  saveRecords(r) { LS.set('daquran_records', r); Cloud.push(r); },
+  saveRecords(r) { LS.set('daquran_records', r); markLocalDirty(); Cloud.push(); },
   loadUsers() { return LS.get('daquran_users', []); },
   saveUsers(u) { LS.set('daquran_users', u); }
 };
@@ -1418,9 +1430,9 @@ function openCenter(name) {
 let courses = LS.get('daquran_courses', []);
 let teachers = LS.get('daquran_teachers', []);
 let students = LS.get('daquran_students', []);
-function saveCourses() { LS.set('daquran_courses', courses); }
-function saveTeachers() { LS.set('daquran_teachers', teachers); }
-function saveStudents() { LS.set('daquran_students', students); }
+function saveCourses() { LS.set('daquran_courses', courses); markLocalDirty(); Cloud.push(); }
+function saveTeachers() { LS.set('daquran_teachers', teachers); markLocalDirty(); Cloud.push(); }
+function saveStudents() { LS.set('daquran_students', students); markLocalDirty(); Cloud.push(); }
 function courseTitle(id) { const c = courses.find(x => x.id === id); return c ? c.title : ''; }
 
 /* ---------- Governorates hub ---------- */
@@ -2242,27 +2254,54 @@ const Cloud = {
       showLoginError('فشل الدخول السحابي: ' + e.message);
     }
   },
+  /* قرار المزامنة (دالة نقية قابلة للاختبار):
+     'push' = ارفع المحلي، 'apply' = طبّق السحابي محلياً، 'none' = لا شيء.
+     counts = مجموع عناصر المصفوفات الأربع (السجلات تُحسب بدون النماذج التجريبية). */
+  decide(cloudExists, cloudCount, cloudAt, localCount, localAt) {
+    if (!cloudExists) return 'push';               // لا وثيقة سحابية: الرفع الأولي
+    if (cloudCount === 0) return localCount > 0 ? 'push' : 'none'; // سحابة فارغة لا تمسح المحلي أبداً
+    if (localCount === 0) return 'apply';           // جهاز جديد فارغ: خذ بيانات السحابة
+    if (cloudAt > localAt) return 'apply';          // السحابة أحدث
+    if (cloudAt < localAt) return 'push';           // المحلي أحدث (تعديلات لم تُرفع)
+    return cloudCount !== localCount ? 'push' : 'none'; // نفس الوقت: اختلاف الحجم فقط يُرفع
+  },
   async pull() {
     try {
       const doc = await this.db.collection('daquran').doc('main').get();
-      if (doc.exists) {
-        const d = doc.data();
-        if (d && Array.isArray(d.records)) {
-          this._suppress = true;
-          records = d.records; LS.set('daquran_records', records);
+      if (!doc.exists) { this.push(); return; }     // أول مرة: ارفع بيانات هذا الجهاز
+      const d = doc.data() || {};
+      const cloudRecs = Array.isArray(d.records) ? d.records : [];
+      let cloudAt = Number(d.updatedAt) || 0;
+      if (!cloudAt && d.updatedAt) cloudAt = Date.parse(d.updatedAt) || 0; // وثائق قديمة بصيغة ISO
+      const realLen = a => (Array.isArray(a) ? a.filter(x => !(x && x._sample)).length : 0);
+      const plainLen = a => (Array.isArray(a) ? a.length : 0);
+      const cloudCount = realLen(cloudRecs) + plainLen(d.courses) + plainLen(d.teachers) + plainLen(d.students);
+      const localCount = realLen(records) + plainLen(courses) + plainLen(teachers) + plainLen(students);
+      const localAt = localSyncStamp();
+      let action = this.decide(true, cloudCount, cloudAt, localCount, localAt);
+      if (action === 'apply' && !realLen(cloudRecs)) action = 'none'; // لا تطبّق سحابة بلا سجلات حقيقية
+      if (action === 'apply') {
+        this._suppress = true; _applyingCloud = true;
+        try {
+          records = cloudRecs; LS.set('daquran_records', records);
           if (Array.isArray(d.courses)) { courses = d.courses; saveCourses(); }
           if (Array.isArray(d.teachers)) { teachers = d.teachers; saveTeachers(); }
           if (Array.isArray(d.students)) { students = d.students; saveStudents(); }
-          this._suppress = false;
-        }
+        } finally { this._suppress = false; _applyingCloud = false; }
+        try { localStorage.setItem('daquran_synced_at', String(cloudAt)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {}
+      } else if (action === 'push') {
+        this.push();
       }
     } catch (e) { console.warn('cloud pull failed', e); }
   },
-  push(recs) {
+  push() {
     if (!this.enabled || this._suppress || !this.db) return;
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => {
-      this.db.collection('daquran').doc('main').set({ records: recs, courses: courses, teachers: teachers, students: students, updatedAt: new Date().toISOString() }).catch(e => console.warn('cloud push failed', e));
+      const ts = Date.now();
+      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, updatedAt: ts })
+        .then(() => { try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {} })
+        .catch(e => console.warn('cloud push failed', e));
     }, 600);
   }
 };
@@ -2359,7 +2398,7 @@ async function acceptRegistration(btn, fid) {
       notes: noteParts.join(' — ')
     });
     saveStudents();
-    Cloud.push(records);
+    Cloud.push();
     await Cloud.db.collection('registrations').doc(fid).update({ status: 'مقبولة' });
     renderStudents(); renderDashboard();
     toast('success', 'تم ✔️', 'أصبحت «' + (r.studentName || '') + '» طالبة مسجلة');
