@@ -345,26 +345,27 @@ section[id^="view-"]{animation:viewIn .3s ease both}
 .gen-doc p{margin:0 0 8px}
 .gen-li{margin:0 18px 4px 0}
 .gen-head{text-align:center; border-bottom:3px double #181C32; padding-bottom:10px; margin-bottom:14px}
-.gen-head img{height:64px}
+.gen-head img{width:64px; height:64px; max-width:64px; object-fit:contain; display:block; margin:0 auto}
 .gen-head .mh1{font-weight:800; font-size:17px}
 .gen-head .mh2{color:#555; font-size:13.5px}
 .gen-meta{display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; color:#555; font-size:13.5px; margin-bottom:10px}
 .gen-sign{margin-top:36px; text-align:end; line-height:1.9}
-.cert{background:#fff; color:#181C32; border:6px double #C9A227; border-radius:14px; padding:34px 30px; text-align:center; line-height:2}
-.cert img{height:70px}
+.cert{background:#fff; color:#181C32; border:6px double #C9A227; border-radius:14px; padding:34px 30px; text-align:center; line-height:2; width:100%; max-width:100%; box-sizing:border-box; overflow-wrap:break-word}
+.cert img{width:84px; height:84px; max-width:84px; object-fit:contain; display:block; margin:0 auto; align-self:center; flex:none}
 .cert .c-ministry{font-weight:800; font-size:16px}
 .cert .c-dept{color:#555; font-size:13.5px}
 .cert h2{font-size:30px; margin:14px 0 4px; color:#8a6d1a}
 .cert .c-name{font-size:27px; font-weight:900; color:#0095E8; margin:10px 0}
-.cert .c-body{font-size:16px; max-width:640px; margin:0 auto}
+.cert .c-body{font-size:16px; max-width:100%; margin:0 auto; overflow-wrap:break-word}
 .cert .c-occ{font-weight:700}
-.cert .c-foot{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:34px; font-size:14px; text-align:start}
+.cert .c-foot{display:flex; justify-content:space-between; gap:14px; flex-wrap:wrap; margin-top:34px; font-size:14px; text-align:start; width:100%}
+.cert .c-foot span{flex:1 1 180px; min-width:0; overflow-wrap:break-word}
 .sanad-chain{display:flex; flex-direction:column; align-items:stretch}
 .sanad-node{background:var(--input-bg); border:1px solid var(--border); border-radius:12px; padding:10px 14px; text-align:center; line-height:1.8}
 .sanad-node b{font-size:16.5px}
 .sanad-arrow{text-align:center; color:var(--muted); font-size:13px; padding:3px 0; line-height:1.7}
-.cert.sanad-cert{padding:30px 36px}
-.cert.sanad-cert .c-details{font-size:16px; line-height:2.1; max-width:760px; margin:6px auto}
+.cert.sanad-cert{padding:30px 28px}
+.cert.sanad-cert .c-details{font-size:16px; line-height:2.1; max-width:100%; margin:6px auto; overflow-wrap:break-word}
 .poster{background:#fff; color:#181C32; border-radius:14px; overflow:hidden; border:1px solid var(--border); box-shadow:var(--shadow)}
 .poster .p-top{background:linear-gradient(135deg,#009EF7,#7239EA); color:#fff; text-align:center; padding:28px 20px}
 .poster .p-top .p-ministry{font-size:13.5px; opacity:.92}
@@ -381,7 +382,7 @@ section[id^="view-"]{animation:viewIn .3s ease both}
 @media print{
   body{background:#fff !important}
   #appAside,.app-main,#loginView,#sessionLoading,#lockView,.modal,.aside-overlay{display:none !important}
-  #printArea{display:block; color:#000; font-family:'Cairo',Tahoma,sans-serif; padding:10px}
+  #printArea{display:block; color:#000; font-family:'Cairo',Tahoma,sans-serif; padding:0; margin:0; width:100%}
   #printArea .p-head{text-align:center; border-bottom:3px double #181C32; padding-bottom:10px; margin-bottom:14px}
   #printArea .p-head h2{margin:2px 0; font-family:'Cairo',Tahoma,sans-serif; color:#181C32}
   #printArea .p-head p{margin:2px 0; font-size:13px}
@@ -389,13 +390,18 @@ section[id^="view-"]{animation:viewIn .3s ease both}
   #printArea th{background:#F5F8FA !important; color:#000; border:1px solid #999; padding:6px}
   #printArea td{border:1px solid #999; padding:6px; color:#000}
   #printArea .p-foot{margin-top:14px; font-size:13px; display:flex; justify-content:space-between}
-  @page{margin:14mm}
+  @page{size:A4 portrait; margin:10mm}
   #printArea .gen-doc,#printArea .cert,#printArea .poster{box-shadow:none}
-  .gen-page{page-break-after:always}
-  .gen-page:last-child{page-break-after:auto}
-  #printArea .cert{min-height:23.5cm; display:flex; flex-direction:column; justify-content:center}
-  @page sanadland{size:A4 landscape; margin:10mm}
-  #printArea .sanad-cert{page:sanadland; min-height:16.5cm}
+  .gen-page{page-break-after:always; break-after:page}
+  .gen-page:last-child{page-break-after:auto; break-after:auto}
+  #printArea .cert{width:100%; max-width:100%; box-sizing:border-box; min-height:23cm; margin:0; padding:26px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; page-break-inside:avoid; break-inside:avoid; overflow:hidden}
+  #printArea .cert>*{max-width:100%}
+  #printArea .cert img{width:84px; height:84px; max-width:84px; object-fit:contain; align-self:center; flex:none}
+  #printArea .cert h2{font-size:28px}
+  #printArea .cert .c-name{font-size:30px; overflow-wrap:break-word}
+  #printArea .cert .c-body,#printArea .cert .c-details{font-size:15.5px; max-width:100%}
+  #printArea .cert .c-foot{align-self:stretch; width:100%}
+  #printArea .sanad-cert{min-height:23cm}
 }
 
 /* ================= RESPONSIVE OVERHAUL — تناسق كامل: جوال / تابلت / لابتوب =================
@@ -4025,7 +4031,7 @@ function aiGenKey() { try { return localStorage.getItem('daquran_ai_key') || '';
 function genLogoHtml(h) {
   const el = $('loginLogo');
   return (el && el.src && el.src.indexOf('data:image') === 0)
-    ? '<img src="' + el.src + '" style="height:' + (h || 64) + 'px" alt="شعار وزارة الأوقاف والشؤون الدينية">' : '';
+    ? '<img src="' + el.src + '" width="' + (h || 64) + '" height="' + (h || 64) + '" style="width:' + (h || 64) + 'px;height:' + (h || 64) + 'px;max-width:' + (h || 64) + 'px;object-fit:contain;display:block;margin:0 auto" alt="شعار وزارة الأوقاف والشؤون الدينية">' : '';
 }
 function genDateAr(iso) {
   try {
@@ -4319,10 +4325,10 @@ async function genFree(btn) {
 /* ---------- إجراءات النتيجة: طباعة / Word / نسخ ---------- */
 const GEN_WORD_CSS = 'body{font-family:Cairo,Tahoma,sans-serif;direction:rtl;text-align:right;line-height:2;color:#181C32}' +
   'h1{text-align:center;font-size:20px}.gen-doc{padding:10px}.gen-head{text-align:center;border-bottom:3px double #181C32;padding-bottom:10px;margin-bottom:14px}' +
-  '.gen-head img{height:64px}.gen-head .mh1{font-weight:bold;font-size:16px}.gen-head .mh2{color:#555;font-size:13px}' +
+  '.gen-head img{width:64px;height:64px;object-fit:contain}.gen-head .mh1{font-weight:bold;font-size:16px}.gen-head .mh2{color:#555;font-size:13px}' +
   '.gen-meta{color:#555;font-size:13px}.gen-title{text-align:center}.gen-doc h3{color:#0095E8}.gen-sign{margin-top:36px;text-align:left}' +
-  '.cert{border:6px double #C9A227;border-radius:14px;padding:34px 30px;text-align:center;page-break-after:always}' +
-  '.cert img{height:70px}.cert .c-ministry{font-weight:bold}.cert .c-dept{color:#555;font-size:13px}' +
+  '.cert{border:6px double #C9A227;border-radius:14px;padding:34px 30px;text-align:center;width:100%;box-sizing:border-box}' +
+  '.cert img{width:84px;height:84px;object-fit:contain}.cert .c-ministry{font-weight:bold}.cert .c-dept{color:#555;font-size:13px}' +
   '.cert h2{font-size:28px;color:#8a6d1a}.cert .c-name{font-size:25px;font-weight:bold;color:#0095E8}' +
   '.cert .c-occ{font-weight:bold}.cert .c-foot{margin-top:34px}' +
   '.poster .p-top{background:#009EF7;color:#fff;text-align:center;padding:24px}.poster .p-top h2{color:#fff}' +
