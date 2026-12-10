@@ -461,8 +461,8 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     <div class="login-brand">وزارة الأوقاف والشؤون الدينية</div>
     <h1>تسجيل الدخول</h1>
     <div class="sub">إدارة قسم القراءات — وزارة الأوقاف والشؤون الدينية</div>
-    <div class="field"><label>اسم المستخدم</label><input id="loginUser" autocomplete="username" placeholder="اسم المستخدم"></div>
-    <div class="field"><div class="flabel-row"><label>كلمة المرور</label><a class="forgot" href="#" onclick="return false">نسيت كلمة المرور؟</a></div><input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter')doLogin()"></div>
+    <div class="field"><label>اسم المستخدم / الإيميل</label><input id="loginUser" autocomplete="username" placeholder="الإيميل أو اسم المستخدم"></div>
+    <div class="field"><div class="flabel-row"><label>كلمة المرور</label><a class="forgot" href="#" onclick="return forgotPassword()">نسيت كلمة المرور؟</a></div><input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter')doLogin()"></div>
     <div id="loginError" class="login-error hidden"></div>
     <button class="btn btn-gold" style="width:100%" onclick="doLogin()">دخول</button>
     <div id="fpLoginBox" class="hidden" style="margin-top:12px">
@@ -1068,8 +1068,24 @@ let state = { page: 1, centerFilter: '' };
 let records = [];
 function session() { try { return JSON.parse(sessionStorage.getItem('daquran_session') || 'null'); } catch (e) { return null; } }
 function setSession(u) { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); }
-function isAdmin() { const s = session(); return s && s.role === 'admin' && !Cloud.enabled; }
-function canEdit() { const s = session(); return !!s && (s.role === 'admin' || s.role === 'editor' || Cloud.enabled); }
+const SECTIONS = ['dashboard','records','govs','centers','courses','teachers','students','registrations','assistant','data'];
+const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', data:'استيراد وتصدير' };
+function defaultPerm(role, section) {
+  if (role === 'admin') return 'edit';
+  if (role === 'editor') return (section === 'data' || section === 'assistant') ? 'view' : 'edit';
+  if (role === 'viewer') return (section === 'data' || section === 'assistant') ? 'none' : 'view';
+  return 'none';
+}
+function permOf(section) {
+  const s = session(); if (!s) return 'none';
+  if (s.role === 'admin') return 'edit';
+  if (section === 'settings') return 'none';
+  if (s.perms && s.perms[section]) return s.perms[section];
+  return defaultPerm(s.role, section);
+}
+function canView(section) { return permOf(section) !== 'none'; }
+function isAdmin() { const s = session(); return !!s && s.role === 'admin'; }
+function canEdit(section) { return permOf(section || state.view || 'records') === 'edit'; }
 function roleLabel(r) { return r === 'admin' ? 'مديرة النظام' : (r === 'editor' ? 'موظفة إدخال' : 'مشاهدة فقط'); }
 
 /* ---------- Theme ---------- */
@@ -1117,14 +1133,23 @@ function enterApp() {
   $('userNameLbl').textContent = s.username;
   $('userRoleLbl').textContent = roleLabel(s.role);
   $('userAv').textContent = (s.username || 'م').slice(0, 1).toUpperCase();
-  $('addBtn').style.display = canEdit() ? '' : 'none';
+  $('addBtn').style.display = canEdit('records') ? '' : 'none';
+  document.querySelectorAll('#mainNav button, #bottomNav button').forEach(b => {
+    const v = b.dataset.view;
+    b.style.display = (v === 'settings' ? isAdmin() : canView(v)) ? '' : 'none';
+  });
   records = ensureRecords();
   buildFilterOptions(); renderAll(); renderUsers(); fillSettings(); refreshWebauthnUI(); initGlobalSearch();
   initRegistrations();
 }
 async function changePassword() {
   const s = session(); if (!s) return;
-  if (Cloud.enabled) { toast('info', 'تنبيه', 'في وضع السحابة تُغيَّر كلمة المرور من Firebase.'); return; }
+  if (Cloud.enabled) {
+    if (s.email) Cloud.auth.sendPasswordResetEmail(s.email)
+      .then(() => toast('success', 'تم الإرسال 📧', 'أرسلنا رابط تغيير كلمة المرور إلى إيميلك: ' + s.email))
+      .catch(() => toast('error', 'تعذّر الإرسال', 'حاولي مجدداً بعد قليل'));
+    return;
+  }
   const users = DB.loadUsers();
   const user = users.find(x => x.username === s.username);
   const oldH = await sha256($('cpOld').value);
@@ -1217,6 +1242,10 @@ async function loginWithFingerprint() {
 /* ---------- Views ---------- */
 const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'courses', 'teachers', 'students', 'registrations', 'assistant', 'data', 'settings'];
 function showView(v) {
+  if (v === 'settings' && !isAdmin()) { toast('error', 'غير مصرح ⛔', 'الإعدادات متاحة لمديرة النظام فقط'); return; }
+  const sec = v === 'gov' ? 'govs' : v;
+  if (v !== 'settings' && !canView(sec)) { toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الدخول إلى هذا القسم'); return; }
+  state.view = sec;
   VIEWS.forEach(x => { const el = $('view-' + x); if (el) el.classList.toggle('hidden', x !== v); });
   document.querySelectorAll('#mainNav button, #bottomNav button').forEach(b => b.classList.toggle('active', b.dataset.view === v || (v === 'gov' && b.dataset.view === 'govs')));
   if (v === 'records') renderRecords();
@@ -1698,7 +1727,7 @@ async function deleteStudent() {
    ===================================================================== */
 function renderUsers() {
   const box = $('usersBox'); if (!box) return;
-  if (Cloud.enabled) { box.innerHTML = '<p class="mut">في وضع السحابة تُدار الحسابات من Firebase Authentication.</p>'; return; }
+  if (Cloud.enabled) { renderCloudUsers(box); return; }
   if (!isAdmin()) { box.innerHTML = '<p class="mut">إدارة المستخدمين متاحة لمديرة النظام فقط.</p>'; return; }
   const users = DB.loadUsers();
   box.innerHTML =
@@ -1752,6 +1781,145 @@ async function deleteUser(username) {
   if (!okDel) return;
   DB.saveUsers(users.filter(u => u.username !== username));
   renderUsers(); toast('success', 'تم', 'تم حذف المستخدم');
+}
+
+/* =====================================================================
+   مستخدمات السحابة: حسابات الموظفات والصلاحيات (للمديرة فقط)
+   ===================================================================== */
+function permSelect(id, val, onchange) {
+  return '<select ' + (id ? 'id="' + id + '" ' : '') + 'onchange="' + onchange + '" style="padding:7px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
+    [['edit','✏️ تعديل'],['view','👁️ مشاهدة'],['none','⛔ ممنوع']].map(o =>
+      '<option value="' + o[0] + '"' + (val === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('') + '</select>';
+}
+function permsGrid(prefix, perms, role, onchangeFn) {
+  return '<div class="form-grid" style="margin-top:8px">' + SECTIONS.map(sec =>
+    '<div class="field"><label>' + SECTION_LABELS[sec] + '</label>' +
+    permSelect(prefix ? prefix + sec : '', (perms && perms[sec]) || defaultPerm(role, sec),
+      onchangeFn ? onchangeFn(sec) : '') + '</div>').join('') + '</div>';
+}
+async function renderCloudUsers(box) {
+  if (!isAdmin()) { box.innerHTML = '<p class="mut">إدارة المستخدمين متاحة لمديرة النظام فقط.</p>'; return; }
+  box.innerHTML = '<p class="mut">جارٍ تحميل الحسابات…</p>';
+  let users = [];
+  try {
+    const snap = await Cloud.db.collection('users').get();
+    snap.forEach(d => users.push(Object.assign({ uid: d.id }, d.data())));
+  } catch (e) {
+    box.innerHTML = '<p class="mut">تعذّر تحميل الحسابات — تأكدي من نشر قواعد الأمان المحدّثة في Firebase.</p>';
+    return;
+  }
+  users.sort((a, b) => (a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0));
+  const me = session();
+  box.innerHTML =
+    users.map(u =>
+      '<div style="padding:10px 4px; border-bottom:1px dashed var(--line)">' +
+      '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">' +
+      '<b style="min-width:110px">👤 ' + esc(u.name || '—') + (me && me.uid === u.uid ? ' (أنتِ)' : '') + '</b>' +
+      '<span class="mut" dir="ltr">' + esc(u.email || '') + '</span>' +
+      (u.disabled ? '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>' : '') +
+      '<select onchange="setCloudUserRole(\'' + u.uid + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
+      ['admin','editor','viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
+      '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + esc(u.email || '') + '\')">📧 رابط تغيير كلمة المرور</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + u.uid + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
+      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\', \'' + esc(u.name || '') + '\')">حذف</button></div>' +
+      '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:700">🔐 صلاحيات الأقسام</summary>' +
+      permsGrid('', u.perms, u.role, sec => "setCloudUserPerm('" + u.uid + "', '" + sec + "', this.value)") +
+      '<p class="mut" style="margin-top:6px">قسم الإعدادات للمديرة فقط دائماً ولا يظهر لأي موظفة.</p></details></div>'
+    ).join('') +
+    '<div style="margin-top:16px"><b>➕ إضافة موظفة جديدة</b>' +
+    '<div class="form-grid" style="margin-top:8px">' +
+    '<div class="field"><label>الاسم</label><input id="cu_name" placeholder="اسم الموظفة"></div>' +
+    '<div class="field"><label>الإيميل</label><input id="cu_email" type="email" dir="ltr" placeholder="name@example.com"></div>' +
+    '<div class="field"><label>كلمة مرور مؤقتة</label><input id="cu_pass" type="password" placeholder="6 أحرف على الأقل"></div>' +
+    '<div class="field"><label>الدور</label><select id="cu_role" onchange="document.getElementById(\'cuPerms\').innerHTML = permsGrid(\'cu_perm_\', {}, this.value)"><option value="editor">موظفة إدخال</option><option value="viewer">مشاهدة فقط</option><option value="admin">مديرة</option></select></div>' +
+    '</div><b>🔐 صلاحيات الأقسام</b><div id="cuPerms">' + permsGrid('cu_perm_', {}, 'editor') + '</div>' +
+    '<button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="withLoading(this, addCloudUser)">إضافة الموظفة</button>' +
+    '<p class="mut" style="margin-top:6px">تدخل الموظفة بإيميلها وكلمة المرور المؤقتة، وتستطيع تغييرها من «نسيت كلمة المرور؟» في شاشة الدخول.</p></div>';
+}
+async function addCloudUser() {
+  const name = $('cu_name').value.trim(), email = $('cu_email').value.trim(), pass = $('cu_pass').value, role = $('cu_role').value;
+  if (!name) { markInvalid($('cu_name'), 'الاسم مطلوب'); focusInvalid($('cu_name')); return; }
+  if (!email || email.indexOf('@') < 0) { markInvalid($('cu_email'), 'إيميل صحيح مطلوب'); focusInvalid($('cu_email')); return; }
+  if (pass.length < 6) { markInvalid($('cu_pass'), 'كلمة المرور 6 أحرف على الأقل'); focusInvalid($('cu_pass')); return; }
+  const perms = {};
+  SECTIONS.forEach(sec => { const el = $('cu_perm_' + sec); if (el) perms[sec] = el.value; });
+  let secondary = null;
+  try {
+    secondary = firebase.initializeApp(Cloud.cfg(), 'secondary-' + Date.now());
+    const cred = await secondary.auth().createUserWithEmailAndPassword(email, pass);
+    await Cloud.db.collection('users').doc(cred.user.uid).set({
+      name: name, email: email, role: role, perms: perms, disabled: false, createdAt: Date.now()
+    });
+    await secondary.auth().signOut();
+    toast('success', 'تم ✔️', 'تمت إضافة الموظفة: ' + name);
+    renderUsers();
+  } catch (e) {
+    const msg = e && e.code === 'auth/email-already-in-use' ? 'هذا الإيميل مسجّل من قبل'
+      : e && e.code === 'auth/weak-password' ? 'كلمة المرور ضعيفة — 6 أحرف على الأقل'
+      : e && e.code === 'auth/invalid-email' ? 'الإيميل غير صحيح'
+      : 'تعذّرت الإضافة: ' + (e && e.message ? e.message : e);
+    toast('error', 'خطأ', msg);
+  } finally {
+    if (secondary) secondary.delete().catch(() => {});
+  }
+}
+async function setCloudUserRole(uid, role) {
+  try {
+    await Cloud.db.collection('users').doc(uid).update({ role: role });
+    toast('success', 'تم', 'تم تحديث الدور إلى: ' + roleLabel(role));
+    renderUsers();
+  } catch (e) { toast('error', 'خطأ', 'تعذّر تحديث الدور'); renderUsers(); }
+}
+async function setCloudUserPerm(uid, section, value) {
+  try {
+    const upd = {}; upd['perms.' + section] = value;
+    await Cloud.db.collection('users').doc(uid).update(upd);
+    toast('success', 'تم', 'تم تحديث صلاحية: ' + SECTION_LABELS[section]);
+  } catch (e) { toast('error', 'خطأ', 'تعذّر تحديث الصلاحية'); renderUsers(); }
+}
+async function toggleCloudUser(uid, disabled) {
+  const me = session();
+  if (me && me.uid === uid && disabled) return toast('error', 'لا يمكن', 'لا يمكنك إيقاف حسابك الحالي');
+  try {
+    await Cloud.db.collection('users').doc(uid).update({ disabled: disabled });
+    toast('success', 'تم', disabled ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
+    renderUsers();
+  } catch (e) { toast('error', 'خطأ', 'تعذّر تغيير حالة الحساب'); }
+}
+async function resetCloudUserPass(email) {
+  if (!email) return;
+  try {
+    await Cloud.auth.sendPasswordResetEmail(email);
+    toast('success', 'تم الإرسال 📧', 'أُرسل رابط تغيير كلمة المرور إلى: ' + email);
+  } catch (e) { toast('error', 'خطأ', 'تعذّر إرسال الرابط'); }
+}
+async function deleteCloudUser(uid, name) {
+  const me = session();
+  if (me && me.uid === uid) return toast('error', 'لا يمكن', 'لا يمكنك حذف حسابك الحالي');
+  const okDel = await confirmDialog({ title: 'حذف حساب الموظفة؟', text: 'سيتم حذف حساب «' + name + '» ولن تستطيع الدخول إلى المنصة.', confirmText: 'نعم، حذف', danger: true });
+  if (!okDel) return;
+  try {
+    await Cloud.db.collection('users').doc(uid).delete();
+    toast('success', 'تم', 'تم حذف الحساب');
+    renderUsers();
+  } catch (e) { toast('error', 'خطأ', 'تعذّر حذف الحساب'); }
+}
+async function forgotPassword() {
+  const v = $('loginUser').value.trim();
+  if (!Cloud.enabled) { showLoginError('في الوضع المحلي تواصلي مع مديرة النظام لإعادة تعيين كلمة المرور.'); return false; }
+  if (!v || v.indexOf('@') < 0) {
+    showLoginError('اكتبي إيميلك في خانة «اسم المستخدم / الإيميل» أولاً، ثم اضغطي «نسيت كلمة المرور؟»');
+    markInvalid($('loginUser'), 'اكتبي الإيميل هنا');
+    return false;
+  }
+  try {
+    await Cloud.auth.sendPasswordResetEmail(v);
+    showLoginError('');
+    toast('success', 'تم الإرسال 📧', 'أرسلنا رابط إعادة تعيين كلمة المرور إلى: ' + v + ' — تحققي من بريدك (وربما مجلد الرسائل غير المرغوبة).');
+  } catch (e) {
+    showLoginError('تعذّر إرسال رابط الاستعادة — تأكدي من الإيميل وحاولي مجدداً.');
+  }
+  return false;
 }
 
 /* =====================================================================
@@ -1826,6 +1994,7 @@ async function applyImported(newRecs, sourceLabel) {
   toast('success', 'تم ✔️', 'أصبح لديك ' + records.length + ' سجل');
 }
 function importExcel() {
+  if (!canEdit('data')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الاستيراد');
   const f = $('impExcel').files[0];
   if (!f) return toast('info', 'تنبيه', 'اختر ملف الإكسل أولاً');
   if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة قراءة الإكسل غير متاحة (تحقق من الإنترنت)');
@@ -1853,6 +2022,7 @@ function readJsonFile(inputId, cb) {
   reader.readAsText(f);
 }
 function importJson() {
+  if (!canEdit('data')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الاستيراد');
   readJsonFile('impJson', data => {
     const arr = Array.isArray(data) ? data : (data.records || []);
     const mapped = arr.map(r => Object.assign({ _id: uid() }, r));
@@ -1907,6 +2077,7 @@ function exportBackup() {
   download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(data, null, 1), 'application/json');
 }
 function importBackup() {
+  if (!canEdit('data')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الاستيراد');
   readJsonFile('impBackup', async data => {
     hideImportOverlay();
     if (!data || !Array.isArray(data.records)) return toast('error', 'خطأ', 'ملف النسخة الاحتياطية غير صالح');
@@ -2238,11 +2409,34 @@ const Cloud = {
       this.db = firebase.firestore();
       this.enabled = true;
       this.auth.onAuthStateChanged(async user => {
-        if (user) {
-          setSession({ username: user.email, role: 'admin' });
+        if (!user) { setSession(null); return; }
+        try {
+          const ref = this.db.collection('users').doc(user.uid);
+          let doc = await ref.get();
+          if (!doc.exists) {
+            const marker = await this.db.collection('daquran').doc('bootstrap').get();
+            if (!marker.exists) {
+              await ref.set({ name: 'مديرة النظام', email: user.email, role: 'admin', perms: {}, disabled: false, createdAt: Date.now() });
+              await this.db.collection('daquran').doc('bootstrap').set({ adminUid: user.uid, at: Date.now() });
+              doc = await ref.get();
+              setTimeout(() => toast('success', 'أهلاً بكِ 👑', 'تم تفعيل حسابك كمديرة للنظام. يمكنك إضافة الموظفات وتحديد صلاحياتهن من الإعدادات ← المستخدمون.'), 600);
+            } else {
+              showLoginError('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.');
+              await this.auth.signOut(); return;
+            }
+          }
+          const u = doc.data() || {};
+          if (u.disabled) {
+            showLoginError('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.');
+            await this.auth.signOut(); return;
+          }
+          setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
           await this.pull();
           enterApp();
-        } else { setSession(null); }
+        } catch (e) {
+          console.warn('auth profile failed', e);
+          showLoginError('حدث خطأ أثناء التحقق من الحساب. تحققي من الاتصال وحاولي مجدداً.');
+        }
       });
     } catch (e) { console.warn('Firebase init failed, staying local:', e); this.enabled = false; }
   },
@@ -2298,6 +2492,8 @@ const Cloud = {
   },
   push() {
     if (!this.enabled || this._suppress || !this.db) return;
+    const _s = session();
+    if (_s && _s.role !== 'admin' && _s.role !== 'editor') return;
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => {
       const ts = Date.now();
