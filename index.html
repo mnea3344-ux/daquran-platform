@@ -10,6 +10,7 @@
   var raw=localStorage.getItem('daquran_session')||sessionStorage.getItem('daquran_session');
   var s=raw?JSON.parse(raw):null;
   if(!s||!s.uid)return;
+  if(s.temp&&s.expiresAt&&Date.now()>Number(s.expiresAt))return; // حساب مؤقت منتهٍ: لا دخول فوري
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
@@ -394,7 +395,7 @@ section[id^="view-"]{animation:viewIn .3s ease both}
   #printArea .gen-doc,#printArea .cert,#printArea .poster{box-shadow:none}
   .gen-page{page-break-after:always; break-after:page}
   .gen-page:last-child{page-break-after:auto; break-after:auto}
-  #printArea .cert{width:100%; max-width:100%; box-sizing:border-box; min-height:23cm; margin:0; padding:26px 24px; display:flex; flex-direction:column; align-items:center; justify-content:center; page-break-inside:avoid; break-inside:avoid; overflow:hidden}
+  #printArea .cert{width:100%; max-width:100%; box-sizing:border-box; min-height:23cm; margin:0; padding:26px 24px; display:flex; flex-direction:column; align-items:center; justify-content:flex-start; page-break-inside:avoid; break-inside:avoid; overflow:visible}
   #printArea .cert>*{max-width:100%}
   #printArea .cert img{width:84px; height:84px; max-width:84px; object-fit:contain; align-self:center; flex:none}
   #printArea .cert h2{font-size:28px}
@@ -1715,9 +1716,13 @@ async function renderEmployees() {
   box.innerHTML = users.length ? users.map(u =>
     '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:9px 4px; border-bottom:1px dashed var(--line)">' +
     '<b style="min-width:110px">👤 ' + esc(u.name || '—') + '</b>' +
-    (u.email ? '<span class="mut" dir="ltr">' + esc(u.email) + '</span>' : '') +
+    (isTempProfile(u)
+      ? '<span style="background:#FFF4DE; color:#B7791F; font-weight:800; padding:2px 10px; border-radius:99px">⏳ مؤقت</span>' +
+        '<span class="mut" dir="ltr">@' + esc(u.username || String(u.email || '').split('@')[0]) + '</span>'
+      : (u.email ? '<span class="mut" dir="ltr">' + esc(u.email) + '</span>' : '')) +
     '<span class="mut">' + esc(roleLabel(u.role)) + '</span>' +
-    (u.disabled ? '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>' : '<span style="color:#1F9D66; font-weight:700">✔️ فعّال</span>') +
+    tempStatusHtml(u) +
+    (isTempProfile(u) ? '<span class="mut">⏳ ينتهي: ' + fmtAccountDate(u.expiresAt) + ' (المتبقي: ' + fmtRemaining(u.expiresAt) + ')</span>' : '') +
     '<span class="mut" style="margin-inline-start:auto">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span></div>'
   ).join('') : '<p class="mut">لا توجد حسابات بعد.</p>';
 }
@@ -1832,6 +1837,7 @@ function enterApp() {
 async function changePassword() {
   const s = session(); if (!s) return;
   if (Cloud.enabled) {
+    if (s.temp) { toast('info', 'حساب مؤقت ⏳', 'الحساب المؤقت بلا إيميل — تغيير كلمة المرور عند إدارة قسم القراءات.'); return; }
     if (s.email) Cloud.auth.sendPasswordResetEmail(s.email)
       .then(() => toast('success', 'تم الإرسال 📧', 'أرسلنا رابط تغيير كلمة المرور إلى إيميلك: ' + s.email))
       .catch(() => toast('error', 'تعذّر الإرسال', 'حاولي مجدداً بعد قليل'));
@@ -2892,7 +2898,7 @@ function printSanadCert(id) {
   if (!rec) return;
   $('printArea').innerHTML = sanadCertHtml(rec);
   logActivity('طباعة شهادة إجازة', rec.name + ' — ' + rec.riwaya);
-  window.print();
+  if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
 }
 function wordSanadCert(id) {
   const rec = sanadList().find(x => x.id === id);
@@ -2994,6 +3000,163 @@ function permsGrid(prefix, perms, role, onchangeFn) {
     permSelect(prefix ? prefix + sec : '', (perms && perms[sec]) || defaultPerm(role, sec),
       onchangeFn ? onchangeFn(sec) : '') + '</div>').join('') + '</div>';
 }
+
+/* =====================================================================
+   ⏳ الحسابات المؤقتة: اسم مستخدم وكلمة مرور بلا إيميل، تُغلق تلقائياً
+   تقنياً: حساب Firebase بإيميل داخلي username@temp.qiraat.local لا يظهر
+   للمستخدمة؛ الدخول باسم المستخدم فقط. حسابات الإيميل تبقى كما هي.
+   ===================================================================== */
+const TEMP_EMAIL_DOMAIN = 'temp.qiraat.local';
+function normalizeTempUsername(v) { return String(v || '').trim().toLowerCase(); }
+function validTempUsername(v) { return /^[a-z0-9][a-z0-9._-]{2,29}$/.test(normalizeTempUsername(v)); }
+function tempEmailFor(username) { return normalizeTempUsername(username) + '@' + TEMP_EMAIL_DOMAIN; }
+function isSyntheticTempEmail(email) { return String(email || '').trim().toLowerCase().endsWith('@' + TEMP_EMAIL_DOMAIN); }
+function isTempProfile(u) { return !!(u && (u.temp || isSyntheticTempEmail(u.email))); }
+function tempExpired(u, now) {
+  if (!isTempProfile(u)) return false;
+  const exp = Number(u.expiresAt) || 0;
+  return !!exp && (now == null ? Date.now() : now) > exp;
+}
+/* خانة الدخول الواحدة: إيميل كما هو، واسم مستخدم بلا @ يتحول للإيميل الداخلي */
+function loginIdentifierToEmail(v) {
+  const t = String(v || '').trim();
+  if (!t) return t;
+  return t.indexOf('@') >= 0 ? t : tempEmailFor(t);
+}
+function fmtRemaining(expiresAt, now) {
+  const ms = (Number(expiresAt) || 0) - (now == null ? Date.now() : now);
+  if (ms <= 0) return 'منتهي';
+  const mins = Math.floor(ms / 60000);
+  if (mins < 1) return 'أقل من دقيقة';
+  if (mins < 60) return fmtDuration(ms);
+  const days = Math.floor(ms / 86400000);
+  if (days < 1) return fmtDuration(ms);
+  const remHrs = Math.floor((ms - days * 86400000) / 3600000);
+  const dLbl = days === 1 ? 'يوم' : (days === 2 ? 'يومان' : days + ' أيام');
+  if (!remHrs) return dLbl;
+  const hLbl = remHrs === 1 ? 'ساعة' : (remHrs === 2 ? 'ساعتان' : remHrs + ' ساعات');
+  return dLbl + ' و' + hLbl;
+}
+function tempStatusHtml(u) {
+  if (tempExpired(u)) return '<span style="color:var(--danger); font-weight:700">⌛ منتهي</span>';
+  if (u.disabled) return '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>';
+  return '<span style="color:#1F9D66; font-weight:700">✔️ فعّال</span>';
+}
+const TEMP_DURATIONS = [[3600000,'ساعة'],[10800000,'٣ ساعات'],[86400000,'يوم'],[259200000,'٣ أيام'],[604800000,'أسبوع'],[2592000000,'شهر']];
+function tempDurationOptions(sel) {
+  return TEMP_DURATIONS.map(d => '<option value="' + d[0] + '"' + (sel === d[0] ? ' selected' : '') + '>' + d[1] + '</option>').join('');
+}
+function generateTempPassword() {
+  const words = ['noor','safa','huda','sama','ward','fajr','badr','layl','qamar','shams'];
+  const w = words[Math.floor(Math.random() * words.length)];
+  return w + '-' + Math.floor(1000 + Math.random() * 9000);
+}
+function fillTempPassword() { const el = $('tu_pass'); if (el) { el.type = 'text'; el.value = generateTempPassword(); } }
+function onTempDurationChange() {
+  const sel = $('tu_duration'), wrap = $('tu_custom_wrap');
+  if (wrap) wrap.style.display = (sel && sel.value === 'custom') ? '' : 'none';
+}
+function tempExpiryFromForm() {
+  const sel = $('tu_duration');
+  if (sel && sel.value === 'custom') {
+    const v = $('tu_custom') ? $('tu_custom').value : '';
+    const t = v ? new Date(v).getTime() : NaN;
+    return isNaN(t) ? 0 : t;
+  }
+  return Date.now() + (Number(sel && sel.value) || 86400000);
+}
+async function addTempUser() {
+  const name = $('tu_name').value.trim();
+  const username = normalizeTempUsername($('tu_username').value);
+  const pass = $('tu_pass').value, role = $('tu_role').value;
+  if (!name) { markInvalid($('tu_name'), 'اسم الموظفة مطلوب'); focusInvalid($('tu_name')); return; }
+  if (!validTempUsername(username)) {
+    markInvalid($('tu_username'), 'اسم المستخدم: أحرف إنجليزية صغيرة وأرقام و . _ - فقط، من ٣ إلى ٣٠ حرفاً، ويبدأ بحرف أو رقم');
+    focusInvalid($('tu_username')); return;
+  }
+  if (pass.length < 6) { markInvalid($('tu_pass'), 'كلمة المرور 6 أحرف على الأقل'); focusInvalid($('tu_pass')); return; }
+  const expiresAt = tempExpiryFromForm();
+  if (!expiresAt || expiresAt <= Date.now()) { toast('error', 'المدة غير صحيحة', 'اختاري مدة أو تاريخ انتهاء في المستقبل'); return; }
+  const perms = {};
+  SECTIONS.forEach(sec => { const el = $('tu_perm_' + sec); if (el) perms[sec] = el.value; });
+  const email = tempEmailFor(username);
+  let secondary = null;
+  try {
+    secondary = firebase.initializeApp(Cloud.cfg(), 'secondary-temp-' + Date.now());
+    const cred = await secondary.auth().createUserWithEmailAndPassword(email, pass);
+    try {
+      await Cloud.db.collection('users').doc(cred.user.uid).set({
+        name: name, email: email, username: username, temp: true,
+        role: role, perms: perms, disabled: false, createdAt: Date.now(), expiresAt: expiresAt
+      });
+    } catch (e2) {
+      try { await cred.user.delete(); } catch (e3) {}
+      throw e2;
+    }
+    try { await secondary.auth().signOut(); } catch (e4) {}
+    // لا فهرس إيميلات للحسابات المؤقتة: «نسيت كلمة المرور» لا يجب أن يجدها
+    logActivity('إنشاء حساب مؤقت', name + ' (@' + username + ') حتى ' + fmtAccountDate(expiresAt));
+    const link = location.origin + location.pathname;
+    const shareText = 'السلام عليكم ' + name + ' 🌙\nحسابك المؤقت على منصة إدارة قسم القراءات:\n' +
+      'الرابط: ' + link + '\nاسم المستخدم: ' + username + '\nكلمة المرور: ' + pass +
+      '\nالحساب صالح حتى: ' + fmtAccountDate(expiresAt) + ' ويُغلق تلقائياً بعدها.';
+    const choice = await confirmDialog({
+      title: '⏳ تم إنشاء الحساب المؤقت',
+      text: 'الاسم: ' + name + '\nاسم المستخدم: ' + username + '\nكلمة المرور: ' + pass +
+        '\nينتهي في: ' + fmtAccountDate(expiresAt) + '\n\nاحفظي البيانات الآن — كلمة المرور لن تظهر مرة أخرى.',
+      icon: '⏳', confirmText: 'حسناً', altText: '📋 نسخ البيانات للواتساب', cancelText: 'إغلاق'
+    });
+    if (choice === 'alt') {
+      try { await navigator.clipboard.writeText(shareText); toast('success', 'تم النسخ 📋', 'بيانات الحساب جاهزة للصق في واتساب'); }
+      catch (e5) { toast('warning', 'تعذّر النسخ', 'انسخي البيانات يدوياً من النافذة'); }
+    }
+    renderUsers();
+  } catch (e) {
+    const msg = e && e.code === 'auth/admin-restricted-operation' ? 'إنشاء الحسابات مقفل من إعدادات Firebase — فعّلي «Enable create (sign-up)» من Authentication ← Settings ← User actions'
+      : e && e.code === 'auth/email-already-in-use' ? 'اسم المستخدم مستخدم بالفعل — اختاري اسماً آخر'
+      : e && e.code === 'auth/weak-password' ? 'كلمة المرور ضعيفة — 6 أحرف على الأقل'
+      : 'تعذّر إنشاء الحساب المؤقت: ' + (e && e.message ? e.message : e);
+    toast('error', 'خطأ', msg);
+  } finally {
+    if (secondary) secondary.delete().catch(() => {});
+  }
+}
+async function extendTempUser(uid) {
+  const target = _cloudUsersCache.find(u => u.uid === uid) || {};
+  const sel = $('ext_' + uid);
+  const addMs = Number(sel && sel.value) || 86400000;
+  const base = Math.max(Date.now(), Number(target.expiresAt) || 0);
+  const expiresAt = base + addMs;
+  try {
+    await Cloud.db.collection('users').doc(uid).update({ expiresAt: expiresAt, disabled: false });
+    logActivity('تمديد حساب مؤقت', (target.name || uid) + ' (@' + (target.username || '') + ') حتى ' + fmtAccountDate(expiresAt));
+    toast('success', 'تم التمديد ⏳', 'الحساب صالح حتى: ' + fmtAccountDate(expiresAt));
+    renderUsers();
+  } catch (e) { toast('error', 'خطأ', 'تعذّر تمديد الحساب'); }
+}
+/* مسح المديرة: الحسابات المؤقتة المنتهية تُقفل نهائياً (disabled) عند تحميل القائمة */
+function sweepExpiredTempUsers(users) {
+  (users || []).forEach(u => {
+    if (u.temp && tempExpired(u) && !u.disabled) {
+      u.disabled = true;
+      try { Cloud.db.collection('users').doc(u.uid).update({ disabled: true }).catch(() => {}); } catch (e) {}
+    }
+  });
+}
+/* فحص دوري أثناء الجلسة: انتهت مدة الحساب المؤقت = خروج فوري */
+let _tempExpiryTimer = null;
+function startTempExpiryWatch() {
+  if (_tempExpiryTimer) return;
+  _tempExpiryTimer = setInterval(() => {
+    try {
+      const s = session();
+      if (s && s.temp && s.expiresAt && Date.now() > Number(s.expiresAt)) {
+        clearInterval(_tempExpiryTimer); _tempExpiryTimer = null;
+        if (typeof Cloud !== 'undefined' && Cloud.forceSignOut) Cloud.forceSignOut('انتهت صلاحية الحساب المؤقت — تواصلي مع إدارة قسم القراءات.');
+      }
+    } catch (e) {}
+  }, 60000);
+}
 let _cloudUsersCache = [];
 let _accountIndexBackfilled = false;
 async function renderCloudUsers(box) {
@@ -3008,20 +3171,28 @@ async function renderCloudUsers(box) {
     return;
   }
   users.sort((a, b) => ((a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0)) || ((Number(a.createdAt) || 0) - (Number(b.createdAt) || 0)));
+  sweepExpiredTempUsers(users);
   _cloudUsersCache = users;
-  if (!_accountIndexBackfilled) { _accountIndexBackfilled = true; users.forEach(u => indexAccountEmail(u.email)); }
+  if (!_accountIndexBackfilled) { _accountIndexBackfilled = true; users.forEach(u => { if (!isTempProfile(u)) indexAccountEmail(u.email); }); }
   const me = session();
   box.innerHTML =
     users.map(u =>
       '<div style="padding:10px 4px; border-bottom:1px dashed var(--line)">' +
       '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">' +
       '<b style="min-width:110px">👤 ' + esc(u.name || '—') + (me && me.uid === u.uid ? ' (أنتِ)' : '') + '</b>' +
-      '<span class="mut" dir="ltr">' + esc(u.email || '') + '</span>' +
-      (u.disabled ? '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>' : '<span style="color:#1F9D66; font-weight:700">✔️ فعّال</span>') +
+      (isTempProfile(u)
+        ? '<span style="background:#FFF4DE; color:#B7791F; font-weight:800; padding:2px 10px; border-radius:99px">⏳ مؤقت</span>' +
+          '<span class="mut" dir="ltr">@' + esc(u.username || String(u.email || '').split('@')[0]) + '</span>'
+        : '<span class="mut" dir="ltr">' + esc(u.email || '') + '</span>') +
+      tempStatusHtml(u) +
       '<span class="mut">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span>' +
+      (isTempProfile(u) ? '<span class="mut">⏳ ينتهي: ' + fmtAccountDate(u.expiresAt) + ' (المتبقي: ' + fmtRemaining(u.expiresAt) + ')</span>' : '') +
       '<select onchange="setCloudUserRole(\'' + u.uid + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
-      ['admin','editor','viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
-      '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + u.uid + '\')">📧 رابط تغيير كلمة المرور</button>' +
+      (isTempProfile(u) ? ['editor','viewer'] : ['admin','editor','viewer']).map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
+      (isTempProfile(u)
+        ? '<select id="ext_' + u.uid + '" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' + tempDurationOptions(86400000) + '</select>' +
+          '<button class="btn btn-ghost btn-sm" onclick="extendTempUser(\'' + u.uid + '\')">⏳ تمديد</button>'
+        : '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + u.uid + '\')">📧 رابط تغيير كلمة المرور</button>') +
       '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + u.uid + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
       '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\')">🗑 حذف</button>' +
 
@@ -3037,7 +3208,18 @@ async function renderCloudUsers(box) {
     '<div class="field"><label>الدور</label><select id="cu_role" onchange="document.getElementById(\'cuPerms\').innerHTML = permsGrid(\'cu_perm_\', {}, this.value)"><option value="editor">موظفة إدخال</option><option value="viewer">مشاهدة فقط</option><option value="admin">مديرة</option></select></div>' +
     '</div><b>🔐 صلاحيات الأقسام</b><div id="cuPerms">' + permsGrid('cu_perm_', {}, 'editor') + '</div>' +
     '<button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="withLoading(this, addCloudUser)">إضافة الموظفة</button>' +
-    '<p class="mut" style="margin-top:6px">تدخل الموظفة بإيميلها وكلمة المرور المؤقتة، وتستطيع تغييرها من «نسيت كلمة المرور؟» في شاشة الدخول.</p></div>';
+    '<p class="mut" style="margin-top:6px">تدخل الموظفة بإيميلها وكلمة المرور المؤقتة، وتستطيع تغييرها من «نسيت كلمة المرور؟» في شاشة الدخول.</p></div>' +
+    '<div style="margin-top:22px; border-top:1px dashed var(--line); padding-top:16px"><b>⏳ حساب مؤقت (اسم مستخدم بلا إيميل)</b>' +
+    '<div class="form-grid" style="margin-top:8px">' +
+    '<div class="field"><label>اسم الموظفة</label><input id="tu_name" placeholder="اسم الموظفة"></div>' +
+    '<div class="field"><label>اسم المستخدم (إنجليزي)</label><input id="tu_username" dir="ltr" placeholder="sara2026" autocomplete="off"></div>' +
+    '<div class="field"><label>كلمة المرور</label><div style="display:flex; gap:6px"><input id="tu_pass" type="text" placeholder="6 أحرف على الأقل" style="flex:1"><button type="button" class="btn btn-ghost btn-sm" onclick="fillTempPassword()">🎲 توليد</button></div></div>' +
+    '<div class="field"><label>المدة</label><select id="tu_duration" onchange="onTempDurationChange()">' + tempDurationOptions(86400000) + '<option value="custom">تاريخ انتهاء محدد…</option></select></div>' +
+    '<div class="field" id="tu_custom_wrap" style="display:none"><label>ينتهي في</label><input id="tu_custom" type="datetime-local"></div>' +
+    '<div class="field"><label>الدور</label><select id="tu_role" onchange="document.getElementById(\'tuPerms\').innerHTML = permsGrid(\'tu_perm_\', {}, this.value)"><option value="editor">موظفة إدخال</option><option value="viewer">مشاهدة فقط</option></select></div>' +
+    '</div><b>🔐 صلاحيات الأقسام</b><div id="tuPerms">' + permsGrid('tu_perm_', {}, 'editor') + '</div>' +
+    '<button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="withLoading(this, addTempUser)">إنشاء الحساب المؤقت</button>' +
+    '<p class="mut" style="margin-top:6px">تدخل الموظفة باسم المستخدم وكلمة المرور فقط — بلا إيميل. الحساب يُغلق تلقائياً عند انتهاء المدة، وتستطيعين تمديده أو إيقافه أو حذفه من القائمة أعلاه. حسابات الإيميل تبقى موجودة وتعمل كالمعتاد.</p></div>';
 }
 async function addCloudUser() {
   const name = $('cu_name').value.trim(), email = $('cu_email').value.trim(), pass = $('cu_pass').value, role = $('cu_role').value;
@@ -3092,6 +3274,8 @@ async function isLastAdmin(uid) {
   }
 }
 async function setCloudUserRole(uid, role) {
+  const _tgt = _cloudUsersCache.find(u => u.uid === uid);
+  if (role === 'admin' && _tgt && isTempProfile(_tgt)) { toast('error', 'لا يمكن', 'الحساب المؤقت لا يكون مديرة'); renderUsers(); return; }
   if (role !== 'admin' && await isLastAdmin(uid)) {
     toast('error', 'لا يمكن', 'لا يمكن تخفيض آخر مديرة في النظام');
     renderUsers();
@@ -3114,11 +3298,13 @@ async function setCloudUserPerm(uid, section, value) {
 }
 async function toggleCloudUser(uid, disabled) {
   const me = session();
+  const _tgt = _cloudUsersCache.find(u => u.uid === uid);
+  if (!disabled && _tgt && tempExpired(_tgt)) return toast('error', 'انتهت الصلاحية', 'انتهت صلاحية الحساب المؤقت — مدّدي المدة أولاً من زر «تمديد»');
   if (me && me.uid === uid && disabled) return toast('error', 'لا يمكن', 'لا يمكنك إيقاف حسابك الحالي');
   if (disabled && await isLastAdmin(uid)) return toast('error', 'لا يمكن', 'لا يمكن إيقاف آخر مديرة في النظام');
   try {
     await Cloud.db.collection('users').doc(uid).update({ disabled: disabled });
-    logActivity(disabled ? 'إيقاف حساب موظفة' : 'تفعيل حساب موظفة', (_cloudUsersCache.find(u => u.uid === uid) || {}).name || uid);
+    logActivity((disabled ? 'إيقاف ' : 'تفعيل ') + (_tgt && isTempProfile(_tgt) ? 'حساب مؤقت' : 'حساب موظفة'), (_tgt || {}).name || uid);
     toast('success', 'تم', disabled ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
     renderUsers();
   } catch (e) { toast('error', 'خطأ', 'تعذّر تغيير حالة الحساب'); }
@@ -3142,8 +3328,8 @@ async function deleteCloudUser(uid) {
   if (!okDel) return;
   try {
     await Cloud.db.collection('users').doc(uid).delete();
-    logActivity('حذف حساب موظفة', name + (email ? ' (' + email + ')' : ''));
-    unindexAccountEmail(email);
+    logActivity(isTempProfile(target) ? 'حذف حساب مؤقت' : 'حذف حساب موظفة', name + (isTempProfile(target) ? ' (@' + (target.username || '') + ')' : (email ? ' (' + email + ')' : '')));
+    if (!isTempProfile(target)) unindexAccountEmail(email);
     toast('success', 'تم', 'تم حذف الحساب');
     renderUsers();
   } catch (e) { toast('error', 'خطأ', 'تعذّر حذف الحساب'); }
@@ -3162,9 +3348,15 @@ async function unindexAccountEmail(email) {
 async function forgotPassword() {
   const v = $('loginUser').value.trim();
   if (!Cloud.enabled) { showLoginError('في الوضع المحلي تواصلي مع مديرة النظام لإعادة تعيين كلمة المرور.'); return false; }
-  if (!v || v.indexOf('@') < 0) {
+  if (!v) {
     showLoginError('اكتبي إيميلك في خانة «اسم المستخدم / الإيميل» أولاً، ثم اضغطي «نسيت كلمة المرور؟»');
     markInvalid($('loginUser'), 'اكتبي الإيميل هنا');
+    return false;
+  }
+  if (v.indexOf('@') < 0) {
+    // اسم مستخدم = حساب مؤقت بلا إيميل: لا استعادة كلمة مرور
+    showLoginError('لا يمكن إرسال رابط الاستعادة — هذا الحساب ليس له إيميل على المنصة. تواصلي مع إدارة قسم القراءات.');
+    markInvalid($('loginUser'), '');
     return false;
   }
   let known = null; // null = تعذّر التحقق (قاعدة الفهرس غير منشورة بعد) فنرسل كالسابق
@@ -3331,14 +3523,13 @@ function exportCsv() {
 function printReport() {
   const list = filteredRecords();
   const totalStudents = list.reduce((a, r) => a + num(r.students), 0);
-  const logoEl = $('loginLogo');
-  const logoHtml = (logoEl && logoEl.src && logoEl.src.indexOf('data:image') === 0) ? '<img src="' + logoEl.src + '" style="height:60px" alt="شعار وزارة الأوقاف والشؤون الدينية">' : '';
+  const logoHtml = (typeof genLogoHtml === 'function') ? genLogoHtml(60) : '';
   $('printArea').innerHTML =
     '<div class="p-head">' + logoHtml + '<p>دولة فلسطين — وزارة الأوقاف والشؤون الدينية</p><h2>إدارة قسم القراءات</h2><p>قسم القراءات — كشف العاملات بمراكز التحفيظ</p><p>التاريخ: ' + todayStr() + ' • عدد السجلات: ' + list.length + ' • إجمالي الطالبات: ' + totalStudents + '</p></div>' +
     '<table><thead><tr><th>م</th><th>الاسم</th><th>الهوية</th><th>الجوال</th><th>المركز</th><th>الطالبات</th><th>المشرفة</th><th>العقد</th><th>الموعد</th><th>النمط</th><th>المحافظة</th></tr></thead><tbody>' +
     list.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.idNo) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.center) + '</td><td>' + esc(r.students) + '</td><td>' + esc(r.supervisor) + '</td><td>' + esc(r.contract) + '</td><td>' + esc(r.schedule) + '</td><td>' + esc(r.mode) + '</td><td>' + esc(r.gov) + '</td></tr>').join('') +
     '</tbody></table><div class="p-foot"><span>إجمالي الطالبات: <b>' + totalStudents + '</b></span><span>رئيس قسم القراءات: منى الزهار</span><span>التوقيع: ....................</span></div>';
-  window.print();
+  if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
 }
 function exportBackup() {
   const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
@@ -4028,10 +4219,57 @@ const GEN_STORE = {};
 const GEN_PREFIX = { letter: 'genLetter', report: 'genReport', cert: 'genCert', ad: 'genAd', exam: 'genExam', free: 'genFree' };
 const GEN_FORMAT = 'اكتب بالعربية الفصيحة الرسمية، بنص نظيف منظم: العناوين تبدأ بـ #، والنقاط تبدأ بـ -، والكلمات المهمة بين **. لا تستخدم HTML ولا جداول، ولا تضف أي شرح خارج النص المطلوب.';
 function aiGenKey() { try { return localStorage.getItem('daquran_ai_key') || ''; } catch (e) { return ''; } }
+let _genLogoSrcCache = '';
+function genLogoSrc() {
+  if (_genLogoSrcCache) return _genLogoSrcCache;
+  const candidates = [];
+  try {
+    ['loginLogo', 'asideLogo'].forEach(id => { const el = $(id); if (el) candidates.push(el); });
+    if (document.images) for (let i = 0; i < document.images.length; i++) candidates.push(document.images[i]);
+    if (document.querySelectorAll) document.querySelectorAll('img').forEach(el => candidates.push(el));
+  } catch (e) { /* نكمل بما توفر */ }
+  for (const el of candidates) {
+    if (!el) continue;
+    const rawValues = [];
+    try { if (el.getAttribute) rawValues.push(el.getAttribute('src')); } catch (e) {}
+    rawValues.push(el.currentSrc, el.src);
+    for (const raw of rawValues) {
+      if (!raw || typeof raw !== 'string') continue;
+      const at = raw.indexOf('data:image');
+      if (at < 0) continue;
+      const src = raw.slice(at).trim();
+      /* مصدر صالح: data URI طويل بلا علامات تكسر وسم img */
+      if (src.length > 100 && src.indexOf('"') < 0 && src.indexOf('<') < 0) {
+        _genLogoSrcCache = src;
+        return src;
+      }
+    }
+  }
+  return '';
+}
 function genLogoHtml(h) {
-  const el = $('loginLogo');
-  return (el && el.src && el.src.indexOf('data:image') === 0)
-    ? '<img src="' + el.src + '" width="' + (h || 64) + '" height="' + (h || 64) + '" style="width:' + (h || 64) + 'px;height:' + (h || 64) + 'px;max-width:' + (h || 64) + 'px;object-fit:contain;display:block;margin:0 auto" alt="شعار وزارة الأوقاف والشؤون الدينية">' : '';
+  const size = h || 64;
+  const src = genLogoSrc();
+  return src
+    ? '<img class="cert-logo" src="' + src + '" width="' + size + '" height="' + size + '" style="width:' + size + 'px;height:' + size + 'px;max-width:' + size + 'px;object-fit:contain;display:block;margin:0 auto;flex:none;align-self:center" alt="شعار وزارة الأوقاف والشؤون الدينية">'
+    : '';
+}
+/* انتظار فك ترميز صور منطقة الطباعة قبل فتح المعاينة حتى لا يختفي الشعار */
+function printWhenReady() {
+  const area = $('printArea');
+  const imgs = area && area.querySelectorAll ? Array.from(area.querySelectorAll('img')) : [];
+  if (!imgs.length) { window.print(); return; }
+  let done = false;
+  const go = () => { if (!done) { done = true; window.print(); } };
+  const waits = imgs.map(img => {
+    try {
+      if (img.decode) return img.decode().catch(() => {});
+    } catch (e) {}
+    return (img.complete && img.naturalWidth > 0) ? Promise.resolve()
+      : new Promise(res => { img.onload = res; img.onerror = res; });
+  });
+  Promise.all(waits).then(() => requestAnimationFrame(go));
+  setTimeout(go, 1800); /* مهلة أمان: الطباعة لا تتعطل أبداً */
 }
 function genDateAr(iso) {
   try {
@@ -4342,7 +4580,7 @@ function printGen(kind) {
   const d = GEN_STORE[kind];
   if (!d) return toast('warning', 'لا توجد نتيجة', 'ولّدي أولاً ثم اطبعي');
   $('printArea').innerHTML = d.printHtml || d.html;
-  window.print();
+  printWhenReady();
 }
 function wordGen(kind) {
   const d = GEN_STORE[kind];
@@ -4647,7 +4885,7 @@ const Cloud = {
         if (storedS && storedS.uid === user.uid) {
           // جلسة محفوظة لهذا الحساب: ابقَ داخل التطبيق عند التحديث حتى لو تعذّرت
           // قراءة الملف لحظياً — المراقبة الحية تطرد عند الإيقاف/الحذف عند عودة الاتصال
-          cache = { name: storedS.username || '', role: storedS.role || 'viewer', perms: storedS.perms || {} };
+          cache = { name: storedS.username || '', role: storedS.role || 'viewer', perms: storedS.perms || {}, temp: !!storedS.temp, expiresAt: storedS.expiresAt || null, username: storedS.loginUsername || '' };
         }
       }
       if (!cache) {
@@ -4657,17 +4895,32 @@ const Cloud = {
         const rb = $('authRetryBtn'); if (rb) rb.classList.remove('hidden');
         return;
       }
+      if (tempExpired(cache)) {
+        clearProfileCache(); exitToLogin();
+        showLoginError('انتهت صلاحية الحساب المؤقت — تواصلي مع إدارة قسم القراءات.');
+        setSession(null);
+        try { await this.auth.signOut(); } catch (e) {}
+        return;
+      }
       // دخول بملف الحساب المحفوظ على هذا الجهاز؛ المراقبة الحية تطرد عند الإيقاف/الحذف عند عودة الاتصال
-      setSession({ username: cache.name || user.email, email: user.email, uid: user.uid, role: cache.role || 'viewer', perms: cache.perms || {} });
+      setSession({ username: cache.name || user.email, email: user.email, uid: user.uid, role: cache.role || 'viewer', perms: cache.perms || {}, temp: !!cache.temp, expiresAt: cache.expiresAt || null, loginUsername: cache.username || '' });
       try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
       if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
       this.watchProfile(user);
       this.enterOrLock(user, cache.name || user.email);
       recordLogin(!!_justLoggedIn); _justLoggedIn = false;
+      startTempExpiryWatch();
       maybeAutoBackup(); syncAiKeyFromCloud();
       return;
     }
     const u = res.data;
+    if (tempExpired(u)) {
+      clearProfileCache(); exitToLogin();
+      showLoginError('انتهت صلاحية الحساب المؤقت — تواصلي مع إدارة قسم القراءات.');
+      setSession(null);
+      try { await this.auth.signOut(); } catch (e) {}
+      return;
+    }
     if (u.disabled) {
       clearProfileCache(); exitToLogin();
       showLoginError('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.');
@@ -4675,14 +4928,15 @@ const Cloud = {
       try { await this.auth.signOut(); } catch (e) {}
       return;
     }
-    cacheProfile({ uid: user.uid, name: u.name || '', email: user.email, role: u.role || 'viewer', perms: u.perms || {}, disabled: false });
-    setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
-    indexAccountEmail(user.email);
+    cacheProfile({ uid: user.uid, name: u.name || '', email: user.email, role: u.role || 'viewer', perms: u.perms || {}, disabled: false, temp: !!u.temp, expiresAt: u.expiresAt || null, username: u.username || '' });
+    setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {}, temp: !!u.temp, expiresAt: u.expiresAt || null, loginUsername: u.username || '' });
+    if (!isTempProfile(u)) indexAccountEmail(user.email);
     try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
     if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
     this.watchProfile(user);
     this.enterOrLock(user, u.name || user.email);
     recordLogin(!!_justLoggedIn); _justLoggedIn = false;
+    startTempExpiryWatch();
     maybeAutoBackup(); syncAiKeyFromCloud();
   },
   _profileUnsub: null, _forceSigningOut: false,
@@ -4701,14 +4955,16 @@ const Cloud = {
         if (!s || s.uid !== user.uid) return;
         if (!doc.exists) { clearProfileCache(); this.forceSignOut('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.'); return; }
         const u = doc.data() || {};
+        if (tempExpired(u)) { clearProfileCache(); this.forceSignOut('انتهت صلاحية الحساب المؤقت — تواصلي مع إدارة قسم القراءات.'); return; }
         if (u.disabled) { clearProfileCache(); this.forceSignOut('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.'); return; }
-        cacheProfile({ uid: user.uid, name: u.name || '', email: user.email, role: u.role || 'viewer', perms: u.perms || {}, disabled: false });
+        cacheProfile({ uid: user.uid, name: u.name || '', email: user.email, role: u.role || 'viewer', perms: u.perms || {}, disabled: false, temp: !!u.temp, expiresAt: u.expiresAt || null, username: u.username || '' });
         if (_lockUid === user.uid && u.name) { const nm = $('lockName'); if (nm) nm.textContent = u.name; }
         const role = u.role || 'viewer', perms = u.perms || {};
         const nameChanged = !!u.name && u.name !== s.username;
         const permChanged = role !== s.role || JSON.stringify(perms) !== JSON.stringify(s.perms || {});
-        if (nameChanged || permChanged) {
-          setSession(Object.assign({}, s, { username: u.name || s.username, role: role, perms: perms }));
+        const tempChanged = !!u.temp !== !!s.temp || (u.expiresAt || null) !== (s.expiresAt || null);
+        if (nameChanged || permChanged || tempChanged) {
+          setSession(Object.assign({}, s, { username: u.name || s.username, role: role, perms: perms, temp: !!u.temp, expiresAt: u.expiresAt || null, loginUsername: u.username || s.loginUsername || '' }));
           setUserChip(u.name || s.username, role);
           if (permChanged) {
             if (typeof renderAll === 'function') renderAll();
@@ -4727,10 +4983,10 @@ const Cloud = {
     try { await this.auth.signOut(); } catch (e) {}
     location.reload(); // إعادة تحميل كاملة تمسح البيانات من الذاكرة وتعود لشاشة الدخول
   },
-  async login(email, pass) {
+  async login(identifier, pass) {
     _justLoggedIn = true; // دخول يدوي بكلمة المرور الآن = لا شاشة قفل بصمة
     try {
-      await this.auth.signInWithEmailAndPassword(email, pass);
+      await this.auth.signInWithEmailAndPassword(loginIdentifierToEmail(identifier), pass);
     } catch (e) {
       _justLoggedIn = false;
       if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-email')) {
@@ -5100,7 +5356,7 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
   // بلا قفل بصمة ولا تحميل ولا تسجيل دخول؛ التحقق يكمل بالخلفية فقط
   const stored = session();
   let instant = false;
-  if (Cloud.hasCfg() && stored && stored.uid) {
+  if (Cloud.hasCfg() && stored && stored.uid && !(stored.temp && stored.expiresAt && Date.now() > Number(stored.expiresAt))) {
     instant = true;
     hideSessionLoading();
     enterApp();
