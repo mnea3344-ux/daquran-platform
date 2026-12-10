@@ -842,9 +842,10 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       </div>
       <div class="card">
         <h3>🤖 الذكاء الاصطناعي (اختياري)</h3>
-        <p class="mut">الصقي مفتاح Gemini API لتفعيل إجابات ذكاء اصطناعي حقيقية في المساعد. تُرسل إحصاءات إجمالية ودليل المراكز والدورات والمدرّسات (أسماء فقط) — لا تُرسل أرقام هويات ولا جوالات أبداً. يُحفظ المفتاح على هذا الجهاز فقط. إذا تعذّر الوصول للذكاء الاصطناعي يظهر تنبيه داخل المحادثة مع إجابة من البيانات المحلية.</p>
+        <p class="mut">الصقي مفتاح Gemini API لتفعيل إجابات ذكاء اصطناعي حقيقية في المساعد. تُرسل إحصاءات إجمالية ودليل المراكز والدورات والمدرّسات (أسماء فقط) — لا تُرسل أرقام هويات ولا جوالات أبداً. يُحفظ المفتاح سحابياً في حساب المنصة (يديره المدير فقط) فيعمل الذكاء الاصطناعي على كل الأجهزة بعد تسجيل الدخول، دون إعادة إدخاله. لا يظهر المفتاح في كود المنصة ولا في النسخ الاحتياطية. إذا تعذّر الوصول للذكاء الاصطناعي يظهر تنبيه داخل المحادثة مع إجابة من البيانات المحلية.</p>
         <div class="field"><label>مفتاح ذكاء اصطناعي (اختياري) — Gemini API Key</label><input type="password" id="aiKey" placeholder="AIza..."></div>
-        <button class="btn btn-gold" onclick="withLoading(this, saveAiKey)">حفظ المفتاح</button>
+        <p class="mut" id="aiKeyStatus" style="margin:6px 0"></p>
+        <button class="btn btn-gold" id="aiKeySaveBtn" onclick="withLoading(this, saveAiKey)">حفظ المفتاح</button>
         <button class="btn btn-ghost" id="aiTestBtn" onclick="withLoading(this, testAiKey)">🔍 اختبار المفتاح</button>
         <p id="aiTestResult" style="margin-top:8px; display:none"></p>
         <hr style="border-color:var(--line); margin:18px 0">
@@ -3639,6 +3640,7 @@ async function copyGen(kind) {
    ===================================================================== */
 function fillSettings() {
   $('aiKey').value = localStorage.getItem('daquran_ai_key') || '';
+  aiKeyStatusRender();
   const cfg = LS.get('daquran_firebase', null) || FIREBASE_CONFIG;
   ['apiKey', 'authDomain', 'projectId', 'appId'].forEach(k => { const el = $('fb_' + k); if (el) el.value = cfg[k] || ''; });
   $('fbStatus').textContent = Cloud.enabled ? '☁️ الربط السحابي مفعّل الآن.' : 'الربط السحابي غير مفعّل — تعمل المنصة محلياً.';
@@ -3720,12 +3722,86 @@ async function restoreCloudBackup(id) {
     toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
   } catch (e) { toast('error', 'خطأ', 'تعذّرت الاستعادة — تحققي من الاتصال'); }
 }
-function saveAiKey() {
+/* ---------- مفتاح الذكاء الاصطناعي: محفوظ سحابياً في daquran/aiConfig ----------
+   يُدخله المدير مرة واحدة فيعمل على كل الأجهزة بعد تسجيل الدخول.
+   المفتاح لا يوجد في كود المنصة أبداً، ولا في daquran/main، ولا في النسخ الاحتياطية. */
+let _aiCloudState = 'unknown'; // cloud | local | none | unknown
+function aiKeyStatusRender() {
+  const st = $('aiKeyStatus'); if (!st) return;
+  const inp = $('aiKey'), saveBtn = $('aiKeySaveBtn'), testBtn = $('aiTestBtn');
+  const cloudMode = typeof Cloud !== 'undefined' && Cloud.enabled;
+  const canManage = !cloudMode || isAdmin();
+  if (inp) inp.disabled = !canManage;
+  if (saveBtn) saveBtn.disabled = !canManage;
+  if (testBtn) testBtn.disabled = !canManage;
+  if (!canManage) { st.textContent = '🔐 مفتاح الذكاء الاصطناعي يديره المدير — يعمل تلقائياً على هذا الجهاز بعد تسجيل الدخول.'; return; }
+  const local = localStorage.getItem('daquran_ai_key') || '';
+  if (_aiCloudState === 'cloud') st.textContent = '☁️ المفتاح محفوظ سحابياً ✔ يعمل على كل الأجهزة';
+  else if (local) st.textContent = cloudMode ? 'المفتاح محفوظ على هذا الجهاز فقط — احفظيه ليُرفع سحابياً ويعمل على كل الأجهزة' : 'المفتاح محفوظ على هذا الجهاز فقط';
+  else st.textContent = 'لا يوجد مفتاح محفوظ بعد — الصقي المفتاح واحفظيه مرة واحدة ليعمل على كل الأجهزة.';
+}
+async function writeAiKeyCloud(k) {
+  const s = session();
+  await Cloud.db.collection('daquran').doc('aiConfig').set({
+    key: k || '', updatedAt: Date.now(), by: (s && (s.email || s.username)) || ''
+  });
+}
+async function saveAiKey() {
+  const cloudMode = typeof Cloud !== 'undefined' && Cloud.enabled && Cloud.db;
+  if (cloudMode && !isAdmin()) { toast('error', 'غير مصرح ⛔', 'مفتاح الذكاء الاصطناعي يديره المدير فقط'); return; }
   const k = $('aiKey').value.trim();
   if (k) localStorage.setItem('daquran_ai_key', k); else localStorage.removeItem('daquran_ai_key');
   try { localStorage.removeItem('daquran_ai_model'); } catch (e) {} /* النماذج المكتشفة خاصة بالمفتاح القديم */
   try { localStorage.removeItem('daquran_ai_models'); } catch (e) {}
-  toast('success', 'تم ✔️', k ? 'تم حفظ مفتاح الذكاء الاصطناعي على هذا الجهاز' : 'تم مسح المفتاح');
+  if (!cloudMode) {
+    _aiCloudState = k ? 'local' : 'none';
+    aiKeyStatusRender();
+    toast('success', 'تم ✔️', k ? 'تم حفظ مفتاح الذكاء الاصطناعي على هذا الجهاز' : 'تم مسح المفتاح');
+    return;
+  }
+  try {
+    await writeAiKeyCloud(k); // الحفظ والمسح ينعكسان سحابياً على كل الأجهزة
+    _aiCloudState = k ? 'cloud' : 'none';
+    logActivity('تحديث مفتاح الذكاء الاصطناعي', k ? 'تم حفظ مفتاح جديد سحابياً' : 'تم مسح المفتاح سحابياً');
+    aiKeyStatusRender();
+    toast('success', 'تم ✔️', k ? 'تم حفظ المفتاح سحابياً — يعمل الآن على كل الأجهزة' : 'تم مسح المفتاح من هذا الجهاز ومن السحابة');
+  } catch (e) {
+    _aiCloudState = k ? 'local' : 'none';
+    aiKeyStatusRender();
+    toast('warning', 'حُفظ محلياً فقط', 'تعذّر الحفظ السحابي للمفتاح — تحققي من الاتصال وحاولي الحفظ مجدداً');
+  }
+}
+/* عند الدخول/المصالحة: اجلب المفتاح السحابي لهذا الجهاز، أو ارفع مفتاح المدير المحلي مرة واحدة */
+let _aiKeySyncing = false;
+async function syncAiKeyFromCloud() {
+  if (_aiKeySyncing) return;
+  if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return;
+  const s = session(); if (!s) return;
+  _aiKeySyncing = true;
+  try {
+    const doc = await Cloud.db.collection('daquran').doc('aiConfig').get();
+    const cloudKey = doc.exists ? String((doc.data() || {}).key || '').trim() : '';
+    const localKey = localStorage.getItem('daquran_ai_key') || '';
+    if (cloudKey) {
+      if (localKey !== cloudKey) {
+        localStorage.setItem('daquran_ai_key', cloudKey);
+        try { localStorage.removeItem('daquran_ai_model'); } catch (e) {}
+        try { localStorage.removeItem('daquran_ai_models'); } catch (e) {}
+        const inp = $('aiKey');
+        if (inp && document.activeElement !== inp) inp.value = cloudKey;
+      }
+      _aiCloudState = 'cloud';
+    } else if (localKey && isAdmin()) {
+      await writeAiKeyCloud(localKey); // ترحيل مفتاح المدير الحالي ليعمل على كل الأجهزة
+      _aiCloudState = 'cloud';
+      logActivity('تحديث مفتاح الذكاء الاصطناعي', 'تم حفظ المفتاح سحابياً ليعمل على كل الأجهزة');
+      toast('success', '☁️ الذكاء الاصطناعي', 'تم حفظ مفتاح الذكاء سحابياً ليعمل على كل الأجهزة');
+    } else {
+      _aiCloudState = localKey ? 'local' : 'none';
+    }
+    aiKeyStatusRender();
+  } catch (e) { console.warn('ai key sync failed', e && e.code ? e.code : ''); }
+  finally { _aiKeySyncing = false; }
 }
 function saveFirebaseCfg() {
   const cfg = {}; ['apiKey', 'authDomain', 'projectId', 'appId'].forEach(k => cfg[k] = $('fb_' + k).value.trim());
@@ -3854,7 +3930,7 @@ const Cloud = {
       this.watchProfile(user);
       this.enterOrLock(user, cache.name || user.email);
       recordLogin(!!_justLoggedIn); _justLoggedIn = false;
-      maybeAutoBackup();
+      maybeAutoBackup(); syncAiKeyFromCloud();
       return;
     }
     const u = res.data;
@@ -3873,7 +3949,7 @@ const Cloud = {
     this.watchProfile(user);
     this.enterOrLock(user, u.name || user.email);
     recordLogin(!!_justLoggedIn); _justLoggedIn = false;
-    maybeAutoBackup();
+    maybeAutoBackup(); syncAiKeyFromCloud();
   },
   _profileUnsub: null, _forceSigningOut: false,
   stopProfileWatch() {
