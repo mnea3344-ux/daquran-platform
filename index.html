@@ -13,9 +13,10 @@
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
-  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','data','settings'];
+  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','aigen','data','settings'];
   if(views.indexOf(v)<0)v='dashboard';
-  var allowed=v==='settings'?s.role==='admin':(s.role==='admin'||!((s.perms&&s.perms[v]==='none')||(s.role==='viewer'&&(v==='data'||v==='assistant'))));
+  var granted=!!(s.perms&&s.perms[v]&&s.perms[v]!=='none');
+  var allowed=v==='settings'?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||(v==='aigen'&&!granted)))));
   r.dataset.lastView=allowed?v:'dashboard';
 }catch(e){}})();
 </script>
@@ -71,6 +72,8 @@ html.instant-session[data-last-view="registrations"] #view-dashboard{display:non
 html.instant-session[data-last-view="registrations"] #view-registrations{display:block!important}
 html.instant-session[data-last-view="assistant"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="assistant"] #view-assistant{display:block!important}
+html.instant-session[data-last-view="aigen"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="aigen"] #view-aigen{display:block!important}
 html.instant-session[data-last-view="data"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="data"] #view-data{display:block!important}
 html.instant-session[data-last-view="settings"] #view-dashboard{display:none!important}
@@ -324,6 +327,44 @@ section[id^="view-"]{animation:viewIn .3s ease both}
 .card,.stat{transition:transform .18s ease, box-shadow .18s ease}
 .card:hover,.stat:hover{transform:translateY(-2px)}
 
+/* ---------- استوديو التوليد بالذكاء الاصطناعي ---------- */
+.aigen-grid{display:grid; grid-template-columns:1fr 1fr; gap:14px; align-items:start}
+@media(max-width:900px){.aigen-grid{grid-template-columns:1fr}}
+.aigen-notice{border:1px solid var(--warning); background:rgba(255,199,0,.08); border-radius:12px; padding:16px 18px; margin-bottom:14px; display:flex; gap:12px; align-items:center; flex-wrap:wrap}
+.gen-result{margin-top:14px}
+.gen-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:10px}
+.gen-doc{background:#fff; color:#181C32; border:1px solid var(--border); border-radius:10px; padding:26px 28px; line-height:2; font-size:15.5px; box-shadow:var(--shadow)}
+.gen-doc h2.gen-title{text-align:center; margin:6px 0 14px; font-size:20px; color:#181C32}
+.gen-doc h3{margin:16px 0 6px; font-size:16.5px; color:#0095E8; border:none; padding:0}
+.gen-doc h4{margin:12px 0 4px; font-size:15.5px; color:#181C32}
+.gen-doc p{margin:0 0 8px}
+.gen-li{margin:0 18px 4px 0}
+.gen-head{text-align:center; border-bottom:3px double #181C32; padding-bottom:10px; margin-bottom:14px}
+.gen-head img{height:64px}
+.gen-head .mh1{font-weight:800; font-size:17px}
+.gen-head .mh2{color:#555; font-size:13.5px}
+.gen-meta{display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; color:#555; font-size:13.5px; margin-bottom:10px}
+.gen-sign{margin-top:36px; text-align:end; line-height:1.9}
+.cert{background:#fff; color:#181C32; border:6px double #C9A227; border-radius:14px; padding:34px 30px; text-align:center; line-height:2}
+.cert img{height:70px}
+.cert .c-ministry{font-weight:800; font-size:16px}
+.cert .c-dept{color:#555; font-size:13.5px}
+.cert h2{font-size:30px; margin:14px 0 4px; color:#8a6d1a}
+.cert .c-name{font-size:27px; font-weight:900; color:#0095E8; margin:10px 0}
+.cert .c-body{font-size:16px; max-width:640px; margin:0 auto}
+.cert .c-occ{font-weight:700}
+.cert .c-foot{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:34px; font-size:14px; text-align:start}
+.poster{background:#fff; color:#181C32; border-radius:14px; overflow:hidden; border:1px solid var(--border); box-shadow:var(--shadow)}
+.poster .p-top{background:linear-gradient(135deg,#009EF7,#7239EA); color:#fff; text-align:center; padding:28px 20px}
+.poster .p-top .p-ministry{font-size:13.5px; opacity:.92}
+.poster .p-top h2{margin:8px 0 0; font-size:27px; color:#fff}
+.poster .p-body{padding:20px 24px; line-height:2; font-size:15.5px}
+.poster .p-body h3{color:#0095E8; border:none; padding:0; margin:14px 0 6px}
+.poster .p-body p{margin:0 0 8px}
+.poster .p-details{display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:12px 0}
+.poster .p-details div{background:#F5F8FA; border-radius:8px; padding:8px 12px; font-size:14.5px}
+@media(max-width:576px){.poster .p-details{grid-template-columns:1fr} .gen-doc{padding:18px 16px} .cert{padding:22px 14px} .cert h2{font-size:24px} .cert .c-name{font-size:22px}}
+
 /* ---------- Print ---------- */
 #printArea{display:none}
 @media print{
@@ -337,6 +378,11 @@ section[id^="view-"]{animation:viewIn .3s ease both}
   #printArea th{background:#F5F8FA !important; color:#000; border:1px solid #999; padding:6px}
   #printArea td{border:1px solid #999; padding:6px; color:#000}
   #printArea .p-foot{margin-top:14px; font-size:13px; display:flex; justify-content:space-between}
+  @page{margin:14mm}
+  #printArea .gen-doc,#printArea .cert,#printArea .poster{box-shadow:none}
+  .gen-page{page-break-after:always}
+  .gen-page:last-child{page-break-after:auto}
+  #printArea .cert{min-height:23.5cm; display:flex; flex-direction:column; justify-content:center}
 }
 
 /* ================= RESPONSIVE OVERHAUL — تناسق كامل: جوال / تابلت / لابتوب =================
@@ -586,6 +632,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     <button data-view="registrations" onclick="showView('registrations')">📥 طلبات التسجيل<span class="reg-badge hidden">0</span></button>
     <div class="menu-label">الإدارة</div>
     <button data-view="assistant" onclick="showView('assistant')">🤖 المساعد الذكي</button>
+    <button data-view="aigen" onclick="showView('aigen')">🤖 التوليد بالذكاء الاصطناعي</button>
     <button data-view="data" onclick="showView('data')">📥 استيراد وتصدير</button>
     <button data-view="settings" onclick="showView('settings')">⚙️ الإعدادات</button>
   </nav>
@@ -665,6 +712,76 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div class="chat-in">
         <input id="chatInput" placeholder="اكتبي سؤالك هنا..." onkeydown="if(event.key==='Enter')askAssistant()">
         <button class="btn btn-gold" onclick="askAssistant()">إرسال</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== AI generation studio ===== -->
+  <section id="view-aigen" class="hidden">
+    <div class="card" style="margin-bottom:14px"><h3>🤖 التوليد بالذكاء الاصطناعي — ملفات جاهزة للمنصة</h3>
+    <p class="mut" style="margin:0">ولّدي كتباً رسمية وتقارير وشهادات تقدير وإعلانات دورات وأسئلة اختبار، ثم اطبعيها أو نزّليها Word أو انسخيها. تُستخدم إحصاءات إجمالية فقط — لا تُرسل أرقام هويات ولا جوالات أبداً.</p></div>
+    <div id="aigenKeyNotice" class="aigen-notice hidden">
+      <span>🔑 <b>أدخلي مفتاح الذكاء الاصطناعي من الإعدادات</b> لتفعيل التوليد. شهادات التقدير تعمل بدون مفتاح.</span>
+      <button class="btn btn-gold btn-sm" style="margin-inline-start:auto" onclick="showView('settings')">⚙️ فتح الإعدادات</button>
+    </div>
+    <div class="aigen-grid">
+      <div class="card">
+        <h3>✉️ كتاب رسمي</h3>
+        <div class="field"><label>الموضوع</label><input id="genLetterSubject" placeholder="مثال: طلب اعتماد دورات جديدة"></div>
+        <div class="field"><label>الجهة الموجّه إليها</label><input id="genLetterTo" placeholder="مثال: مدير عام الإدارة العامة للتعليم الشرعي"></div>
+        <div class="field"><label>نقاط المحتوى</label><textarea id="genLetterPoints" placeholder="اكتبي النقاط الأساسية، كل نقطة في سطر..."></textarea></div>
+        <button class="btn btn-gold" onclick="genLetter(this)">✨ توليد</button>
+        <div class="gen-actions hidden" id="genLetterActions"><button class="btn btn-gold btn-sm" onclick="printGen('letter')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('letter')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('letter')">📋 نسخ</button></div><div class="gen-result hidden" id="genLetterResult"></div>
+      </div>
+      <div class="card">
+        <h3>📊 تقرير ذكي</h3>
+        <div class="field"><label>نوع التقرير</label><select id="genReportType" onchange="genReportTypeChange()">
+          <option value="monthly">شهري عام</option><option value="gov">محافظة محددة</option>
+          <option value="courses">الدورات القائمة</option><option value="teachers">المدرّسات</option></select></div>
+        <div class="field hidden" id="genReportGovWrap"><label>المحافظة</label><select id="genReportGov"></select></div>
+        <button class="btn btn-gold" onclick="genReport(this)">✨ توليد</button>
+        <div class="gen-actions hidden" id="genReportActions"><button class="btn btn-gold btn-sm" onclick="printGen('report')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('report')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('report')">📋 نسخ</button></div><div class="gen-result hidden" id="genReportResult"></div>
+      </div>
+      <div class="card">
+        <h3>🏆 شهادات تقدير</h3>
+        <div class="field"><label>مصدر الأسماء</label><select id="genCertSource" onchange="genCertSourceChange()">
+          <option value="course">طالبات دورة محددة</option><option value="teachers">المدرّسات</option>
+          <option value="manual">إدخال يدوي</option></select></div>
+        <div class="field" id="genCertCourseWrap"><label>الدورة</label><select id="genCertCourse"></select></div>
+        <div class="field hidden" id="genCertNamesWrap"><label>الأسماء (اسم في كل سطر)</label><textarea id="genCertNames" placeholder="فاطمة محمد أحمد&#10;مريم خالد حسن"></textarea></div>
+        <div class="field"><label>نص المناسبة</label><input id="genCertOccasion" placeholder="مثال: إتمام دورة تحفيظ جزء عمّ"></div>
+        <div class="field"><label>التاريخ</label><input type="date" id="genCertDate"></div>
+        <div class="field"><label style="display:flex; gap:8px; align-items:center; cursor:pointer"><input type="checkbox" id="genCertSmart" style="width:auto"> صياغة ذكية لنص الشهادة بالذكاء الاصطناعي</label></div>
+        <button class="btn btn-gold" onclick="genCerts(this)">✨ توليد</button>
+        <div class="gen-actions hidden" id="genCertActions"><button class="btn btn-gold btn-sm" onclick="printGen('cert')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('cert')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('cert')">📋 نسخ</button></div><div class="gen-result hidden" id="genCertResult"></div>
+      </div>
+      <div class="card">
+        <h3>📣 إعلان دورة</h3>
+        <div class="field"><label>اسم الدورة</label><input id="genAdTitle" placeholder="مثال: دورة تحفيظ جزء تبارك"></div>
+        <div class="form-grid">
+          <div class="field"><label>المدرّسة</label><input id="genAdTeacher"></div>
+          <div class="field"><label>المكان</label><input id="genAdPlace" placeholder="اسم المركز / المسجد"></div>
+          <div class="field"><label>الموعد</label><input id="genAdWhen" placeholder="مثال: السبت والاثنين 4 عصراً"></div>
+          <div class="field"><label>للفئة</label><input id="genAdAudience" placeholder="مثال: طالبات من 12 إلى 16 سنة"></div>
+        </div>
+        <button class="btn btn-gold" onclick="genAd(this)">✨ توليد</button>
+        <div class="gen-actions hidden" id="genAdActions"><button class="btn btn-gold btn-sm" onclick="printGen('ad')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('ad')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('ad')">📋 نسخ</button></div><div class="gen-result hidden" id="genAdResult"></div>
+      </div>
+      <div class="card">
+        <h3>📝 أسئلة اختبار</h3>
+        <div class="field"><label>الموضوع / السورة أو الجزء</label><input id="genExamTopic" placeholder="مثال: سورة الكهف — أحكام التجويد"></div>
+        <div class="form-grid">
+          <div class="field"><label>عدد الأسئلة</label><input type="number" id="genExamCount" value="10" min="1" max="50"></div>
+          <div class="field"><label>المستوى</label><select id="genExamLevel"><option>مبتدئ</option><option selected>متوسط</option><option>متقدم</option><option>حافظات</option></select></div>
+        </div>
+        <button class="btn btn-gold" onclick="genExam(this)">✨ توليد</button>
+        <div class="gen-actions hidden" id="genExamActions"><button class="btn btn-gold btn-sm" onclick="printGen('exam')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('exam')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('exam')">📋 نسخ</button></div><div class="gen-result hidden" id="genExamResult"></div>
+      </div>
+      <div class="card">
+        <h3>💡 توليد حر</h3>
+        <div class="field"><label>اكتبي طلبك</label><textarea id="genFreePrompt" placeholder="مثال: اكتبي خطة أسبوعية لتشجيع الطالبات على الحفظ..."></textarea></div>
+        <button class="btn btn-gold" onclick="genFree(this)">✨ توليد</button>
+        <div class="gen-actions hidden" id="genFreeActions"><button class="btn btn-gold btn-sm" onclick="printGen('free')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('free')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('free')">📋 نسخ</button></div><div class="gen-result hidden" id="genFreeResult"></div>
       </div>
     </div>
   </section>
@@ -870,6 +987,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <button data-view="students" onclick="showView('students')"><span class="ic">🎓</span>الطالبات</button>
   <button data-view="registrations" onclick="showView('registrations')"><span class="ic">📥</span>التسجيل<span class="reg-badge hidden">0</span></button>
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
+  <button data-view="aigen" onclick="showView('aigen')"><span class="ic">✨</span>التوليد</button>
   <button data-view="data" onclick="showView('data')"><span class="ic">📥</span>البيانات</button>
   <button data-view="settings" onclick="showView('settings')"><span class="ic">⚙️</span>الإعدادات</button>
 </nav>
@@ -1282,13 +1400,13 @@ function setSession(u) {
     try { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); } catch (e2) {}
   }
 }
-const SECTIONS = ['dashboard','records','govs','stats','centers','courses','teachers','students','registrations','assistant','data'];
-const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', data:'استيراد وتصدير' };
+const SECTIONS = ['dashboard','records','govs','stats','centers','courses','teachers','students','registrations','assistant','aigen','data'];
+const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
 function defaultPerm(role, section) {
   if (role === 'admin') return 'edit';
   if (section === 'stats') return 'view'; // الإحصائيات متاحة لكل الأدوار افتراضياً
   if (role === 'editor') return (section === 'data' || section === 'assistant') ? 'view' : 'edit';
-  if (role === 'viewer') return (section === 'data' || section === 'assistant') ? 'none' : 'view';
+  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen') ? 'none' : 'view';
   return 'none';
 }
 function permOf(section) {
@@ -1383,7 +1501,7 @@ async function doLogout() {
   if (!okOut) return;
   setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
-const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','data','settings'];
+const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','aigen','data','settings'];
 function restoreLastView() {
   let v = 'dashboard';
   try { v = localStorage.getItem('daquran_last_view') || 'dashboard'; } catch (e) {}
@@ -1635,7 +1753,7 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'registrations', 'assistant', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'registrations', 'assistant', 'aigen', 'data', 'settings'];
 function renderViewData(v) {
   if (v === 'records') renderRecords();
   if (v === 'centers') renderCenters();
@@ -1646,6 +1764,7 @@ function renderViewData(v) {
   if (v === 'students') renderStudents();
   if (v === 'registrations') renderRegistrations();
   if (v === 'stats') renderStats();
+  if (v === 'aigen') renderAiGen();
   if (v === 'settings') { renderActivity(); renderBackups(); }
 }
 function showView(v, opts) {
@@ -2974,6 +3093,354 @@ function initChat() {
   addMsg('أهلاً بك أستاذة منى 🌙 أنا مساعدك الذكي. اسأليني عن العاملات والمراكز والمحافظات والدورات، أو اضغطي أي سؤال جاهز.', 'bot');
 }
 function askChip(btn) { $('chatInput').value = btn.textContent; askAssistant(); }
+
+/* =====================================================================
+   🤖 استوديو التوليد بالذكاء الاصطناعي — كتب وتقارير وشهادات وإعلانات واختبارات
+   يستخدم نفس مفتاح Gemini ونفس اكتشاف النماذج والسياق الآمن (بلا هويات/جوالات)
+   ===================================================================== */
+const GEN_STORE = {};
+const GEN_PREFIX = { letter: 'genLetter', report: 'genReport', cert: 'genCert', ad: 'genAd', exam: 'genExam', free: 'genFree' };
+const GEN_FORMAT = 'اكتب بالعربية الفصيحة الرسمية، بنص نظيف منظم: العناوين تبدأ بـ #، والنقاط تبدأ بـ -، والكلمات المهمة بين **. لا تستخدم HTML ولا جداول، ولا تضف أي شرح خارج النص المطلوب.';
+function aiGenKey() { try { return localStorage.getItem('daquran_ai_key') || ''; } catch (e) { return ''; } }
+function genLogoHtml(h) {
+  const el = $('loginLogo');
+  return (el && el.src && el.src.indexOf('data:image') === 0)
+    ? '<img src="' + el.src + '" style="height:' + (h || 64) + 'px" alt="شعار وزارة الأوقاف والشؤون الدينية">' : '';
+}
+function genDateAr(iso) {
+  try {
+    const d = iso ? new Date(iso + 'T00:00:00') : new Date();
+    if (isNaN(d.getTime())) return iso || todayStr();
+    return d.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  } catch (e) { return iso || todayStr(); }
+}
+/* عرض آمن لنص النموذج: نهرب HTML أولاً ثم نحوّل markdown-lite فقط */
+function genMd(text) {
+  const bold = s => esc(s).replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>');
+  return String(text || '').replace(/\r/g, '').split('\n').map(raw => {
+    const line = raw.trim();
+    if (!line) return '<div style="height:6px"></div>';
+    const hm = /^(#{1,3})\s+(.*)$/.exec(line);
+    if (hm) return (hm[1].length === 1 ? '<h3>' : '<h4>') + bold(hm[2]) + (hm[1].length === 1 ? '</h3>' : '</h4>');
+    if (/^[-•*]\s+/.test(line)) return '<div class="gen-li">• ' + bold(line.replace(/^[-•*]\s+/, '')) + '</div>';
+    return '<p>' + bold(line) + '</p>';
+  }).join('');
+}
+function genStripMd(text) {
+  return String(text || '').replace(/^#{1,3}\s+/gm, '').replace(/\*\*([^*]+)\*\*/g, '$1').trim();
+}
+function genHeadHtml() {
+  return '<div class="gen-head">' + genLogoHtml(64) +
+    '<div class="mh1">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>' +
+    '<div class="mh2">إدارة قسم القراءات</div></div>';
+}
+function genSignHtml() {
+  return '<div class="gen-sign"><div>رئيس قسم القراءات: منى الزهار</div><div>التوقيع: ....................</div></div>';
+}
+function genDocHtml(title, bodyText, opts) {
+  opts = opts || {};
+  return '<div class="gen-doc">' + (opts.letterhead ? genHeadHtml() : '') +
+    '<div class="gen-meta"><span>التاريخ: ' + esc(genDateAr()) + '</span></div>' +
+    (title ? '<h2 class="gen-title">' + esc(title) + '</h2>' : '') +
+    genMd(bodyText) + (opts.signature ? genSignHtml() : '') + '</div>';
+}
+function genPlainDoc(title, bodyText, opts) {
+  opts = opts || {};
+  return (opts.letterhead ? 'دولة فلسطين — وزارة الأوقاف والشؤون الدينية\nإدارة قسم القراءات\n' : '') +
+    'التاريخ: ' + genDateAr() + '\n' + (title ? '\n' + title + '\n' : '') + '\n' + genStripMd(bodyText) +
+    (opts.signature ? '\n\nرئيس قسم القراءات: منى الزهار\nالتوقيع: ....................' : '');
+}
+function genFileName(name) {
+  return String(name || 'مستند').replace(/[\\/:*?"<>|]/g, '-').slice(0, 80) + ' - ' + todayStr() + '.doc';
+}
+function setGenResult(kind, data) {
+  GEN_STORE[kind] = data;
+  const pre = GEN_PREFIX[kind];
+  const box = $(pre + 'Result'), act = $(pre + 'Actions');
+  if (box) { box.innerHTML = data.previewHtml || data.html; box.classList.remove('hidden'); }
+  if (act) act.classList.remove('hidden');
+  if (box) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+}
+async function runGen(btn, fn) {
+  if (!btn || btn.dataset.busy) return;
+  const old = btn.innerHTML;
+  btn.dataset.busy = '1'; btn.disabled = true; btn.innerHTML = '⏳ جارٍ التوليد…';
+  try { await fn(); }
+  catch (e) { console.error(e); toast('error', 'تعذّر التوليد', 'حدث خطأ غير متوقع، حاولي مجدداً'); }
+  finally { btn.disabled = false; btn.innerHTML = old; delete btn.dataset.busy; }
+}
+async function aiGenCall(prompt) {
+  const key = aiGenKey();
+  if (!key) {
+    const n = $('aigenKeyNotice'); if (n) n.classList.remove('hidden');
+    toast('warning', 'المفتاح غير مُدخل 🔑', 'أدخلي مفتاح الذكاء الاصطناعي من الإعدادات');
+    return null;
+  }
+  const res = await geminiAsk(key, prompt);
+  if (!res.ok) { toast('error', 'تعذّر التوليد ⛔', res.reason); return null; }
+  return res.text;
+}
+function genRequire(id, msg) {
+  const el = $(id);
+  const v = el ? el.value.trim() : '';
+  if (!v) { markInvalid(el, msg); focusInvalid(el); return null; }
+  clearInvalid(el);
+  return v;
+}
+/* ---------- بناة المطالبات (نقية وقابلة للاختبار) ---------- */
+function buildLetterPrompt(subject, to, points) {
+  return 'أنت كاتب رسمي في إدارة قسم القراءات بوزارة الأوقاف والشؤون الدينية الفلسطينية. اكتب كتاباً رسمياً كاملاً.\n' +
+    'الموضوع: ' + subject + '\nالجهة الموجّه إليها: ' + to + '\nنقاط المحتوى:\n' + points + '\n' +
+    'ابدأ بسطر «الموضوع: ...» ثم تحية رسمية، ثم فقرات مرتبة تشرح النقاط بأسلوب إداري رصين، ثم خاتمة مناسبة. لا تكتب ترويسة الوزارة ولا التاريخ ولا التوقيع، فهي تُضاف تلقائياً.\n' + GEN_FORMAT;
+}
+function buildReportPrompt(typeLabel, context, extra) {
+  return 'أنت معدّ تقارير رسمية لإدارة قسم القراءات بوزارة الأوقاف والشؤون الدينية الفلسطينية. اكتب «' + typeLabel + '» بتاريخ ' + genDateAr() + ' اعتماداً فقط على البيانات التالية، دون اختراع أرقام غير موجودة.\n' +
+    'البيانات:\n' + context + (extra ? '\n' + extra : '') + '\n' +
+    'نظّم التقرير بهذه العناوين: # مقدمة، # أبرز الأرقام، # التحليل، # التوصيات.\n' + GEN_FORMAT;
+}
+function buildAdPrompt(title, teacher, place, when, audience) {
+  return 'اكتب نص إعلان جذاب ومشوّق عن دورة قرآنية تابع لإدارة قسم القراءات بوزارة الأوقاف والشؤون الدينية.\n' +
+    'اسم الدورة: ' + title + '\nالمدرّسة: ' + (teacher || '—') + '\nالمكان: ' + (place || '—') + '\nالموعد: ' + (when || '—') + '\nللفئة: ' + (audience || '—') + '\n' +
+    'ابدأ بعبارة تشويقية، ثم فقرة عن فضل تعلّم القرآن ومزايا الدورة، ثم دعوة للتسجيل. لا تكرر اسم الدورة كعنوان، ولا تذكر بيانات تواصل.\n' + GEN_FORMAT;
+}
+function buildExamPrompt(topic, count, level) {
+  return 'أنت معلّمة قرآن وتجويد خبيرة. ضع اختباراً من ' + count + ' سؤالاً في موضوع: ' + topic + '، بمستوى: ' + level + '.\n' +
+    'نوّع الأسئلة بين اختيار من متعدد (مع أربعة خيارات أ، ب، ج، د)، وأكمل الفراغ، واذكر/عدّد، وصح أو خطأ. رقّم الأسئلة بوضوح واترك مسافة للإجابة بعد كل سؤال.\n' +
+    'وفي النهاية ضع عنواناً # مفتاح الإجابات ثم إجابة كل سؤال برقمه.\n' + GEN_FORMAT;
+}
+function buildFreePrompt(prompt) {
+  return 'أنت مساعد ذكي لإدارة قسم القراءات بوزارة الأوقاف والشؤون الدينية الفلسطينية. نفّذ الطلب التالي واكتبه كمستند منظم جاهز للطباعة:\n' + prompt + '\n' + GEN_FORMAT;
+}
+function buildCertTextPrompt(occasion) {
+  return 'اكتب فقرة قصيرة واحدة (3 إلى 4 أسطر) لنص شهادة تقدير رسمية من إدارة قسم القراءات بوزارة الأوقاف والشؤون الدينية، بمناسبة: ' + occasion + '. ' +
+    'لا تذكر اسماً محدداً ولا عنواناً، فقط فقرة التقدير بأسلوب راقٍ. ' + GEN_FORMAT;
+}
+/* ---------- تجهيز القسم ---------- */
+function renderAiGen() {
+  const n = $('aigenKeyNotice');
+  if (n) n.classList.toggle('hidden', !!aiGenKey());
+  const cs = $('genCertCourse');
+  if (cs) {
+    const cur = cs.value;
+    cs.innerHTML = courses.length
+      ? courses.map(c => '<option value="' + esc(c.id) + '">' + esc(c.title) + (c.center ? ' — ' + esc(c.center) : '') + '</option>').join('')
+      : '<option value="">لا توجد دورات بعد</option>';
+    if (cur) cs.value = cur;
+  }
+  const gs = $('genReportGov');
+  if (gs) {
+    const cur = gs.value;
+    const base = ['غزة', 'الوسطى', 'الشمال', 'خانيونس', 'رفح'];
+    const extra = Array.from(new Set(records.map(r => (r.gov || '').trim()).filter(g => g && base.indexOf(g) === -1)));
+    gs.innerHTML = base.concat(extra).map(g => '<option>' + esc(g) + '</option>').join('');
+    if (cur) gs.value = cur;
+  }
+  const d = $('genCertDate');
+  if (d && !d.value) d.value = todayStr();
+  genCertSourceChange(); genReportTypeChange();
+}
+function genCertSourceChange() {
+  const v = $('genCertSource') ? $('genCertSource').value : 'course';
+  const cw = $('genCertCourseWrap'), nw = $('genCertNamesWrap');
+  if (cw) cw.classList.toggle('hidden', v !== 'course');
+  if (nw) nw.classList.toggle('hidden', v !== 'manual');
+}
+function genReportTypeChange() {
+  const v = $('genReportType') ? $('genReportType').value : 'monthly';
+  const w = $('genReportGovWrap');
+  if (w) w.classList.toggle('hidden', v !== 'gov');
+}
+function certNames(source, courseId, manualText) {
+  if (source === 'teachers') return teachers.map(t => (t.name || '').trim()).filter(Boolean);
+  if (source === 'manual') return String(manualText || '').split('\n').map(s => s.trim()).filter(Boolean);
+  return students.filter(s => String(s.courseId) === String(courseId)).map(s => (s.name || '').trim()).filter(Boolean);
+}
+function govAggText(gov) {
+  const recs = records.filter(r => r.gov === gov);
+  const centers = new Set(recs.map(r => (r.center || '').trim()).filter(Boolean)).size;
+  const studs = recs.reduce((a, r) => a + num(r.students), 0);
+  const tch = teachers.filter(t => t.gov === gov).length;
+  const std = students.filter(s => s.gov === gov).length;
+  const crs = courses.filter(c => c.gov === gov);
+  return 'بيانات محافظة ' + gov + ' تحديداً: العاملات/المشرفات: ' + recs.length + '، المراكز: ' + centers +
+    '، إجمالي الطالبات بالمراكز: ' + studs + '، المدرّسات: ' + tch + '، الطالبات المسجلات: ' + std +
+    '، الدورات: ' + crs.length + ' (جديدة: ' + crs.filter(c => courseStatus(c) === 'جديدة').length +
+    '، قائمة: ' + crs.filter(c => courseStatus(c) === 'قائمة').length +
+    '، خريجة: ' + crs.filter(c => courseStatus(c) === 'خريجة').length + ').';
+}
+/* ---------- المولّدات ---------- */
+async function genLetter(btn) {
+  const subject = genRequire('genLetterSubject', 'الموضوع مطلوب'); if (!subject) return;
+  const to = genRequire('genLetterTo', 'الجهة الموجّه إليها مطلوبة'); if (!to) return;
+  const points = genRequire('genLetterPoints', 'اكتبي نقاط المحتوى'); if (!points) return;
+  await runGen(btn, async () => {
+    const text = await aiGenCall(buildLetterPrompt(subject, to, points));
+    if (!text) return;
+    const title = 'كتاب رسمي — ' + subject;
+    const html = genDocHtml('', text, { letterhead: true, signature: true });
+    setGenResult('letter', { title: title, html: html, printHtml: html, wordHtml: html,
+      text: genPlainDoc('', text, { letterhead: true, signature: true }), filename: genFileName(title) });
+    logActivity('توليد بالذكاء الاصطناعي', 'كتاب رسمي');
+    toast('success', 'تم التوليد ✨', 'الكتاب الرسمي جاهز للطباعة أو التنزيل');
+  });
+}
+async function genReport(btn) {
+  const type = $('genReportType').value;
+  const gov = $('genReportGov') ? $('genReportGov').value : '';
+  const labels = { monthly: 'تقرير شهري عام عن قسم القراءات', gov: 'تقرير محافظة ' + gov, courses: 'تقرير الدورات القائمة', teachers: 'تقرير المدرّسات' };
+  await runGen(btn, async () => {
+    const extra = type === 'gov' ? govAggText(gov) : '';
+    const text = await aiGenCall(buildReportPrompt(labels[type], buildAiContext(), extra));
+    if (!text) return;
+    const html = genDocHtml(labels[type], text, { letterhead: true, signature: true });
+    setGenResult('report', { title: labels[type], html: html, printHtml: html, wordHtml: html,
+      text: genPlainDoc(labels[type], text, { letterhead: true, signature: true }), filename: genFileName(labels[type]) });
+    logActivity('توليد بالذكاء الاصطناعي', 'تقرير ذكي');
+    toast('success', 'تم التوليد ✨', 'التقرير جاهز للطباعة أو التنزيل');
+  });
+}
+function certPageHtml(name, occasion, dateStr, body) {
+  return '<div class="cert gen-page">' + genLogoHtml(70) +
+    '<div class="c-ministry">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>' +
+    '<div class="c-dept">إدارة قسم القراءات</div>' +
+    '<h2>🏆 شهادة تقدير</h2>' +
+    '<p>تتقدّم إدارة قسم القراءات بخالص الشكر والتقدير إلى</p>' +
+    '<div class="c-name">' + esc(name) + '</div>' +
+    '<p class="c-body">' + esc(body) + '</p>' +
+    '<p class="c-occ">وذلك بمناسبة: ' + esc(occasion) + '</p>' +
+    '<div class="c-foot"><span>التاريخ: ' + esc(dateStr) + '</span>' +
+    '<span>رئيس قسم القراءات: منى الزهار<br>التوقيع: ....................</span></div></div>';
+}
+async function genCerts(btn) {
+  const source = $('genCertSource').value;
+  const courseId = $('genCertCourse') ? $('genCertCourse').value : '';
+  const names = certNames(source, courseId, $('genCertNames') ? $('genCertNames').value : '');
+  if (!names.length) {
+    toast('warning', 'لا توجد أسماء', source === 'course' ? 'لا توجد طالبات مسجلات في هذه الدورة' : 'أدخلي اسماً واحداً على الأقل');
+    return;
+  }
+  const occasion = genRequire('genCertOccasion', 'نص المناسبة مطلوب'); if (!occasion) return;
+  const dateStr = genDateAr($('genCertDate').value || todayStr());
+  await runGen(btn, async () => {
+    let body = 'تقديراً لجهودها المباركة وعطائها المتميّز، سائلين الله لها دوام التوفيق والسداد.';
+    if ($('genCertSmart').checked) {
+      if (!aiGenKey()) {
+        const n = $('aigenKeyNotice'); if (n) n.classList.remove('hidden');
+        toast('warning', 'بدون مفتاح ذكاء اصطناعي', 'تم استخدام نص الشهادة الجاهز');
+      } else {
+        const smart = await aiGenCall(buildCertTextPrompt(occasion));
+        if (smart) body = genStripMd(smart);
+        else toast('warning', 'تعذّرت الصياغة الذكية', 'تم استخدام نص الشهادة الجاهز');
+      }
+    }
+    const pages = names.map(nm => certPageHtml(nm, occasion, dateStr, body));
+    const preview = pages.slice(0, 3).map(p => '<div style="margin-bottom:14px">' + p + '</div>').join('') +
+      (names.length > 3 ? '<p class="mut">… ومعاينة أول 3 شهادات من أصل ' + names.length + ' — الطباعة والتنزيل يشملان الكل.</p>' : '');
+    const title = 'شهادات تقدير — ' + occasion;
+    setGenResult('cert', { title: title, html: pages.join(''), previewHtml: preview,
+      printHtml: pages.join(''), wordHtml: pages.join(''), noWordTitle: true,
+      text: title + '\nالتاريخ: ' + dateStr + '\n\n' + names.map((nm, i) => (i + 1) + '. ' + nm).join('\n'),
+      filename: genFileName(title) });
+    logActivity('توليد بالذكاء الاصطناعي', 'شهادات تقدير (' + names.length + ')');
+    toast('success', 'تم التوليد ✨', 'تم توليد ' + names.length + ' شهادة تقدير');
+  });
+}
+async function genAd(btn) {
+  const title = genRequire('genAdTitle', 'اسم الدورة مطلوب'); if (!title) return;
+  const teacher = $('genAdTeacher').value.trim(), place = $('genAdPlace').value.trim(),
+        when = $('genAdWhen').value.trim(), audience = $('genAdAudience').value.trim();
+  await runGen(btn, async () => {
+    const text = await aiGenCall(buildAdPrompt(title, teacher, place, when, audience));
+    if (!text) return;
+    const details = [['👩‍🏫 المدرّسة', teacher], ['📍 المكان', place], ['🕐 الموعد', when], ['🎓 للفئة', audience]]
+      .filter(d => d[1]).map(d => '<div><b>' + d[0] + ':</b> ' + esc(d[1]) + '</div>').join('');
+    const html = '<div class="poster"><div class="p-top"><div class="p-ministry">وزارة الأوقاف والشؤون الدينية — إدارة قسم القراءات</div>' +
+      '<h2>📣 ' + esc(title) + '</h2></div><div class="p-body">' + genMd(text) +
+      (details ? '<div class="p-details">' + details + '</div>' : '') + '</div></div>';
+    const plain = '📣 ' + title + '\nوزارة الأوقاف والشؤون الدينية — إدارة قسم القراءات\n\n' + genStripMd(text) + '\n' +
+      [['👩‍🏫 المدرّسة', teacher], ['📍 المكان', place], ['🕐 الموعد', when], ['🎓 للفئة', audience]]
+        .filter(d => d[1]).map(d => d[0] + ': ' + d[1]).join('\n');
+    setGenResult('ad', { title: 'إعلان دورة — ' + title, html: html, printHtml: html, wordHtml: html,
+      text: plain, filename: genFileName('إعلان دورة - ' + title) });
+    logActivity('توليد بالذكاء الاصطناعي', 'إعلان دورة');
+    toast('success', 'تم التوليد ✨', 'الإعلان جاهز — انسخيه لواتساب أو اطبعيه');
+  });
+}
+async function genExam(btn) {
+  const topic = genRequire('genExamTopic', 'الموضوع مطلوب'); if (!topic) return;
+  let count = parseInt($('genExamCount').value, 10);
+  if (isNaN(count)) count = 10;
+  count = Math.max(1, Math.min(50, count));
+  const level = $('genExamLevel').value;
+  await runGen(btn, async () => {
+    const text = await aiGenCall(buildExamPrompt(topic, count, level));
+    if (!text) return;
+    const title = 'اختبار — ' + topic + ' (' + level + ')';
+    const html = genDocHtml(title, text, { letterhead: true });
+    setGenResult('exam', { title: title, html: html, printHtml: html, wordHtml: html,
+      text: genPlainDoc(title, text, { letterhead: true }), filename: genFileName(title) });
+    logActivity('توليد بالذكاء الاصطناعي', 'أسئلة اختبار');
+    toast('success', 'تم التوليد ✨', 'الاختبار جاهز مع مفتاح الإجابات');
+  });
+}
+async function genFree(btn) {
+  const prompt = genRequire('genFreePrompt', 'اكتبي طلبك أولاً'); if (!prompt) return;
+  await runGen(btn, async () => {
+    const text = await aiGenCall(buildFreePrompt(prompt));
+    if (!text) return;
+    const title = prompt.slice(0, 60);
+    const html = genDocHtml('', text, { letterhead: true });
+    setGenResult('free', { title: title, html: html, printHtml: html, wordHtml: html,
+      text: genPlainDoc('', text, { letterhead: true }), filename: genFileName('توليد حر - ' + title) });
+    logActivity('توليد بالذكاء الاصطناعي', 'توليد حر');
+    toast('success', 'تم التوليد ✨', 'المستند جاهز للطباعة أو التنزيل');
+  });
+}
+/* ---------- إجراءات النتيجة: طباعة / Word / نسخ ---------- */
+const GEN_WORD_CSS = 'body{font-family:Cairo,Tahoma,sans-serif;direction:rtl;text-align:right;line-height:2;color:#181C32}' +
+  'h1{text-align:center;font-size:20px}.gen-doc{padding:10px}.gen-head{text-align:center;border-bottom:3px double #181C32;padding-bottom:10px;margin-bottom:14px}' +
+  '.gen-head img{height:64px}.gen-head .mh1{font-weight:bold;font-size:16px}.gen-head .mh2{color:#555;font-size:13px}' +
+  '.gen-meta{color:#555;font-size:13px}.gen-title{text-align:center}.gen-doc h3{color:#0095E8}.gen-sign{margin-top:36px;text-align:left}' +
+  '.cert{border:6px double #C9A227;border-radius:14px;padding:34px 30px;text-align:center;page-break-after:always}' +
+  '.cert img{height:70px}.cert .c-ministry{font-weight:bold}.cert .c-dept{color:#555;font-size:13px}' +
+  '.cert h2{font-size:28px;color:#8a6d1a}.cert .c-name{font-size:25px;font-weight:bold;color:#0095E8}' +
+  '.cert .c-occ{font-weight:bold}.cert .c-foot{margin-top:34px}' +
+  '.poster .p-top{background:#009EF7;color:#fff;text-align:center;padding:24px}.poster .p-top h2{color:#fff}' +
+  '.poster .p-details div{background:#F5F8FA;padding:8px 12px;margin:6px 0}';
+function genWordHtml(data) {
+  return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl" lang="ar">' +
+    '<head><meta charset="utf-8"><title>' + esc(data.title) + '</title><style>' + GEN_WORD_CSS + '</style></head>' +
+    '<body dir="rtl">' + (data.noWordTitle ? '' : '<h1>' + esc(data.title) + '</h1>') + (data.wordHtml || data.html) + '</body></html>';
+}
+function printGen(kind) {
+  const d = GEN_STORE[kind];
+  if (!d) return toast('warning', 'لا توجد نتيجة', 'ولّدي أولاً ثم اطبعي');
+  $('printArea').innerHTML = d.printHtml || d.html;
+  window.print();
+}
+function wordGen(kind) {
+  const d = GEN_STORE[kind];
+  if (!d) return toast('warning', 'لا توجد نتيجة', 'ولّدي أولاً ثم نزّلي');
+  download(d.filename || genFileName(d.title), '\ufeff' + genWordHtml(d), 'application/msword;charset=utf-8');
+  toast('success', 'تم التنزيل ⬇️', d.filename || '');
+}
+async function copyGen(kind) {
+  const d = GEN_STORE[kind];
+  if (!d) return toast('warning', 'لا توجد نتيجة', 'ولّدي أولاً ثم انسخي');
+  try {
+    await navigator.clipboard.writeText(d.text);
+    toast('success', 'تم النسخ 📋', 'النص جاهز للصق في واتساب أو أي مكان');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = d.text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.appendChild(ta); ta.select();
+    let okCopy = false;
+    try { okCopy = document.execCommand('copy'); } catch (e2) {}
+    ta.remove();
+    toast(okCopy ? 'success' : 'error', okCopy ? 'تم النسخ 📋' : 'تعذّر النسخ', okCopy ? 'النص جاهز للصق' : 'انسخي النص يدوياً من النتيجة');
+  }
+}
+
 
 /* =====================================================================
    الإعدادات
