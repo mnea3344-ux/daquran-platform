@@ -2402,6 +2402,7 @@ async function acceptRegistration(btn, fid) {
     saveStudents();
     Cloud.push();
     await Cloud.db.collection('registrations').doc(fid).update({ status: 'مقبولة' });
+    if (r.refCode) { try { await Cloud.db.collection('registrationStatus').doc(r.refCode).set({ status: 'مقبولة', center: r.center || '', createdAt: r.createdAt || null }, { merge: true }); } catch (e) { console.warn('status sync failed:', e); } }
     renderStudents(); renderDashboard();
     toast('success', 'تم ✔️', 'أصبحت «' + (r.studentName || '') + '» طالبة مسجلة');
   });
@@ -2413,6 +2414,7 @@ async function deleteRegistration(btn, fid) {
   if (!okDel) return;
   await withLoading(btn, async () => {
     await Cloud.db.collection('registrations').doc(fid).delete();
+    if (r && r.refCode) { try { await Cloud.db.collection('registrationStatus').doc(r.refCode).set({ status: 'مرفوض', center: r.center || '', createdAt: r.createdAt || null }, { merge: true }); } catch (e) { console.warn('status sync failed:', e); } }
     toast('success', 'تم', 'تم حذف الطلب');
   });
 }

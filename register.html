@@ -17,8 +17,15 @@
       allow create: if true;                                   // المشرفات يرسلن بدون حساب
       allow read, update, delete: if request.auth != null;     // الإدارة فقط من المنصة
     }
-  ملاحظة: ميزة «الاستعلام عن حالة الطلب» في هذه الصفحة تحتاج سماحاً بالقراءة
-  المحدودة، وإلا ستظهر للطالبة رسالة «الاستعلام غير مفعّل من الإدارة بعد».
+  الاستعلام عن الحالة يتم بالرقم المرجعي عبر مجموعة registrationStatus
+  (وثيقة باسم الرقم المرجعي، فيها الحالة والمركز والتاريخ فقط — بلا بيانات شخصية):
+    match /registrationStatus/{code} {
+      allow create: if request.resource.data.keys().hasOnly(['status','center','createdAt'])
+                    && request.resource.data.status == 'جديد';
+      allow get: if true;
+      allow list: if false;
+      allow update, delete: if request.auth != null;
+    }
 -->
 <style>
 :root{
@@ -190,10 +197,10 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
   <!-- الاستعلام عن حالة الطلب -->
   <div class="card fade">
     <h2>🔎 الاستعلام عن حالة الطلب</h2>
-    <p class="sub">أدخلي رقم هوية الطالبة كما كُتب وقت التسجيل لعرض حالة أحدث طلب.</p>
+    <p class="sub">أدخلي الرقم المرجعي الذي ظهر لكِ بعد إرسال الطلب لعرض حالته.</p>
     <div class="field" style="margin-bottom:10px">
-      <label for="inqId">رقم الهوية</label>
-      <input id="inqId" type="text" inputmode="numeric" placeholder="رقم هوية الطالبة">
+      <label for="inqId">الرقم المرجعي</label>
+      <input id="inqId" type="text" dir="ltr" style="text-align:center;letter-spacing:1px" placeholder="QR-XXXXXXXX">
     </div>
     <button type="button" class="btn btn-primary" id="inqBtn">استعلام</button>
     <div id="inqResult" class="inq-result hidden"></div>
@@ -209,7 +216,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
   </div>
 
   <h3 class="sec-title">أسئلة شائعة</h3>
-  <details class="faq"><summary>كيف أعرف أن طلبي قُبل؟</summary><p>بعد الإرسال يظهر لكِ رقم مرجعي. يمكنكِ الاستعلام عن حالة الطلب من بطاقة «الاستعلام عن حالة الطلب» في هذه الصفحة برقم الهوية، وستتواصل معكِ المشرفة عند الاعتماد.</p></details>
+  <details class="faq"><summary>كيف أعرف أن طلبي قُبل؟</summary><p>بعد الإرسال يظهر لكِ رقم مرجعي. يمكنكِ الاستعلام عن حالة الطلب من بطاقة «الاستعلام عن حالة الطلب» في هذه الصفحة بإدخال الرقم المرجعي، وستتواصل معكِ المشرفة عند الاعتماد.</p></details>
   <details class="faq"><summary>هل التسجيل متاح لكل الأعمار؟</summary><p>نعم، حلقات التحفيظ والقراءات متاحة للطالبات من مختلف الأعمار والمستويات، وتُوزَّع الطالبة على الحلقة المناسبة لمستواها بعد الاعتماد.</p></details>
   <details class="faq"><summary>أخطأت في بيانات التسجيل، ماذا أفعل؟</summary><p>تواصلي مع مشرفة المركز واذكري لها الرقم المرجعي للطلب، وستقوم الإدارة بتصحيح البيانات.</p></details>
   <details class="faq"><summary>هل بياناتي محفوظة بأمان؟</summary><p>تُستخدم البيانات لغرض التسجيل والمتابعة فقط لدى إدارة قسم القراءات، ولا تُشارك مع أي طرف ثالث.</p></details>
@@ -312,7 +319,9 @@ $('regForm').addEventListener('submit', async ev => {
   const old = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> جارٍ الإرسال...';
-  const refCode = 'QR-' + Math.floor(100000 + Math.random() * 900000);
+  const _rc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let refCode = 'QR-';
+  for (let i = 0; i < 8; i++) refCode += _rc[Math.floor(Math.random() * _rc.length)];
   try {
     await db.collection('registrations').add({
       refCode: refCode,
@@ -326,6 +335,13 @@ $('regForm').addEventListener('submit', async ev => {
       status: 'جديد',
       createdAt: firebase.firestore.FieldValue.serverTimestamp()
     });
+    try {
+      await db.collection('registrationStatus').doc(refCode).set({
+        status: 'جديد',
+        center: $('r_center').value.trim(),
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch (e2) { console.warn('status doc failed:', e2); }
     $('regForm').classList.add('hidden');
     $('regSuccess').classList.remove('hidden');
     const rc = $('refCodeVal'); if (rc) rc.textContent = refCode;
@@ -380,28 +396,22 @@ $('regAgain').addEventListener('click', () => {
   restore();
 })();
 
-/* ---------- الاستعلام عن حالة الطلب برقم الهوية ---------- */
+/* ---------- الاستعلام عن حالة الطلب بالرقم المرجعي ---------- */
 (function () {
   var btn = document.getElementById('inqBtn');
   var box = document.getElementById('inqResult');
   if (!btn || !box) return;
   function show(cls, html) { box.className = 'inq-result ' + cls; box.innerHTML = html; box.classList.remove('hidden'); }
   btn.addEventListener('click', async function () {
-    var v = document.getElementById('inqId').value.trim();
-    if (!v) { show('inq-err', 'فضلاً أدخلي رقم الهوية أولاً.'); return; }
+    var v = document.getElementById('inqId').value.trim().toUpperCase().replace(/\s+/g, '');
+    if (!v) { show('inq-err', 'فضلاً أدخلي الرقم المرجعي أولاً.'); return; }
+    if (v.indexOf('QR-') !== 0) v = 'QR-' + v;
     if (typeof db === 'undefined' || !db) { show('inq-err', 'الاستعلام غير متاح حالياً. حاولي لاحقاً.'); return; }
     btn.disabled = true; btn.textContent = 'جارٍ البحث...';
     try {
-      var snap = await db.collection('registrations').where('idNo', '==', v).limit(10).get();
-      if (snap.empty) { show('inq-wait', 'لا يوجد طلب مسجّل برقم الهوية هذا. تأكدي من الرقم أو سجّلي طلباً جديداً من النموذج أعلاه.'); return; }
-      var docs = [];
-      snap.forEach(function (d) { docs.push(d.data()); });
-      docs.sort(function (a, b) {
-        var ta = a.createdAt && a.createdAt.toDate ? a.createdAt.toDate().getTime() : 0;
-        var tb = b.createdAt && b.createdAt.toDate ? b.createdAt.toDate().getTime() : 0;
-        return tb - ta;
-      });
-      var r = docs[0];
+      var doc = await db.collection('registrationStatus').doc(v).get();
+      if (!doc.exists) { show('inq-wait', 'لا يوجد طلب بهذا الرقم المرجعي. تأكدي من الرقم كما ظهر لكِ بعد التسجيل.'); return; }
+      var r = doc.data();
       var st = r.status || 'جديد';
       var when = r.createdAt && r.createdAt.toDate ? r.createdAt.toDate().toLocaleDateString('ar-EG') : '';
       var head, cls;
@@ -409,7 +419,7 @@ $('regAgain').addEventListener('click', () => {
       else if (st.indexOf('مقبول') > -1 || st.indexOf('معتمد') > -1) { head = '✅ تم اعتماد الطلب'; cls = 'inq-ok'; }
       else if (st.indexOf('رفض') > -1 || st.indexOf('مرفوض') > -1) { head = '❌ لم يتم اعتماد الطلب — تواصلي مع الإدارة للاستفسار'; cls = 'inq-err'; }
       else { head = 'حالة الطلب: ' + st; cls = 'inq-wait'; }
-      show(cls, head + '<br>الطالبة: ' + (r.studentName || '—') + (r.center ? ' — المركز: ' + r.center : '') + (r.refCode ? '<br>الرقم المرجعي: ' + r.refCode : '') + (when ? '<br>تاريخ الطلب: ' + when : ''));
+      show(cls, head + '<br>الرقم المرجعي: ' + v + (r.center ? '<br>المركز: ' + r.center : '') + (when ? '<br>تاريخ الطلب: ' + when : ''));
     } catch (e) {
       console.warn('inquiry failed:', e);
       if (e && e.code === 'permission-denied') show('inq-err', 'الاستعلام غير مفعّل من الإدارة بعد. تواصلي مع إدارة قسم القراءات للمتابعة.');
