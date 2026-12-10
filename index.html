@@ -67,12 +67,15 @@ header.top{position:sticky; top:0; z-index:45; background:var(--header-bg); bord
 .page-title .ps{font-size:12px; color:var(--muted2)}
 .burger{display:none !important}
 .userchip{display:flex; align-items:center; gap:9px; background:var(--input-bg); border:1px solid var(--line); border-radius:10px; padding:5px 6px 5px 12px}
-.userchip .av{width:34px; height:34px; border-radius:9px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; flex:0 0 auto}
-.userchip .av svg{width:21px; height:21px; display:block}
+.userchip .av{width:38px; height:38px; border-radius:11px; background:#EFE9FB; display:flex; align-items:center; justify-content:center; flex:0 0 auto; overflow:hidden}
+.userchip .av svg{width:38px; height:38px; display:block}
 #userNameLbl{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:230px}
 .userchip .greet{font-size:11px; color:var(--muted2); line-height:1.2}
 .iconbtn{width:40px; height:40px; border-radius:9px; border:1px solid var(--line); background:var(--input-bg); color:var(--muted); font-size:16px; display:inline-flex; align-items:center; justify-content:center; transition:.18s}
 .iconbtn:hover{color:var(--primary); border-color:var(--primary)}
+.logoutbtn{width:auto; padding:0 12px; gap:6px; color:#D9214E; font-weight:800; font-size:13px}
+.logoutbtn svg{width:18px; height:18px; display:block}
+.logoutbtn:hover{color:#D9214E; border-color:#D9214E; background:#FFF5F8}
 .wrap{flex:1; width:100%; max-width:1500px; margin:0 auto; padding:25px 30px 50px; position:relative; z-index:1}
 .foot{text-align:center; color:var(--muted2); font-size:12.5px; margin-top:30px}
 
@@ -389,6 +392,8 @@ body{font-size:16px; line-height:1.7; letter-spacing:0}
   .page-title .ps{display:none}
   .page-title .pt{font-size:14.5px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   .iconbtn{width:36px; height:36px; flex:0 0 auto}
+  .logoutbtn{width:36px; padding:0}
+  .logout-lbl{display:none}
   .userchip{padding:4px 10px 4px 4px; gap:7px}
   .userchip>div:not(.av){display:block; min-width:0}
   #userNameLbl{max-width:150px; font-size:13px !important}
@@ -519,8 +524,8 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div id="globalResults" class="gsearch-panel hidden"></div>
     </div>
     <button class="iconbtn" id="themeBtn" title="الوضع الليلي/النهاري" onclick="toggleTheme()">🌙</button>
-    <div class="userchip"><div class="av" id="userAv" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M12 12.2a4.4 4.4 0 1 0-4.4-4.4A4.4 4.4 0 0 0 12 12.2Zm0 2.1c-4 0-7.2 2-7.2 4.5v1.2h14.4v-1.2c0-2.5-3.2-4.5-7.2-4.5Z"/></svg></div><div style="line-height:1.25;min-width:0"><div class="greet">أهلاً وسهلاً</div><div id="userNameLbl" style="font-weight:800;font-size:13.5px">—</div><div class="mut" id="userRoleLbl" style="font-size:11px">—</div></div></div>
-    <button class="iconbtn" title="تسجيل الخروج" onclick="doLogout()">⏻</button>
+    <div class="userchip"><div class="av" id="userAv" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path d="M32 5C18.5 5 10 16.5 10 31v27h44V31C54 16.5 45.5 5 32 5Z" fill="#8E6CC8"/><path d="M32 5C18.5 5 10 16.5 10 31v27h7V32c0-13 6.5-23 15-23s15 10 15 23v26h7V31C54 16.5 45.5 5 32 5Z" fill="#7A56B5"/><ellipse cx="32" cy="29" rx="11.5" ry="12.5" fill="#FFDDBB"/><path d="M20.5 27c1.5-8 6-12 11.5-12s10 4 11.5 12c-2.5-5-6.5-7.5-11.5-7.5S23 22 20.5 27Z" fill="#7A56B5"/><circle cx="27.6" cy="29.5" r="1.7" fill="#333"/><circle cx="36.4" cy="29.5" r="1.7" fill="#333"/><path d="M28 35.2q4 3.4 8 0" fill="none" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="24.6" cy="33.6" rx="2.4" ry="1.5" fill="#FFB3C1" opacity=".8"/><ellipse cx="39.4" cy="33.6" rx="2.4" ry="1.5" fill="#FFB3C1" opacity=".8"/><path d="M17 58c1.8-7.5 7.5-11 15-11s13.2 3.5 15 11Z" fill="#5E4396"/><circle cx="32" cy="52" r="2.2" fill="#FFD166"/></svg></div><div style="line-height:1.25;min-width:0"><div class="greet">أهلاً وسهلاً</div><div id="userNameLbl" style="font-weight:800;font-size:13.5px">—</div><div class="mut" id="userRoleLbl" style="font-size:11px">—</div></div></div>
+    <button class="iconbtn logoutbtn" title="تسجيل الخروج" onclick="doLogout()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" focusable="false"><g transform="translate(24 0) scale(-1 1)"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></g></svg><span class="logout-lbl">خروج</span></button>
   </div>
 </header>
 
@@ -1930,7 +1935,7 @@ async function renderCloudUsers(box) {
       ['admin','editor','viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
       '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + u.uid + '\')">📧 رابط تغيير كلمة المرور</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + u.uid + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
-      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\')">حذف</button></div>' +
+
       '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:700">🔐 صلاحيات الأقسام</summary>' +
       permsGrid('', u.perms, u.role, sec => "setCloudUserPerm('" + u.uid + "', '" + sec + "', this.value)") +
       '<p class="mut" style="margin-top:6px">قسم الإعدادات للمديرة فقط دائماً ولا يظهر لأي موظفة.</p></details></div>'
