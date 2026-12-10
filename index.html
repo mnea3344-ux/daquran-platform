@@ -999,6 +999,8 @@ function hideImportOverlay() { const o = $('importOverlay'); if (o) o.classList.
 /* ---------- Helpers ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+const waLink = p => { const d = String(p || '').replace(/\D/g, ''); if (!d) return ''; const intl = d.startsWith('970') ? d : d.replace(/^0/, '970'); return 'https://wa.me/' + intl; };
+const phoneCell = p => { const l = waLink(p); return esc(p) + (l ? ' <a href="' + l + '" target="_blank" rel="noopener" title="مراسلة واتساب" onclick="event.stopPropagation()" style="text-decoration:none">💬</a>' : ''); };
 const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isNaN(n) ? 0 : n; };
 const todayStr = () => new Date().toISOString().slice(0, 10);
 async function sha256(str) {
@@ -1594,7 +1596,7 @@ function renderTeachers() {
   const q = ($('teacherQ').value || '').trim().toLowerCase();
   const list = teachers.filter(t => !q || (t.name + ' ' + t.idNo + ' ' + t.phone + ' ' + t.center + ' ' + t.specialty).toLowerCase().includes(q));
   $('teachersCount').textContent = 'عدد المدرّسات: ' + list.length;
-  $('teacherBody').innerHTML = list.map(t => '<tr onclick="openTeacher(\'' + t.id + '\')"><td data-label="الاسم"><b>' + esc(t.name) + '</b></td><td data-label="الهوية">' + esc(t.idNo) + '</td><td data-label="الجوال">' + esc(t.phone) + '</td><td data-label="المركز">' + esc(t.center) + '</td><td data-label="المحافظة">' + esc(t.gov) + '</td><td data-label="القسم">' + esc(t.dept) + '</td><td data-label="التخصص">' + esc(t.specialty) + '</td><td data-label="ملاحظات" class="mut">' + esc(t.notes) + '</td></tr>').join('') ||
+  $('teacherBody').innerHTML = list.map(t => '<tr onclick="openTeacher(\'' + t.id + '\')"><td data-label="الاسم"><b>' + esc(t.name) + '</b></td><td data-label="الهوية">' + esc(t.idNo) + '</td><td data-label="الجوال">' + phoneCell(t.phone) + '</td><td data-label="المركز">' + esc(t.center) + '</td><td data-label="المحافظة">' + esc(t.gov) + '</td><td data-label="القسم">' + esc(t.dept) + '</td><td data-label="التخصص">' + esc(t.specialty) + '</td><td data-label="ملاحظات" class="mut">' + esc(t.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد مدرّسات بعد</td></tr>';
   buildCourseFilters();
 }
@@ -1651,7 +1653,7 @@ function renderStudents() {
     return true;
   });
   $('studentsCount').textContent = 'عدد الطالبات: ' + list.length;
-  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + esc(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="المستوى / الجزء">' + esc(s.level) + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
+  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="المستوى / الجزء">' + esc(s.level) + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد طالبات بعد</td></tr>';
 }
 const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'notes'];
