@@ -240,6 +240,36 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
       <input id="tc_courseStart" type="date">
     </div>
     <div class="field">
+      <label for="tc_contract">نوع العقد</label>
+      <select id="tc_contract">
+        <option value="">— اختاري نوع العقد —</option>
+        <option>بطالة</option>
+        <option>تشغيل مؤقت</option>
+        <option>عقد</option>
+        <option>متطوع/متطوعة</option>
+        <option>مثبتة</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="tc_courseType">نوع الدورة</label>
+      <input id="tc_courseType" type="text" placeholder="مثال: تجويد، قراءات، تحفيظ">
+    </div>
+    <div class="field">
+      <label for="tc_studentsCount">عدد الطالبات</label>
+      <input id="tc_studentsCount" type="number" min="0" inputmode="numeric" placeholder="عدد طالبات الدورة">
+    </div>
+    <div class="field">
+      <label for="tc_courseSchedule">موعد الدورة</label>
+      <input id="tc_courseSchedule" type="text" placeholder="مثال: السبت - الأربعاء 9-12">
+    </div>
+    <div class="field">
+      <label for="tc_mode">هل هي وجاهي أم إلكتروني</label>
+      <select id="tc_mode">
+        <option>وجاهي</option>
+        <option>الكتروني</option>
+      </select>
+    </div>
+    <div class="field">
       <label for="tc_supervisor">اسم المشرفة <span class="req">*</span></label>
       <input id="tc_supervisor" type="text" placeholder="اسم المشرفة">
     </div>
@@ -272,9 +302,24 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
       <input id="sp_qualification" type="text" placeholder="مثال: بكالوريوس شريعة">
     </div>
     <div class="field">
-      <label for="sp_region">المنطقة</label>
+      <label for="sp_contract">نوع العقد</label>
+      <select id="sp_contract">
+        <option value="">— اختاري نوع العقد —</option>
+        <option>بطالة</option>
+        <option>تشغيل مؤقت</option>
+        <option>عقد</option>
+        <option>متطوع/متطوعة</option>
+        <option>مثبتة</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sp_appointmentDate">تاريخ التعيين</label>
+      <input id="sp_appointmentDate" type="date">
+    </div>
+    <div class="field">
+      <label for="sp_region">المحافظة</label>
       <select id="sp_region">
-        <option value="">— اختاري المنطقة —</option>
+        <option value="">— اختاري المحافظة —</option>
         <option>غزة</option>
         <option>الشمال</option>
         <option>الوسطى</option>
@@ -615,7 +660,12 @@ $('teacherForm').addEventListener('submit', ev => submitPerson(ev, {
     lastCourse: $('tc_lastCourse').value.trim(),
     coursePlace: $('tc_coursePlace').value.trim(),
     region: $('tc_region').value,
-    courseStart: $('tc_courseStart').value
+    courseStart: $('tc_courseStart').value,
+    contract: $('tc_contract').value,
+    courseType: $('tc_courseType').value.trim(),
+    studentsCount: $('tc_studentsCount').value.trim(),
+    courseSchedule: $('tc_courseSchedule').value.trim(),
+    mode: $('tc_mode').value
   })
 }));
 $('supervisorForm').addEventListener('submit', ev => submitPerson(ev, {
@@ -637,7 +687,9 @@ $('supervisorForm').addEventListener('submit', ev => submitPerson(ev, {
     createdAt: firebase.firestore.FieldValue.serverTimestamp(),
     birthDate: $('sp_birthDate').value,
     qualification: $('sp_qualification').value.trim(),
-    region: $('sp_region').value
+    region: $('sp_region').value,
+    contract: $('sp_contract').value,
+    appointmentDate: $('sp_appointmentDate').value
   })
 }));
 

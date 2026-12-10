@@ -776,7 +776,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <button class="btn btn-gold" onclick="openCourse()">➕ إضافة دورة</button>
     </div>
     <div class="toolbar">
-      <div class="sel"><select id="courseFStatus" onchange="renderCourses()"><option value="">كل الحالات</option><option>قادمة</option><option>جارية</option><option>منتهية</option></select></div>
+      <div class="sel" style="display:flex;align-items:center;gap:8px"><label for="courseFStatus" style="font-weight:800;white-space:nowrap">حصر الدورات</label><select id="courseFStatus" onchange="renderCourses()"><option value="">كل الحالات</option><option>جديدة</option><option>قائمة</option><option>خريجة</option></select></div>
       <div class="sel"><select id="courseFGov" onchange="renderCourses()"><option value="">كل المحافظات</option></select></div>
     </div>
     <div class="mut" id="coursesCount" style="margin-bottom:10px"></div>
@@ -820,7 +820,10 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       فعّلي <b>التخزين السحابي</b> من <a href="#" onclick="showView('settings'); return false;">الإعدادات</a> لاستقبال تسجيلات المشرفات هنا فور وصولها.</p>
     </div>
     <div id="regListWrap" class="hidden">
-      <div class="mut" id="regCount" style="margin-bottom:10px"></div>
+      <div style="display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:10px">
+        <div class="mut" id="regCount"></div>
+        <button class="btn btn-gold btn-sm hidden" id="acceptAllBtn" onclick="acceptAllRegistrations(this)">✔️ قبول الكل</button>
+      </div>
       <div id="regList"></div>
     </div>
   </section>
@@ -892,7 +895,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div class="field"><label>تاريخ الانتهاء</label><input id="c_endDate" type="date"></div>
       <div class="field"><label>الموعد</label><input id="c_schedule" placeholder="مثال: السبت - الأربعاء 9-12"></div>
       <div class="field"><label>النمط</label><select id="c_mode"><option>وجاهي</option><option>الكتروني</option></select></div>
-      <div class="field"><label>الحالة</label><select id="c_status"><option>قادمة</option><option>جارية</option><option>منتهية</option></select></div>
+      <div class="field"><label>حصر الدورات (الحالة)</label><select id="c_status"><option>جديدة</option><option>قائمة</option><option>خريجة</option></select></div>
       <div class="field"><label>السعة (عدد الطالبات الأقصى)</label><input id="c_capacity" type="number" min="0"></div>
     </div>
     <div class="field"><label>ملاحظات</label><textarea id="c_notes"></textarea></div>
@@ -931,17 +934,21 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div class="field"><label>الاسم *</label><input id="t_name"></div>
       <div class="field"><label>رقم الهوية</label><input id="t_idNo" inputmode="numeric"></div>
       <div class="field"><label>رقم الجوال</label><input id="t_phone" inputmode="tel"></div>
-      <div class="field"><label>المركز</label><input id="t_center" list="dlCenters"></div>
-      <div class="field"><label>المحافظة</label><select id="t_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
-      <div class="field"><label>القسم</label><input id="t_dept" list="dlDepts"></div>
-      <div class="field"><label>التخصص</label><input id="t_specialty" placeholder="مثال: تجويد، قراءات، تحفيظ"></div>
       <div class="field"><label>تاريخ الميلاد</label><input id="t_birthDate" type="date"></div>
-      <div class="field"><label>المؤهل العلمي</label><input id="t_qualification"></div>
-      <div class="field"><label>آخر دورة حصلت عليها</label><input id="t_lastCourse"></div>
-      <div class="field"><label>مكان الدورة</label><input id="t_coursePlace"></div>
-      <div class="field"><label>المنطقة</label><select id="t_region"><option value="">—</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+      <div class="field"><label>نوع الدورة</label><input id="t_courseType" placeholder="مثال: تجويد، قراءات، تحفيظ"></div>
       <div class="field"><label>تاريخ بداية الدورة</label><input id="t_courseStart" type="date"></div>
+      <div class="field"><label>مكان انعقاد الدورة</label><input id="t_coursePlace" placeholder="مكان انعقاد الدورة"></div>
+      <div class="field"><label>آخر دورة حصلت عليها</label><input id="t_lastCourse"></div>
+      <div class="field"><label>المؤهل العلمي</label><input id="t_qualification"></div>
+      <div class="field"><label>نوع العقد</label><select id="t_contract"><option value="">— اختاري نوع العقد —</option><option>بطالة</option><option>تشغيل مؤقت</option><option>عقد</option><option>متطوع/متطوعة</option><option>مثبتة</option></select></div>
+      <div class="field"><label>عدد الطالبات</label><input id="t_studentsCount" type="number" min="0" inputmode="numeric"></div>
+      <div class="field"><label>موعد الدورة</label><input id="t_courseSchedule" placeholder="مثال: السبت - الأربعاء 9-12"></div>
+      <div class="field"><label>هل هي وجاهي أم إلكتروني</label><select id="t_mode"><option>وجاهي</option><option>الكتروني</option></select></div>
+      <div class="field"><label>المحافظة</label><select id="t_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+      <div class="field"><label>المنطقة</label><select id="t_region"><option value="">—</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="field"><label>اسم المشرفة</label><input id="t_supervisor" list="dlSups"></div>
+      <div class="field"><label>المركز</label><input id="t_center" list="dlCenters"></div>
+      <div class="field"><label>القسم</label><input id="t_dept" list="dlDepts"></div>
     </div>
     <div class="field"><label>ملاحظات</label><textarea id="t_notes"></textarea></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap">
@@ -1094,6 +1101,9 @@ function hideImportOverlay() { const o = $('importOverlay'); if (o) o.classList.
 /* ---------- Helpers ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+/* حصر الدورات: حالات جديدة، مع تحويل القيم القديمة المخزنة عند القراءة */
+const COURSE_STATUS_MAP = { 'قادمة': 'جديدة', 'جارية': 'قائمة', 'منتهية': 'خريجة' };
+function courseStatus(c) { const s = (c && typeof c === 'object') ? c.status : c; return COURSE_STATUS_MAP[s] || s || 'جديدة'; }
 const waLink = p => { const d = String(p || '').replace(/\D/g, ''); if (!d) return ''; const intl = d.startsWith('970') ? d : d.replace(/^0/, '970'); return 'https://wa.me/' + intl; };
 const phoneCell = p => { const l = waLink(p); return esc(p) + (l ? ' <a href="' + l + '" target="_blank" rel="noopener" title="مراسلة واتساب" onclick="event.stopPropagation()" style="text-decoration:none">💬</a>' : ''); };
 const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isNaN(n) ? 0 : n; };
@@ -1620,7 +1630,7 @@ function renderDashboard() {
   if ($('statCards2')) {
     const cs = (typeof courses !== 'undefined') ? courses : [], tc = (typeof teachers !== 'undefined') ? teachers : [], st = (typeof students !== 'undefined') ? students : [];
     $('statCards2').innerHTML =
-      [['📚', cs.length, 'إجمالي الدورات'], ['▶️', cs.filter(c => c.status === 'جارية').length, 'دورات جارية'], ['👩‍🏫', tc.length, 'المدرّسات'], ['🎓', st.length, 'الطالبات المسجلات']]
+      [['📚', cs.length, 'إجمالي الدورات'], ['▶️', cs.filter(c => courseStatus(c) === 'قائمة').length, 'دورات قائمة'], ['👩‍🏫', tc.length, 'المدرّسات'], ['🎓', st.length, 'الطالبات المسجلات']]
       .map(x => '<div class="stat"><div style="font-size:19px">' + x[0] + '</div><div class="num">' + x[1] + '</div><div class="lbl">' + x[2] + '</div></div>').join('');
   }
   const top = centerAgg().filter(c => c.center !== 'بدون مركز').sort((a, b) => b.students - a.students).slice(0, 5);
@@ -1855,18 +1865,18 @@ function renderCourses() {
   const q = ($('courseQ').value || '').trim().toLowerCase();
   const st = $('courseFStatus').value, gv = $('courseFGov').value;
   let list = courses.filter(c => {
-    if (st && c.status !== st) return false;
+    if (st && courseStatus(c) !== st) return false;
     if (gv && c.gov !== gv) return false;
     if (q && !(c.title + ' ' + c.center + ' ' + c.teacher).toLowerCase().includes(q)) return false;
     return true;
   });
   $('coursesCount').textContent = 'عدد الدورات: ' + list.length;
-  const stCls = { 'جارية': 'waj', 'قادمة': 'elk', 'منتهية': '' };
+  const stCls = { 'قائمة': 'waj', 'جديدة': 'elk', 'خريجة': '' };
   $('coursesGrid').innerHTML = list.map(c => {
     const enrolled = students.filter(s => s.courseId === c.id).length;
     return '<div class="center-card" onclick="openCourseDetail(\'' + c.id + '\')">' +
       '<h4>📚 ' + esc(c.title) + '</h4>' +
-      '<div class="row"><span>الحالة</span><span class="pill ' + (stCls[c.status] || '') + '">' + esc(c.status || 'قادمة') + '</span></div>' +
+      '<div class="row"><span>حصر الدورات</span><span class="pill ' + (stCls[courseStatus(c)] || '') + '">' + esc(courseStatus(c)) + '</span></div>' +
       '<div class="row"><span>🕌 المركز</span><span>' + esc(c.center || '—') + '</span></div>' +
       '<div class="row"><span>👩‍🏫 المدرّسة</span><span>' + esc(c.teacher || '—') + '</span></div>' +
       '<div class="row"><span>المحافظة / القسم</span><span>' + esc(c.gov || '') + ' • ' + esc(c.dept || '') + '</span></div>' +
@@ -1881,7 +1891,7 @@ function openCourse(id) {
   const c = id ? courses.find(x => x.id === id) : null;
   $('courseModalTitle').textContent = c ? '✏️ تعديل دورة' : '➕ إضافة دورة';
   $('c_id').value = c ? c.id : '';
-  COURSE_FIELDS.forEach(f => { $('c_' + f).value = c ? (c[f] || '') : (f === 'status' ? 'قادمة' : (f === 'mode' ? 'وجاهي' : (f === 'gov' ? 'غزة' : ''))); });
+  COURSE_FIELDS.forEach(f => { $('c_' + f).value = c ? (f === 'status' ? courseStatus(c) : (c[f] || '')) : (f === 'status' ? 'جديدة' : (f === 'mode' ? 'وجاهي' : (f === 'gov' ? 'غزة' : ''))); });
   $('cDelBtn').classList.toggle('hidden', !c);
   clearAllInvalid($('courseModal')); $('courseModal').classList.remove('hidden');
 }
@@ -1916,7 +1926,7 @@ function openCourseDetail(id) {
     '<div class="row" style="display:flex;justify-content:space-between;padding:3px 0"><span class="mut">المركز</span><span>' + esc(c.center || '—') + ' • ' + esc(c.gov || '') + '</span></div>' +
     '<div class="row" style="display:flex;justify-content:space-between;padding:3px 0"><span class="mut">المدرّسة</span><span>' + esc(c.teacher || '—') + '</span></div>' +
     '<div class="row" style="display:flex;justify-content:space-between;padding:3px 0"><span class="mut">الفترة والموعد</span><span>' + esc(c.startDate || '') + ' ← ' + esc(c.endDate || '') + ' • ' + esc(c.schedule || '') + '</span></div>' +
-    '<div class="row" style="display:flex;justify-content:space-between;padding:3px 0"><span class="mut">الحالة / النمط</span><span>' + esc(c.status || '') + ' • ' + esc(c.mode || '') + (c.capacity ? ' • السعة ' + esc(c.capacity) : '') + '</span></div>' +
+    '<div class="row" style="display:flex;justify-content:space-between;padding:3px 0"><span class="mut">حصر الدورات / النمط</span><span>' + esc(courseStatus(c)) + ' • ' + esc(c.mode || '') + (c.capacity ? ' • السعة ' + esc(c.capacity) : '') + '</span></div>' +
     (c.notes ? '<div class="mut">' + esc(c.notes) + '</div>' : '');
   renderCourseStudents();
   const enrolledIds = students.filter(s => s.courseId === id).map(s => s.id);
@@ -1949,20 +1959,21 @@ function renderTeachers() {
   if (!$('teacherBody')) return;
   backfillPersonIndex('مدرّسة', teachers);
   const q = ($('teacherQ').value || '').trim().toLowerCase();
-  const list = teachers.filter(t => !q || (t.name + ' ' + t.idNo + ' ' + t.phone + ' ' + t.center + ' ' + t.specialty).toLowerCase().includes(q));
+  const list = teachers.filter(t => !q || (t.name + ' ' + t.idNo + ' ' + t.phone + ' ' + t.center + ' ' + (t.specialty || '') + ' ' + (t.courseType || '')).toLowerCase().includes(q));
   $('teachersCount').textContent = 'عدد المدرّسات: ' + list.length;
   $('teacherBody').innerHTML = list.map(t => '<tr onclick="openTeacher(\'' + t.id + '\')"><td data-label="الاسم"><b>' + esc(t.name) + '</b></td><td data-label="الهوية">' + esc(t.idNo) + '</td><td data-label="الجوال">' + phoneCell(t.phone) + '</td><td data-label="المركز">' + esc(t.center) + '</td><td data-label="المحافظة">' + esc(t.gov) + '</td><td data-label="القسم">' + esc(t.dept) + '</td><td data-label="التخصص">' + esc(t.specialty) + '</td><td data-label="ملاحظات" class="mut">' + esc(t.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد مدرّسات بعد</td></tr>';
   buildCourseFilters();
 }
-const TEACHER_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'dept', 'specialty', 'birthDate', 'qualification', 'lastCourse', 'coursePlace', 'region', 'courseStart', 'supervisor', 'notes'];
+const TEACHER_FIELDS = ['name', 'idNo', 'phone', 'birthDate', 'courseType', 'courseStart', 'coursePlace', 'lastCourse', 'qualification', 'contract', 'studentsCount', 'courseSchedule', 'mode', 'gov', 'region', 'supervisor', 'center', 'dept', 'notes'];
 function openTeacher(id) {
   const t = id ? teachers.find(x => x.id === id) : null;
   if (t && !canEdit()) { /* view only below via disabled */ }
   if (!t && !canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الإضافة');
   $('teacherModalTitle').textContent = t ? '✏️ تعديل مدرّسة' : '➕ إضافة مدرّسة';
   $('t_id').value = t ? t.id : '';
-  TEACHER_FIELDS.forEach(f => { const el = $('t_' + f); el.value = t ? (t[f] || '') : (f === 'gov' ? 'غزة' : ''); el.disabled = !canEdit(); });
+  TEACHER_FIELDS.forEach(f => { const el = $('t_' + f); if (!el) return; el.value = t ? (t[f] || '') : (f === 'gov' ? 'غزة' : (f === 'mode' ? 'وجاهي' : '')); el.disabled = !canEdit(); });
+  if (t && t.contract && $('t_contract').value !== t.contract) { const o = document.createElement('option'); o.textContent = t.contract; $('t_contract').appendChild(o); $('t_contract').value = t.contract; }
   $('tDelBtn').classList.toggle('hidden', !t || !canEdit());
   clearAllInvalid($('teacherModal')); $('teacherModal').classList.remove('hidden');
 }
@@ -1970,7 +1981,7 @@ function closeTeacherModal() { $('teacherModal').classList.add('hidden'); }
 function saveTeacher() {
   if (!canEdit('teachers')) return;
   const id = $('t_id').value;
-  const d = {}; TEACHER_FIELDS.forEach(f => d[f] = $('t_' + f).value.trim());
+  const d = {}; TEACHER_FIELDS.forEach(f => { const el = $('t_' + f); if (el) d[f] = el.value.trim(); });
   if (!d.name) { markInvalid($('t_name'), 'الاسم مطلوب'); focusInvalid($('t_name')); return; }
   if (isDuplicatePerson(teachers, d, 'id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('t_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('t_name')); return; }
   const oldTeacher = id ? Object.assign({}, teachers.find(x => x.id === id)) : null;
@@ -1999,7 +2010,7 @@ function assignAsTeacher() {
   if (!name) return toast('info', 'تنبيه', 'لا يوجد اسم في هذا السجل');
   const candTeacher = { name: name, idNo: $('f_idNo').value.trim(), phone: $('f_phone').value.trim() };
   if (isDuplicatePerson(teachers, candTeacher, 'id', '')) return toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة');
-  const newTeacher = { id: uid(), name: name, idNo: candTeacher.idNo, phone: candTeacher.phone, center: $('f_center').value.trim(), gov: $('f_gov').value, dept: $('f_dept').value.trim(), specialty: '', birthDate: $('f_birthDate') ? $('f_birthDate').value : '', qualification: $('f_qualification') ? $('f_qualification').value.trim() : '', lastCourse: '', coursePlace: '', region: $('f_region') ? $('f_region').value : '', courseStart: '', supervisor: $('f_supervisor') ? $('f_supervisor').value.trim() : '', notes: 'عُيّنت من سجل العاملات' };
+  const newTeacher = { id: uid(), name: name, idNo: candTeacher.idNo, phone: candTeacher.phone, center: $('f_center').value.trim(), gov: $('f_gov').value, dept: $('f_dept').value.trim(), specialty: '', courseType: '', contract: $('f_contract') ? $('f_contract').value.trim() : '', studentsCount: $('f_students') ? $('f_students').value.trim() : '', courseSchedule: $('f_schedule') ? $('f_schedule').value.trim() : '', mode: $('f_mode') ? $('f_mode').value : 'وجاهي', birthDate: $('f_birthDate') ? $('f_birthDate').value : '', qualification: $('f_qualification') ? $('f_qualification').value.trim() : '', lastCourse: '', coursePlace: '', region: $('f_region') ? $('f_region').value : '', courseStart: '', supervisor: $('f_supervisor') ? $('f_supervisor').value.trim() : '', notes: 'عُيّنت من سجل العاملات' };
   teachers.unshift(newTeacher);
   saveTeachers(); indexPerson('مدرّسة', newTeacher); renderTeachers(); renderDashboard();
   toast('success', 'تم ✔️', 'تم تعيين ' + name + ' كمدرّسة — تجدينها في قائمة المدرّسات');
@@ -2452,7 +2463,7 @@ function exportExcel(all) {
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'العاملات');
   if (all) {
     const cs = [['العنوان', 'المركز', 'المدرّسة', 'المحافظة', 'القسم', 'البدء', 'الانتهاء', 'الموعد', 'النمط', 'الحالة', 'السعة', 'المسجلات', 'ملاحظات']]
-      .concat(courses.map(c => [c.title, c.center, c.teacher, c.gov, c.dept, c.startDate, c.endDate, c.schedule, c.mode, c.status, c.capacity, students.filter(s => s.courseId === c.id).length, c.notes]));
+      .concat(courses.map(c => [c.title, c.center, c.teacher, c.gov, c.dept, c.startDate, c.endDate, c.schedule, c.mode, courseStatus(c), c.capacity, students.filter(s => s.courseId === c.id).length, c.notes]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cs), 'الدورات');
     const ts = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'القسم', 'التخصص', 'ملاحظات']]
       .concat(teachers.map(t => [t.name, t.idNo, t.phone, t.center, t.gov, t.dept, t.specialty, t.notes]));
@@ -2508,7 +2519,7 @@ function importBackup() {
 /* =====================================================================
    المساعد الذكي — محرك محلي فوري + Gemini اختياري
    ===================================================================== */
-const CHIPS = ['كم عاملة في غزة؟', 'كم عاملة في الشمال؟', 'كم متطوعة ومثبتة؟', 'أكبر المراكز', 'مين مشرفة مركز المحبة؟', 'كم إجمالي الطالبات؟', 'كم دورة جارية؟', 'ابحث عن فاطمة'];
+const CHIPS = ['كم عاملة في غزة؟', 'كم عاملة في الشمال؟', 'كم متطوعة ومثبتة؟', 'أكبر المراكز', 'مين مشرفة مركز المحبة؟', 'كم إجمالي الطالبات؟', 'كم دورة قائمة؟', 'ابحث عن فاطمة'];
 function addMsg(text, who) {
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = text;
@@ -2562,8 +2573,8 @@ function localAnswer(raw) {
   if (q.includes('وجاهي')) return 'عدد العاملات بنمط وجاهي: ' + s.waj + ' (' + s.wajPct + '%).';
   // courses / teachers / enrolled students
   if (q.includes('دورة') || q.includes('دورات')) {
-    const active = courses.filter(c => c.status === 'جارية').length;
-    return 'لديك ' + courses.length + ' دورة مسجلة، منها ' + active + ' جارية الآن، و' + courses.filter(c => c.status === 'قادمة').length + ' قادمة، و' + courses.filter(c => c.status === 'منتهية').length + ' منتهية.';
+    const active = courses.filter(c => courseStatus(c) === 'قائمة').length;
+    return 'لديك ' + courses.length + ' دورة مسجلة، منها ' + active + ' قائمة الآن، و' + courses.filter(c => courseStatus(c) === 'جديدة').length + ' جديدة، و' + courses.filter(c => courseStatus(c) === 'خريجة').length + ' خريجة.';
   }
   if (q.includes('مدرّس') || q.includes('مدرس')) return 'عدد المدرّسات في قائمتك الخاصة: ' + teachers.length + '.';
   // total students
@@ -2611,7 +2622,7 @@ function buildAiContext() {
   const centers = centerAgg().filter(c => c.center && c.center !== 'بدون مركز');
   const byStudents = centers.slice().sort((a, b) => b.students - a.students);
   if (byStudents.length) ctx += '\n\nأكبر ١٠ مراكز بعدد الطالبات:\n' + byStudents.slice(0, 10).map((c, i) => (i + 1) + '. ' + c.center + ' — ' + c.students + ' طالبة (' + c.staff + ' عاملات)').join('\n');
-  if (courses.length) ctx += '\n\nالدورات:\n' + courses.map(c => '• ' + c.title + ' | المركز: ' + (c.center || '—') + ' | المدرّسة: ' + (c.teacher || '—') + ' | الحالة: ' + (c.status || '—')).join('\n');
+  if (courses.length) ctx += '\n\nالدورات:\n' + courses.map(c => '• ' + c.title + ' | المركز: ' + (c.center || '—') + ' | المدرّسة: ' + (c.teacher || '—') + ' | حصر الدورات: ' + courseStatus(c)).join('\n');
   if (teachers.length) ctx += '\n\nالمدرّسات:\n' + teachers.map(t => '• ' + t.name + ' — المركز: ' + (t.center || '—')).join('\n');
   if (centers.length) {
     const head = '\n\nدليل المراكز (المركز | المحافظة | المشرفة | عدد العاملات | عدد الطالبات):\n';
@@ -3124,6 +3135,8 @@ function renderRegistrations() {
   initRegistrations();
   const newCount = registrations.filter(r => (r.status || 'جديد') === 'جديد').length;
   $('regCount').textContent = 'إجمالي الطلبات: ' + registrations.length + (newCount ? ' — منها ' + newCount + ' جديد' : '');
+  const aab = $('acceptAllBtn');
+  if (aab) aab.classList.toggle('hidden', !(newCount > 0 && canEdit('registrations')));
   $('regList').innerHTML = registrations.map(r => {
     const st = r.status || 'جديد';
     const isNew = st === 'جديد';
@@ -3142,6 +3155,12 @@ function renderRegistrations() {
       (r.lastCourse ? '<div class="reg-row"><span>📚 آخر دورة حصلت عليها</span><b>' + esc(r.lastCourse) + '</b></div>' : '') +
       (r.coursePlace ? '<div class="reg-row"><span>📍 مكان الدورة</span><b>' + esc(r.coursePlace) + '</b></div>' : '') +
       (r.courseStart ? '<div class="reg-row"><span>📅 تاريخ بداية الدورة</span><b>' + esc(r.courseStart) + '</b></div>' : '') +
+      (r.contract ? '<div class="reg-row"><span>📄 نوع العقد</span><b>' + esc(r.contract) + '</b></div>' : '') +
+      (r.courseType ? '<div class="reg-row"><span>📘 نوع الدورة</span><b>' + esc(r.courseType) + '</b></div>' : '') +
+      (r.studentsCount ? '<div class="reg-row"><span>🎓 عدد الطالبات</span><b>' + esc(r.studentsCount) + '</b></div>' : '') +
+      (r.courseSchedule ? '<div class="reg-row"><span>🕐 موعد الدورة</span><b>' + esc(r.courseSchedule) + '</b></div>' : '') +
+      (r.mode ? '<div class="reg-row"><span>🏫 وجاهي / إلكتروني</span><b>' + esc(r.mode) + '</b></div>' : '') +
+      (r.appointmentDate ? '<div class="reg-row"><span>🗓️ تاريخ التعيين</span><b>' + esc(r.appointmentDate) + '</b></div>' : '') +
       '<div class="reg-row"><span>🗺️ المحافظة</span><b>' + esc(r.gov) + '</b></div>' +
       (r.region ? '<div class="reg-row"><span>🧭 المنطقة</span><b>' + esc(r.region) + '</b></div>' : '') +
       (r.center ? '<div class="reg-row"><span>🕌 المركز</span><b>' + esc(r.center) + '</b></div>' : '') +
@@ -3154,68 +3173,109 @@ function renderRegistrations() {
       '</div></div>';
   }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
 }
+/* قبول طلب واحد: نفس التوجيه ومنع التكرار للقبول الفردي وقبول الكل.
+   يرجع 'accepted' أو 'duplicate'، ويرمي عند فشل تحديث حالة الطلب. */
+async function acceptOneRegistration(r, render) {
+  const type = (r.type === 'مدرّسة' || r.type === 'مشرفة') ? r.type : 'طالبة';
+  const cand = { name: r.studentName || '', idNo: r.idNo || '', phone: r.phone || '' };
+  const targetList = type === 'مدرّسة' ? teachers : type === 'مشرفة' ? records : students;
+  const duplicate = isDuplicatePerson(targetList, cand, type === 'مشرفة' ? '_id' : 'id', '');
+  if (!duplicate) {
+    const noteParts = [];
+    if (r.notes) noteParts.push(r.notes);
+    if (type === 'مدرّسة') {
+      if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
+      if (r.qualification) noteParts.push('المؤهل العلمي: ' + r.qualification);
+      if (r.birthDate) noteParts.push('تاريخ الميلاد: ' + r.birthDate);
+      if (r.contract) noteParts.push('نوع العقد: ' + r.contract);
+      if (r.courseType) noteParts.push('نوع الدورة: ' + r.courseType);
+      if (r.studentsCount) noteParts.push('عدد الطالبات: ' + r.studentsCount);
+      if (r.courseSchedule) noteParts.push('موعد الدورة: ' + r.courseSchedule);
+      if (r.mode) noteParts.push('النمط: ' + r.mode);
+      if (r.lastCourse) noteParts.push('آخر دورة حصلت عليها: ' + r.lastCourse);
+      if (r.coursePlace) noteParts.push('مكان انعقاد الدورة: ' + r.coursePlace);
+      if (r.courseStart) noteParts.push('تاريخ بداية الدورة: ' + r.courseStart);
+      const teacher = {
+        id: uid(), name: cand.name, idNo: cand.idNo, phone: cand.phone,
+        center: r.center || r.coursePlace || '', gov: r.gov || r.region || 'غزة',
+        dept: r.dept || 'القراءات', specialty: '',
+        birthDate: r.birthDate || '', qualification: r.qualification || '',
+        lastCourse: r.lastCourse || '', coursePlace: r.coursePlace || '',
+        region: r.region || '', courseStart: r.courseStart || '',
+        supervisor: r.supervisor || '',
+        contract: r.contract || '', courseType: r.courseType || '',
+        studentsCount: r.studentsCount || '', courseSchedule: r.courseSchedule || '',
+        mode: r.mode || 'وجاهي',
+        notes: noteParts.join(' — ')
+      };
+      teachers.unshift(teacher);
+      saveTeachers(); Cloud.push(); indexPerson('مدرّسة', teacher);
+      if (render) renderTeachers();
+    } else if (type === 'مشرفة') {
+      if (r.qualification) noteParts.push('المؤهل العلمي: ' + r.qualification);
+      if (r.birthDate) noteParts.push('تاريخ الميلاد: ' + r.birthDate);
+      if (r.contract) noteParts.push('نوع العقد: ' + r.contract);
+      if (r.appointmentDate) noteParts.push('تاريخ التعيين: ' + r.appointmentDate);
+      const record = {
+        _id: uid(), num: '', name: cand.name, idNo: cand.idNo, phone: cand.phone,
+        center: r.center || '', centerAddr: '', students: '0', supervisor: '',
+        contract: r.contract || 'مشرفة', schedule: '', mode: 'وجاهي', dept: 'القراءات',
+        gov: r.gov || r.region || 'غزة', region: r.region || r.gov || '',
+        birthDate: r.birthDate || '', qualification: r.qualification || '',
+        appointmentDate: r.appointmentDate || '',
+        notes: noteParts.join(' — ')
+      };
+      records.unshift(record);
+      DB.saveRecords(records); indexPerson('مشرفة', record);
+      if (render) { buildFilterOptions(); buildDatalists(); renderAll(); }
+    } else {
+      if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
+      const student = {
+        id: uid(), name: cand.name, idNo: cand.idNo, phone: cand.phone,
+        center: r.center || '', gov: r.gov || 'غزة', courseId: '', level: '',
+        notes: noteParts.join(' — ')
+      };
+      students.unshift(student);
+      saveStudents(); Cloud.push(); indexPerson('طالبة', student);
+      if (render) renderStudents();
+    }
+  }
+  await Cloud.db.collection('registrations').doc(r._fid).update({ status: 'مقبولة' });
+  r.status = 'مقبولة';
+  if (r.refCode) { try { await Cloud.db.collection('registrationStatus').doc(r.refCode).set({ status: 'مقبولة', center: r.center || '', createdAt: r.createdAt || null }, { merge: true }); } catch (e) { console.warn('status sync failed:', e); } }
+  return { result: duplicate ? 'duplicate' : 'accepted', type: type, name: cand.name };
+}
 async function acceptRegistration(btn, fid) {
   if (!canEdit('registrations')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه القبول');
   const r = registrations.find(x => x._fid === fid);
   if (!r) return;
-  const type = (r.type === 'مدرّسة' || r.type === 'مشرفة') ? r.type : 'طالبة';
   await withLoading(btn, async () => {
-    const cand = { name: r.studentName || '', idNo: r.idNo || '', phone: r.phone || '' };
-    const targetList = type === 'مدرّسة' ? teachers : type === 'مشرفة' ? records : students;
-    const duplicate = isDuplicatePerson(targetList, cand, type === 'مشرفة' ? '_id' : 'id', '');
-    if (!duplicate) {
-      const noteParts = [];
-      if (r.notes) noteParts.push(r.notes);
-      if (type === 'مدرّسة') {
-        if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
-        if (r.qualification) noteParts.push('المؤهل العلمي: ' + r.qualification);
-        if (r.birthDate) noteParts.push('تاريخ الميلاد: ' + r.birthDate);
-        if (r.lastCourse) noteParts.push('آخر دورة حصلت عليها: ' + r.lastCourse);
-        if (r.coursePlace) noteParts.push('مكان الدورة: ' + r.coursePlace);
-        if (r.courseStart) noteParts.push('تاريخ بداية الدورة: ' + r.courseStart);
-        const teacher = {
-          id: uid(), name: cand.name, idNo: cand.idNo, phone: cand.phone,
-          center: r.center || r.coursePlace || '', gov: r.gov || r.region || 'غزة',
-          dept: r.dept || 'القراءات', specialty: '',
-          birthDate: r.birthDate || '', qualification: r.qualification || '',
-          lastCourse: r.lastCourse || '', coursePlace: r.coursePlace || '',
-          region: r.region || '', courseStart: r.courseStart || '',
-          supervisor: r.supervisor || '', notes: noteParts.join(' — ')
-        };
-        teachers.unshift(teacher);
-        saveTeachers(); Cloud.push(); indexPerson('مدرّسة', teacher);
-        renderTeachers();
-      } else if (type === 'مشرفة') {
-        if (r.qualification) noteParts.push('المؤهل العلمي: ' + r.qualification);
-        if (r.birthDate) noteParts.push('تاريخ الميلاد: ' + r.birthDate);
-        const record = {
-          _id: uid(), num: '', name: cand.name, idNo: cand.idNo, phone: cand.phone,
-          center: r.center || '', centerAddr: '', students: '0', supervisor: '',
-          contract: 'مشرفة', schedule: '', mode: 'وجاهي', dept: 'القراءات',
-          gov: r.gov || r.region || 'غزة', region: r.region || r.gov || '',
-          birthDate: r.birthDate || '', qualification: r.qualification || '',
-          notes: noteParts.join(' — ')
-        };
-        records.unshift(record);
-        DB.saveRecords(records); indexPerson('مشرفة', record);
-        buildFilterOptions(); buildDatalists(); renderAll();
-      } else {
-        if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
-        const student = {
-          id: uid(), name: cand.name, idNo: cand.idNo, phone: cand.phone,
-          center: r.center || '', gov: r.gov || 'غزة', courseId: '', level: '',
-          notes: noteParts.join(' — ')
-        };
-        students.unshift(student);
-        saveStudents(); Cloud.push(); indexPerson('طالبة', student);
-        renderStudents();
-      }
+    const res = await acceptOneRegistration(r, true);
+    renderDashboard(); renderRegistrations();
+    if (res.result === 'duplicate') toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة');
+    else toast('success', 'تم ✔️', 'أصبحت «' + res.name + '» ' + res.type + ' مسجلة');
+  });
+}
+async function acceptAllRegistrations(btn) {
+  if (!canEdit('registrations')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه القبول');
+  const pending = registrations.filter(r => (r.status || 'جديد') === 'جديد');
+  if (!pending.length) return;
+  const ok = await confirmDialog({ title: 'قبول كل الطلبات؟', text: 'سيتم قبول ' + pending.length + ' طلب جديد وتوزيع كل طلبة/مدرّسة/مشرفة إلى مكانها في المنصة.', icon: '✔️', confirmText: 'نعم، قبول الكل' });
+  if (!ok) return;
+  await withLoading(btn, async () => {
+    let accepted = 0, duplicates = 0, errors = 0;
+    for (const r of pending) {
+      try {
+        const res = await acceptOneRegistration(r, false);
+        if (res.result === 'duplicate') duplicates++; else accepted++;
+      } catch (e) { console.warn('accept failed', r._fid, e); errors++; }
     }
-    await Cloud.db.collection('registrations').doc(fid).update({ status: 'مقبولة' });
-    if (r.refCode) { try { await Cloud.db.collection('registrationStatus').doc(r.refCode).set({ status: 'مقبولة', center: r.center || '', createdAt: r.createdAt || null }, { merge: true }); } catch (e) { console.warn('status sync failed:', e); } }
-    renderDashboard();
-    if (duplicate) toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة');
-    else toast('success', 'تم ✔️', 'أصبحت «' + cand.name + '» ' + type + ' مسجلة');
+    buildFilterOptions(); buildDatalists();
+    renderAll(); renderTeachers(); renderStudents(); renderDashboard(); renderRegistrations();
+    let msg = 'تم قبول ' + accepted + ' طلب';
+    if (duplicates) msg += '، و' + duplicates + ' كان مضافاً بالفعل';
+    if (errors) msg += '، وتعذّر قبول ' + errors + ' طلب';
+    toast(errors ? 'warning' : 'success', 'قبول الكل ✔️', msg);
   });
 }
 async function deleteRegistration(btn, fid) {
@@ -3261,7 +3321,7 @@ function runGlobalSearch() {
   const cens = canView('centers') ? centerAgg().filter(c => hit(c.center || '', c.supervisor || '', c.addr || '')).slice(0, 6) : [];
   if (cens.length) groups.push({ label: '🕌 المراكز', items: cens.map(c => ({ t: c.center, s: c.staff + ' عاملات • ' + c.students + ' طالبة', act: "gsGoCenter('" + escJs(c.center) + "')" })) });
   const crs = canView('courses') ? courses.filter(c => hit(c.title || '', c.center || '', c.teacher || '')).slice(0, 6) : [];
-  if (crs.length) groups.push({ label: '📚 الدورات', items: crs.map(c => ({ t: c.title, s: (c.center || '—') + ' • ' + (c.status || ''), act: "gsGoCourse('" + c.id + "')" })) });
+  if (crs.length) groups.push({ label: '📚 الدورات', items: crs.map(c => ({ t: c.title, s: (c.center || '—') + ' • ' + courseStatus(c), act: "gsGoCourse('" + c.id + "')" })) });
   const tch = canView('teachers') ? teachers.filter(t => hit(t.name || '', t.center || '', t.phone || '')).slice(0, 6) : [];
   if (tch.length) groups.push({ label: '👩‍🏫 المدرّسات', items: tch.map(t => ({ t: t.name, s: (t.center || '—') + ' • ' + (t.phone || ''), act: "gsGoTeacher('" + t.id + "')" })) });
   const std = canView('students') ? students.filter(s => hit(s.name || '', s.center || '', s.phone || '')).slice(0, 6) : [];
