@@ -909,6 +909,8 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
         <tbody id="statsBody"></tbody>
       </table></div>
     </div>
+  </section>
+
   <!-- ===== Governorates hub ===== -->
   <section id="view-govs" class="hidden">
     <div class="card" style="margin-bottom:12px"><h3>🗺️ المحافظات — اضغطي على أي محافظة لفتح صفحتها الكاملة</h3>
@@ -1959,12 +1961,19 @@ function renderViewData(v) {
   }
 }
 function showView(v, opts) {
-  if ((v === 'settings' || v === 'employees') && !isAdmin()) { toast('error', 'غير مصرح ⛔', 'هذا القسم متاح لمديرة النظام فقط'); return; }
+  /* ضمان عدم الفراغ: هدف غير معروف/غير مصرح = الرجوع لقسم مرئي دائماً، وقسم واحد ظاهر فقط بعد كل نداء */
+  const viewable = x => (x === 'settings' || x === 'employees') ? isAdmin() : canView(x === 'gov' ? 'govs' : x);
+  if (!VIEWS.includes(v) || !$('view-' + v)) v = 'dashboard';
+  if (!viewable(v)) {
+    if (!opts || !opts.restore) toast('error', 'غير مصرح ⛔', (v === 'settings' || v === 'employees') ? 'هذا القسم متاح لمديرة النظام فقط' : 'ليس لديك صلاحية الدخول إلى هذا القسم');
+    v = viewable('dashboard') ? 'dashboard' : (VIEWS.find(x => x !== 'gov' && viewable(x)) || 'dashboard');
+  }
   const sec = v === 'gov' ? 'govs' : v;
-  if (v !== 'settings' && v !== 'employees' && !canView(sec)) { toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الدخول إلى هذا القسم'); return; }
   state.view = sec;
   try { if (LAST_VIEWS.includes(sec)) localStorage.setItem('daquran_last_view', sec); } catch (e) {}
   VIEWS.forEach(x => { const el = $('view-' + x); if (el) el.classList.toggle('hidden', x !== v); });
+  const shown = VIEWS.filter(x => { const el = $('view-' + x); return el && !el.classList.contains('hidden'); });
+  if (shown.length !== 1) { const d = $('view-dashboard'); if (d) d.classList.remove('hidden'); }
   document.querySelectorAll('#mainNav button, #bottomNav button').forEach(b => b.classList.toggle('active', b.dataset.view === v || (v === 'gov' && b.dataset.view === 'govs')));
   renderViewData(v);
   if (opts && opts.restore) window.scrollTo(0, 0);
