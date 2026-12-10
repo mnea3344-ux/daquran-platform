@@ -5,14 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#181C32">
 <script>
-/* دخول فوري عند التحديث: جلسة سحابية محفوظة = التطبيق (أو قفل البصمة) من أول رسم، بلا شاشة تحميل أو دخول */
+/* دخول فوري عند التحديث: جلسة سحابية محفوظة = التطبيق من أول رسم، بلا قفل بصمة ولا شاشة تحميل أو دخول */
 (function(){try{
   var raw=localStorage.getItem('daquran_session')||sessionStorage.getItem('daquran_session');
   var s=raw?JSON.parse(raw):null;
   if(!s||!s.uid)return;
   var r=document.documentElement;
   r.classList.add('instant-session');
-  if(localStorage.getItem('daquran_webauthn_uid_'+s.uid))r.classList.add('instant-lock');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
   var views=['dashboard','records','centers','govs','courses','teachers','students','registrations','assistant','data','settings'];
   if(views.indexOf(v)<0)v='dashboard';
@@ -1390,9 +1389,29 @@ function cachedProfile(uid) {
 }
 function clearProfileCache() { try { localStorage.removeItem('daquran_profile_cache'); } catch (e) {} }
 function fpCredIdFor(uid) { try { return localStorage.getItem('daquran_webauthn_uid_' + uid); } catch (e) { return null; } }
-/* قرار القفل (دالة نقية): قفل فقط إذا البصمة مفعّلة لهذا الحساب على هذا الجهاز
-   ولم تدخل بكلمة المرور للتو في تحميل الصفحة هذا (تحديث/تبويب جديد = قفل) */
-function shouldLock(uid, justLoggedIn) { return !justLoggedIn && !!fpCredIdFor(uid); }
+/* قفل البصمة عند التحديث معطّل نهائياً بطلب المستخدم: التحديث يبقي الصفحة مفتوحة
+   كما هي، بلا بصمة ولا تسجيل دخول ولا تحميل. كود التسجيل/القفل يبقى لكنه غير قابل
+   للوصول من مسارات التحميل/التحديث. */
+function shouldLock(uid, justLoggedIn) { return false; }
+/* مهلة قبل اعتبار «لا مستخدم» خروجاً نهائياً: استعادة الجلسة على جوال المستخدم
+   قد تتأخر، فلا نطرده لتسجيل الدخول إلا إذا بقي بلا مستخدم بعد المهلة */
+function scheduleAuthNullGrace(checkUser, onKick, ms) {
+  return setTimeout(() => {
+    let u = null; try { u = checkUser(); } catch (e) {}
+    if (!u) onKick();
+  }, ms == null ? 4000 : ms);
+}
+/* Service Worker جديد تولّى التحكم والصفحة خُدمت من القديم: إعادة تحميل واحدة
+   فقط حتى تصل التحديثات دون مسح كاش يدوي */
+function swControllerChange(hadController) {
+  if (!hadController) return false;
+  try {
+    if (sessionStorage.getItem('daquran_sw_reloaded')) return false;
+    sessionStorage.setItem('daquran_sw_reloaded', '1');
+  } catch (e) {}
+  location.reload();
+  return true;
+}
 function showLockError(msg) {
   const b = $('lockError'); if (!b) return;
   if (msg) { b.textContent = msg; b.classList.remove('hidden'); } else b.classList.add('hidden');
@@ -2804,15 +2823,29 @@ const Cloud = {
       try { await this.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
       this.auth.onAuthStateChanged(user => {
         if (!user) {
-          const wasIn = _entered || !!_lockUid;
-          this.stopProfileWatch();
-          if (typeof stopRegistrations === 'function') stopRegistrations();
-          setSession(null); clearProfileCache(); exitToLogin();
-          if (wasIn) showLoginError(''); // جلسة منتهية/ملغاة بعد دخول فوري: عودة هادئة للدخول بلا رسالة خطأ
-          const rb = $('authRetryBtn'); if (rb) rb.classList.add('hidden');
-          refreshWebauthnUI();
+          const storedS = session();
+          const wasIn = _entered || !!_lockUid || !!(storedS && storedS.uid);
+          const kickToLogin = () => {
+            this.stopProfileWatch();
+            if (typeof stopRegistrations === 'function') stopRegistrations();
+            setSession(null); clearProfileCache(); exitToLogin();
+            if (wasIn) showLoginError(''); // جلسة منتهية/ملغاة بعد دخول فوري: عودة هادئة للدخول بلا رسالة خطأ
+            const rb = $('authRetryBtn'); if (rb) rb.classList.add('hidden');
+            refreshWebauthnUI();
+          };
+          if (wasIn) {
+            // داخل فورياً من جلسة محفوظة: مهلة ٤ ثوانٍ لاستعادة جلسة Firebase البطيئة
+            // قبل أي طرد لتسجيل الدخول — التحديث العادي لا يُظهر أي شيء
+            if (this._nullGraceTimer) clearTimeout(this._nullGraceTimer);
+            this._nullGraceTimer = scheduleAuthNullGrace(
+              () => this.auth && this.auth.currentUser,
+              kickToLogin, 4000);
+            return;
+          }
+          kickToLogin();
           return;
         }
+        if (this._nullGraceTimer) { clearTimeout(this._nullGraceTimer); this._nullGraceTimer = null; }
         this.resolveAuth(user);
       });
     } catch (e) { console.warn('Firebase init failed, staying local:', e); this.enabled = false; }
@@ -2862,7 +2895,15 @@ const Cloud = {
       return;
     }
     if (res.status === 'error') {
-      const cache = cachedProfile(user.uid);
+      let cache = cachedProfile(user.uid);
+      if (!cache) {
+        const storedS = session();
+        if (storedS && storedS.uid === user.uid) {
+          // جلسة محفوظة لهذا الحساب: ابقَ داخل التطبيق عند التحديث حتى لو تعذّرت
+          // قراءة الملف لحظياً — المراقبة الحية تطرد عند الإيقاف/الحذف عند عودة الاتصال
+          cache = { name: storedS.username || '', role: storedS.role || 'viewer', perms: storedS.perms || {} };
+        }
+      }
       if (!cache) {
         // تعذّر التحقق ولا ذاكرة محلية: لا نسجّل الخروج — نعرض الدخول مع زر إعادة محاولة
         exitToLogin();
@@ -3248,22 +3289,25 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
     const lm = sessionStorage.getItem('daquran_login_msg');
     if (lm) { sessionStorage.removeItem('daquran_login_msg'); showLoginError(lm); }
   } catch (e) {}
-  // دخول فوري عند التحديث: جلسة سحابية محفوظة = التطبيق فوراً (أو قفل البصمة)،
-  // والتحقق من الحساب يكمل بالخلفية ويطرد إن انتهت الجلسة أو أُوقف الحساب
+  // دخول فوري عند التحديث: جلسة سحابية محفوظة = التطبيق فوراً على آخر قسم،
+  // بلا قفل بصمة ولا تحميل ولا تسجيل دخول؛ التحقق يكمل بالخلفية فقط
   const stored = session();
   let instant = false;
   if (Cloud.hasCfg() && stored && stored.uid) {
     instant = true;
     hideSessionLoading();
-    if (shouldLock(stored.uid, false)) showLockScreen(stored.username || stored.email, stored.uid);
-    else enterApp();
+    enterApp();
   }
   refreshWebauthnUI();
   await seedUsers();
   records = ensureRecords();
   initChat();
   if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js').catch(() => {});
+    const hadController = !!navigator.serviceWorker.controller;
+    navigator.serviceWorker.addEventListener('controllerchange', () => swControllerChange(hadController));
+    navigator.serviceWorker.register('sw.js')
+      .then(reg => { if (reg) reg.update().catch(() => {}); })
+      .catch(() => {});
   }
   if (Cloud.hasCfg()) {
     if (!instant) {
