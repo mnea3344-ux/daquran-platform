@@ -1854,7 +1854,8 @@ async function addCloudUser() {
     toast('success', 'تم ✔️', 'تمت إضافة الموظفة: ' + name);
     renderUsers();
   } catch (e) {
-    const msg = e && e.code === 'auth/email-already-in-use' ? 'هذا الإيميل مسجّل من قبل'
+    const msg = e && e.code === 'auth/admin-restricted-operation' ? 'إنشاء الحسابات مقفل من إعدادات Firebase — فعّلي «Enable create (sign-up)» من Authentication ← Settings ← User actions'
+      : e && e.code === 'auth/email-already-in-use' ? 'هذا الإيميل مسجّل من قبل'
       : e && e.code === 'auth/weak-password' ? 'كلمة المرور ضعيفة — 6 أحرف على الأقل'
       : e && e.code === 'auth/invalid-email' ? 'الإيميل غير صحيح'
       : 'تعذّرت الإضافة: ' + (e && e.message ? e.message : e);
