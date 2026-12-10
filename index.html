@@ -776,7 +776,9 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div class="field"><label>النمط</label><select id="f_mode"><option>وجاهي</option><option>الكتروني</option></select></div>
       <div class="field"><label>القسم</label><input id="f_dept" list="dlDepts"><datalist id="dlDepts"></datalist></div>
       <div class="field"><label>المحافظة</label><select id="f_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
-      <div class="field"><label>المنطقة</label><select id="f_region"><option>غزة</option><option>الشمال</option></select></div>
+      <div class="field"><label>المنطقة</label><select id="f_region"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+      <div class="field"><label>تاريخ الميلاد</label><input id="f_birthDate" type="date"></div>
+      <div class="field"><label>المؤهل العلمي</label><input id="f_qualification"></div>
       <div class="field"><label>الرقم التسلسلي</label><input id="f_num"></div>
     </div>
     <div class="field"><label>ملاحظات</label><textarea id="f_notes"></textarea></div>
@@ -847,6 +849,13 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div class="field"><label>المحافظة</label><select id="t_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="field"><label>القسم</label><input id="t_dept" list="dlDepts"></div>
       <div class="field"><label>التخصص</label><input id="t_specialty" placeholder="مثال: تجويد، قراءات، تحفيظ"></div>
+      <div class="field"><label>تاريخ الميلاد</label><input id="t_birthDate" type="date"></div>
+      <div class="field"><label>المؤهل العلمي</label><input id="t_qualification"></div>
+      <div class="field"><label>آخر دورة حصلت عليها</label><input id="t_lastCourse"></div>
+      <div class="field"><label>مكان الدورة</label><input id="t_coursePlace"></div>
+      <div class="field"><label>المنطقة</label><select id="t_region"><option value="">—</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+      <div class="field"><label>تاريخ بداية الدورة</label><input id="t_courseStart" type="date"></div>
+      <div class="field"><label>اسم المشرفة</label><input id="t_supervisor" list="dlSups"></div>
     </div>
     <div class="field"><label>ملاحظات</label><textarea id="t_notes"></textarea></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap">
@@ -1006,6 +1015,43 @@ const todayStr = () => new Date().toISOString().slice(0, 10);
 async function sha256(str) {
   const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
   return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+/* ---------- منع التكرار وفهرس الأشخاص (طالبات / مدرّسات / مشرفات) ---------- */
+function normName(s) {
+  return String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[إأآ]/g, 'ا')
+    .replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function normPhone(s) { return String(s || '').replace(/\D/g, ''); }
+function isDuplicatePerson(list, cand, selfKey, selfVal) {
+  const cn = normName(cand && cand.name), cp = normPhone(cand && cand.phone), ci = String((cand && cand.idNo) || '').trim();
+  if (!cn && !ci) return false;
+  return (list || []).some(x => {
+    if (selfVal && x[selfKey] === selfVal) return false;
+    const xi = String(x.idNo || '').trim();
+    if (ci && xi && ci === xi) return true;
+    if (cn && normName(x.name) === cn) {
+      const xp = normPhone(x.phone);
+      if (!cp || !xp || cp === xp) return true;
+    }
+    return false;
+  });
+}
+/* فهرس بصمات الأشخاص: يتيح لصفحة التسجيل العامة التحقق من التكرار قبل الإرسال
+   دون كشف أي بيانات شخصية (المعرّف بصمة SHA-256 فقط). */
+async function indexPerson(type, person) {
+  if (!Cloud.enabled || !person || !person.name) return;
+  try {
+    const ids = [await sha256(type + ':' + normName(person.name) + '|' + normPhone(person.phone))];
+    const idNo = String(person.idNo || '').trim();
+    if (idNo) ids.push(await sha256(type + 'id:' + idNo));
+    await Promise.all(ids.map(id => Cloud.db.collection('personIndex').doc(id).set({ at: Date.now() })));
+  } catch (e) {}
+}
+const _personIndexBackfilled = {};
+function backfillPersonIndex(type, list) {
+  if (_personIndexBackfilled[type] || !Cloud.enabled || !list || !list.length) return;
+  _personIndexBackfilled[type] = true;
+  list.forEach(person => indexPerson(type, person));
 }
 let _uid = Date.now();
 const uid = () => 'r' + (++_uid).toString(36) + Date.now().toString(36);
@@ -1359,6 +1405,7 @@ function filteredRecords() {
 }
 function renderRecords() {
   if (!$('recBody')) return;
+  backfillPersonIndex('مشرفة', records);
   const list = filteredRecords();
   const sizeSel = $('fPageSize').value;
   const size = sizeSel === 'all' ? list.length || 1 : parseInt(sizeSel, 10);
@@ -1383,7 +1430,7 @@ function renderRecords() {
 }
 
 /* ---------- Record modal ---------- */
-const FIELDS = ['num', 'name', 'idNo', 'phone', 'center', 'centerAddr', 'students', 'supervisor', 'contract', 'schedule', 'mode', 'dept', 'gov', 'region', 'notes'];
+const FIELDS = ['num', 'name', 'idNo', 'phone', 'center', 'centerAddr', 'students', 'supervisor', 'contract', 'schedule', 'mode', 'dept', 'gov', 'region', 'birthDate', 'qualification', 'notes'];
 function openModal() { clearAllInvalid($('recModal')); $('recModal').classList.remove('hidden'); }
 function closeModal() { $('recModal').classList.add('hidden'); }
 function openAdd() {
@@ -1409,6 +1456,7 @@ function saveRecord() {
   const id = $('f_id').value;
   const data = {}; FIELDS.forEach(f => data[f] = $('f_' + f).value.trim());
   if (!data.name) { markInvalid($('f_name'), 'الاسم مطلوب'); focusInvalid($('f_name')); return; }
+  if (isDuplicatePerson(records, data, '_id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('f_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('f_name')); return; }
   if (id) {
     const r = records.find(x => x._id === id);
     Object.assign(r, data); delete r._sample;
@@ -1416,6 +1464,7 @@ function saveRecord() {
     data._id = uid(); records.unshift(data);
   }
   DB.saveRecords(records);
+  indexPerson('مشرفة', data);
   buildFilterOptions(); buildDatalists(); renderAll(); closeModal();
   toast('success', 'تم ✔️', 'تم حفظ السجل بنجاح');
 }
@@ -1622,6 +1671,7 @@ function openStudentForCourse() { closeCourseDetail(); openStudent(null, detailC
 /* ---------- Teachers CRUD ---------- */
 function renderTeachers() {
   if (!$('teacherBody')) return;
+  backfillPersonIndex('مدرّسة', teachers);
   const q = ($('teacherQ').value || '').trim().toLowerCase();
   const list = teachers.filter(t => !q || (t.name + ' ' + t.idNo + ' ' + t.phone + ' ' + t.center + ' ' + t.specialty).toLowerCase().includes(q));
   $('teachersCount').textContent = 'عدد المدرّسات: ' + list.length;
@@ -1629,7 +1679,7 @@ function renderTeachers() {
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد مدرّسات بعد</td></tr>';
   buildCourseFilters();
 }
-const TEACHER_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'dept', 'specialty', 'notes'];
+const TEACHER_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'dept', 'specialty', 'birthDate', 'qualification', 'lastCourse', 'coursePlace', 'region', 'courseStart', 'supervisor', 'notes'];
 function openTeacher(id) {
   const t = id ? teachers.find(x => x.id === id) : null;
   if (t && !canEdit()) { /* view only below via disabled */ }
@@ -1646,9 +1696,10 @@ function saveTeacher() {
   const id = $('t_id').value;
   const d = {}; TEACHER_FIELDS.forEach(f => d[f] = $('t_' + f).value.trim());
   if (!d.name) { markInvalid($('t_name'), 'الاسم مطلوب'); focusInvalid($('t_name')); return; }
+  if (isDuplicatePerson(teachers, d, 'id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('t_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('t_name')); return; }
   if (id) Object.assign(teachers.find(x => x.id === id), d);
   else { d.id = uid(); teachers.unshift(d); }
-  saveTeachers(); closeTeacherModal(); renderTeachers(); renderDashboard();
+  saveTeachers(); indexPerson('مدرّسة', d); closeTeacherModal(); renderTeachers(); renderDashboard();
   toast('success', 'تم ✔️', 'تم حفظ المدرّسة');
 }
 async function deleteTeacher() {
@@ -1663,15 +1714,18 @@ function assignAsTeacher() {
   if (!canEdit()) return;
   const name = $('f_name').value.trim();
   if (!name) return toast('info', 'تنبيه', 'لا يوجد اسم في هذا السجل');
-  if (teachers.some(t => t.name === name)) return toast('info', 'موجودة', 'هذه العاملة مسجلة كمدرّسة من قبل');
-  teachers.unshift({ id: uid(), name: name, idNo: $('f_idNo').value.trim(), phone: $('f_phone').value.trim(), center: $('f_center').value.trim(), gov: $('f_gov').value, dept: $('f_dept').value.trim(), specialty: '', notes: 'عُيّنت من سجل العاملات' });
-  saveTeachers(); renderTeachers(); renderDashboard();
+  const candTeacher = { name: name, idNo: $('f_idNo').value.trim(), phone: $('f_phone').value.trim() };
+  if (isDuplicatePerson(teachers, candTeacher, 'id', '')) return toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة');
+  const newTeacher = { id: uid(), name: name, idNo: candTeacher.idNo, phone: candTeacher.phone, center: $('f_center').value.trim(), gov: $('f_gov').value, dept: $('f_dept').value.trim(), specialty: '', birthDate: $('f_birthDate') ? $('f_birthDate').value : '', qualification: $('f_qualification') ? $('f_qualification').value.trim() : '', lastCourse: '', coursePlace: '', region: $('f_region') ? $('f_region').value : '', courseStart: '', supervisor: $('f_supervisor') ? $('f_supervisor').value.trim() : '', notes: 'عُيّنت من سجل العاملات' };
+  teachers.unshift(newTeacher);
+  saveTeachers(); indexPerson('مدرّسة', newTeacher); renderTeachers(); renderDashboard();
   toast('success', 'تم ✔️', 'تم تعيين ' + name + ' كمدرّسة — تجدينها في قائمة المدرّسات');
 }
 
 /* ---------- Students CRUD ---------- */
 function renderStudents() {
   if (!$('studentBody')) return;
+  backfillPersonIndex('طالبة', students);
   buildCourseFilters();
   const q = ($('studentQ').value || '').trim().toLowerCase();
   const fc = $('studentFCenter').value, fco = $('studentFCourse').value;
@@ -1706,9 +1760,10 @@ function saveStudent() {
   const id = $('s_id').value;
   const d = {}; STUDENT_FIELDS.forEach(f => d[f] = $('s_' + f).value.trim());
   if (!d.name) { markInvalid($('s_name'), 'الاسم مطلوب'); focusInvalid($('s_name')); return; }
+  if (isDuplicatePerson(students, d, 'id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('s_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('s_name')); return; }
   if (id) Object.assign(students.find(x => x.id === id), d);
   else { d.id = uid(); students.unshift(d); }
-  saveStudents(); closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
+  saveStudents(); indexPerson('طالبة', d); closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
   toast('success', 'تم ✔️', 'تم حفظ الطالبة');
 }
 async function deleteStudent() {
@@ -2602,18 +2657,28 @@ function renderRegistrations() {
     const st = r.status || 'جديد';
     const isNew = st === 'جديد';
     const fid = esc(r._fid);
+    const type = r.type || 'طالبة';
+    const typeIcon = type === 'مدرّسة' ? '👩‍🏫' : type === 'مشرفة' ? '🧕' : '🎓';
+    const acceptLabel = type === 'مدرّسة' ? '✔️ قبول كمدرّسة' : type === 'مشرفة' ? '✔️ قبول كمشرفة' : '✔️ قبول كطالبة';
     return '<div class="reg-card' + (isNew ? ' is-new' : '') + '">' +
-      '<div class="reg-head"><b>🎓 ' + esc(r.studentName) + '</b>' +
+      '<div class="reg-head"><b>' + typeIcon + ' ' + esc(r.studentName) + '</b>' +
+      '<span class="st-badge st-ok">' + typeIcon + ' ' + esc(type) + '</span>' +
       '<span class="st-badge ' + (isNew ? 'st-new' : 'st-ok') + '">' + (isNew ? '🆕 جديد' : '✔️ ' + esc(st)) + '</span></div>' +
       '<div class="reg-row"><span>📱 الجوال</span><b>' + esc(r.phone) + '</b></div>' +
       (r.idNo ? '<div class="reg-row"><span>🪪 الهوية</span><b>' + esc(r.idNo) + '</b></div>' : '') +
+      (r.birthDate ? '<div class="reg-row"><span>🎂 تاريخ الميلاد</span><b>' + esc(r.birthDate) + '</b></div>' : '') +
+      (r.qualification ? '<div class="reg-row"><span>📜 المؤهل العلمي</span><b>' + esc(r.qualification) + '</b></div>' : '') +
+      (r.lastCourse ? '<div class="reg-row"><span>📚 آخر دورة حصلت عليها</span><b>' + esc(r.lastCourse) + '</b></div>' : '') +
+      (r.coursePlace ? '<div class="reg-row"><span>📍 مكان الدورة</span><b>' + esc(r.coursePlace) + '</b></div>' : '') +
+      (r.courseStart ? '<div class="reg-row"><span>📅 تاريخ بداية الدورة</span><b>' + esc(r.courseStart) + '</b></div>' : '') +
       '<div class="reg-row"><span>🗺️ المحافظة</span><b>' + esc(r.gov) + '</b></div>' +
-      '<div class="reg-row"><span>🕌 المركز</span><b>' + esc(r.center) + '</b></div>' +
-      '<div class="reg-row"><span>👩‍🏫 المشرفة</span><b>' + esc(r.supervisor) + '</b></div>' +
+      (r.region ? '<div class="reg-row"><span>🧭 المنطقة</span><b>' + esc(r.region) + '</b></div>' : '') +
+      (r.center ? '<div class="reg-row"><span>🕌 المركز</span><b>' + esc(r.center) + '</b></div>' : '') +
+      (r.supervisor ? '<div class="reg-row"><span>👩‍🏫 المشرفة</span><b>' + esc(r.supervisor) + '</b></div>' : '') +
       '<div class="reg-row"><span>🕐 تاريخ الإرسال</span><b>' + fmtRegDate(r.createdAt) + '</b></div>' +
       (r.notes ? '<div class="reg-row"><span>📝 ملاحظات</span><b>' + esc(r.notes) + '</b></div>' : '') +
       '<div class="reg-actions">' +
-      (isNew ? '<button class="btn btn-gold btn-sm" onclick="acceptRegistration(this, \'' + fid + '\')">✔️ قبول كطالبة</button>' : '') +
+      (isNew ? '<button class="btn btn-gold btn-sm" onclick="acceptRegistration(this, \'' + fid + '\')">' + acceptLabel + '</button>' : '') +
       '<button class="btn btn-danger btn-sm" onclick="deleteRegistration(this, \'' + fid + '\')">🗑 حذف</button>' +
       '</div></div>';
   }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
@@ -2622,27 +2687,64 @@ async function acceptRegistration(btn, fid) {
   if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه القبول');
   const r = registrations.find(x => x._fid === fid);
   if (!r) return;
+  const type = r.type || 'طالبة';
   await withLoading(btn, async () => {
-    const noteParts = [];
-    if (r.notes) noteParts.push(r.notes);
-    if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
-    students.unshift({
-      id: uid(),
-      name: r.studentName || '',
-      idNo: r.idNo || '',
-      phone: r.phone || '',
-      center: r.center || '',
-      gov: r.gov || 'غزة',
-      courseId: '',
-      level: '',
-      notes: noteParts.join(' — ')
-    });
-    saveStudents();
-    Cloud.push();
+    const cand = { name: r.studentName || '', idNo: r.idNo || '', phone: r.phone || '' };
+    const targetList = type === 'مدرّسة' ? teachers : type === 'مشرفة' ? records : students;
+    const duplicate = isDuplicatePerson(targetList, cand, type === 'مشرفة' ? '_id' : 'id', '');
+    if (!duplicate) {
+      const noteParts = [];
+      if (r.notes) noteParts.push(r.notes);
+      if (type === 'مدرّسة') {
+        if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
+        if (r.qualification) noteParts.push('المؤهل العلمي: ' + r.qualification);
+        if (r.birthDate) noteParts.push('تاريخ الميلاد: ' + r.birthDate);
+        if (r.lastCourse) noteParts.push('آخر دورة حصلت عليها: ' + r.lastCourse);
+        if (r.coursePlace) noteParts.push('مكان الدورة: ' + r.coursePlace);
+        if (r.courseStart) noteParts.push('تاريخ بداية الدورة: ' + r.courseStart);
+        const teacher = {
+          id: uid(), name: cand.name, idNo: cand.idNo, phone: cand.phone,
+          center: r.center || r.coursePlace || '', gov: r.gov || r.region || 'غزة',
+          dept: r.dept || 'القراءات', specialty: '',
+          birthDate: r.birthDate || '', qualification: r.qualification || '',
+          lastCourse: r.lastCourse || '', coursePlace: r.coursePlace || '',
+          region: r.region || '', courseStart: r.courseStart || '',
+          supervisor: r.supervisor || '', notes: noteParts.join(' — ')
+        };
+        teachers.unshift(teacher);
+        saveTeachers(); Cloud.push(); indexPerson('مدرّسة', teacher);
+        renderTeachers();
+      } else if (type === 'مشرفة') {
+        if (r.qualification) noteParts.push('المؤهل العلمي: ' + r.qualification);
+        if (r.birthDate) noteParts.push('تاريخ الميلاد: ' + r.birthDate);
+        const record = {
+          _id: uid(), num: '', name: cand.name, idNo: cand.idNo, phone: cand.phone,
+          center: r.center || '', centerAddr: '', students: '0', supervisor: '',
+          contract: 'مشرفة', schedule: '', mode: 'وجاهي', dept: 'القراءات',
+          gov: r.gov || r.region || 'غزة', region: r.region || r.gov || '',
+          birthDate: r.birthDate || '', qualification: r.qualification || '',
+          notes: noteParts.join(' — ')
+        };
+        records.unshift(record);
+        DB.saveRecords(records); indexPerson('مشرفة', record);
+        buildFilterOptions(); buildDatalists(); renderAll();
+      } else {
+        if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
+        const student = {
+          id: uid(), name: cand.name, idNo: cand.idNo, phone: cand.phone,
+          center: r.center || '', gov: r.gov || 'غزة', courseId: '', level: '',
+          notes: noteParts.join(' — ')
+        };
+        students.unshift(student);
+        saveStudents(); Cloud.push(); indexPerson('طالبة', student);
+        renderStudents();
+      }
+    }
     await Cloud.db.collection('registrations').doc(fid).update({ status: 'مقبولة' });
     if (r.refCode) { try { await Cloud.db.collection('registrationStatus').doc(r.refCode).set({ status: 'مقبولة', center: r.center || '', createdAt: r.createdAt || null }, { merge: true }); } catch (e) { console.warn('status sync failed:', e); } }
-    renderStudents(); renderDashboard();
-    toast('success', 'تم ✔️', 'أصبحت «' + (r.studentName || '') + '» طالبة مسجلة');
+    renderDashboard();
+    if (duplicate) toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة');
+    else toast('success', 'تم ✔️', 'أصبحت «' + cand.name + '» ' + type + ' مسجلة');
   });
 }
 async function deleteRegistration(btn, fid) {

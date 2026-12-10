@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#0B3D2E">
-<title>تسجيل طالبة — إدارة قسم القراءات</title>
+<title>تسجيل — إدارة قسم القراءات</title>
 <link rel="icon" type="image/svg+xml" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&family=Amiri:wght@400;700&display=swap" rel="stylesheet">
@@ -107,6 +107,10 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
 .sec-sub{text-align:center; color:var(--muted); font-size:13px; margin:0}
 .foot{text-align:center; color:#A79E83; font-size:12.5px; margin-top:30px; line-height:1.9}
 .center{text-align:center}
+.tabs{display:flex; gap:8px; margin-top:18px}
+.tab-btn{flex:1; border:1px solid var(--border); background:#fff; color:var(--muted); border-radius:12px; padding:12px 6px; font-family:inherit; font-size:15.5px; font-weight:800; cursor:pointer; min-height:50px; transition:.18s; box-shadow:var(--shadow)}
+.tab-btn:hover{color:var(--primary); border-color:var(--primary)}
+.tab-btn.active{background:linear-gradient(90deg,var(--primary-dark),var(--primary)); color:#fff; border-color:var(--primary-dark)}
 @media (max-width:400px){ .hero{padding:26px 10px 24px} .hero .t1{font-size:20px} .hero img{height:84px} .card{padding:18px 15px} .bene{grid-template-columns:1fr 1fr; gap:9px} }
 </style>
 </head>
@@ -118,7 +122,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     <div class="t1">وزارة الأوقاف والشؤون الدينية</div>
     <div class="t2">إدارة قسم القراءات</div>
     <div class="hadith">﴿خَيْرُكُمْ مَنْ تَعَلَّمَ الْقُرْآنَ وَعَلَّمَهُ﴾</div>
-    <div class="t3">📝 تسجيل طالبة جديدة</div>
+    <div class="t3">📝 تسجيل جديد في قسم القراءات</div>
   </div>
 
   <div class="steps fade">
@@ -132,6 +136,13 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     <div style="font-size:40px">🔒</div>
     <h2>التسجيل غير مفعّل بعد</h2>
     <p class="sub" style="margin-bottom:0">صفحة التسجيل قيد الإعداد من إدارة قسم القراءات.<br>يرجى المحاولة لاحقاً، أو التواصل مع إدارة القسم. جزاكِ الله خيراً.</p>
+  </div>
+
+  <!-- أقسام التسجيل -->
+  <div id="regTabs" class="tabs fade hidden">
+    <button type="button" class="tab-btn active" id="tabStudent" onclick="switchTab('طالبة')">🎓 طالبات</button>
+    <button type="button" class="tab-btn" id="tabTeacher" onclick="switchTab('مدرّسة')">👩‍🏫 مدرّسات</button>
+    <button type="button" class="tab-btn" id="tabSupervisor" onclick="switchTab('مشرفة')">🧕 مشرفات</button>
   </div>
 
   <!-- نموذج التسجيل -->
@@ -180,11 +191,113 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     <button type="submit" class="btn btn-primary" id="regSubmit">📨 إرسال التسجيل</button>
   </form>
 
+  <!-- نموذج تسجيل مدرّسة -->
+  <form id="teacherForm" class="card gold-top fade hidden" novalidate>
+    <h2>👩‍🏫 بيانات المدرّسة</h2>
+    <p class="sub">فضلاً عبّئي البيانات التالية وسيصل التسجيل مباشرة إلى إدارة قسم القراءات.</p>
+    <div id="teacherError" class="err-banner hidden"></div>
+    <div class="field">
+      <label for="tc_name">الاسم الرباعي للمدرّسة <span class="req">*</span></label>
+      <input id="tc_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي">
+    </div>
+    <div class="field">
+      <label for="tc_idNo">رقم الهوية</label>
+      <input id="tc_idNo" type="text" inputmode="numeric" placeholder="اختياري">
+    </div>
+    <div class="field">
+      <label for="tc_phone">رقم الجوال <span class="req">*</span></label>
+      <input id="tc_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
+    </div>
+    <div class="field">
+      <label for="tc_birthDate">تاريخ الميلاد</label>
+      <input id="tc_birthDate" type="date">
+    </div>
+    <div class="field">
+      <label for="tc_lastCourse">آخر دورة حصلت عليها</label>
+      <input id="tc_lastCourse" type="text" placeholder="اسم آخر دورة">
+    </div>
+    <div class="field">
+      <label for="tc_qualification">المؤهل العلمي</label>
+      <input id="tc_qualification" type="text" placeholder="مثال: بكالوريوس شريعة">
+    </div>
+    <div class="field">
+      <label for="tc_coursePlace">مكان الدورة</label>
+      <input id="tc_coursePlace" type="text" placeholder="مكان انعقاد الدورة">
+    </div>
+    <div class="field">
+      <label for="tc_region">المنطقة</label>
+      <select id="tc_region">
+        <option value="">— اختاري المنطقة —</option>
+        <option>غزة</option>
+        <option>الشمال</option>
+        <option>الوسطى</option>
+        <option>خانيونس</option>
+        <option>رفح</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="tc_courseStart">تاريخ بداية الدورة</label>
+      <input id="tc_courseStart" type="date">
+    </div>
+    <div class="field">
+      <label for="tc_supervisor">اسم المشرفة <span class="req">*</span></label>
+      <input id="tc_supervisor" type="text" placeholder="اسم المشرفة">
+    </div>
+    <button type="submit" class="btn btn-primary" id="teacherSubmit">📨 إرسال التسجيل</button>
+  </form>
+
+  <!-- نموذج تسجيل مشرفة -->
+  <form id="supervisorForm" class="card gold-top fade hidden" novalidate>
+    <h2>🧕 بيانات المشرفة</h2>
+    <p class="sub">فضلاً عبّئي البيانات التالية وسيصل التسجيل مباشرة إلى إدارة قسم القراءات.</p>
+    <div id="supervisorError" class="err-banner hidden"></div>
+    <div class="field">
+      <label for="sp_name">الاسم الرباعي <span class="req">*</span></label>
+      <input id="sp_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي">
+    </div>
+    <div class="field">
+      <label for="sp_idNo">رقم الهوية</label>
+      <input id="sp_idNo" type="text" inputmode="numeric" placeholder="اختياري">
+    </div>
+    <div class="field">
+      <label for="sp_phone">رقم الجوال <span class="req">*</span></label>
+      <input id="sp_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
+    </div>
+    <div class="field">
+      <label for="sp_birthDate">تاريخ الميلاد</label>
+      <input id="sp_birthDate" type="date">
+    </div>
+    <div class="field">
+      <label for="sp_qualification">المؤهل العلمي</label>
+      <input id="sp_qualification" type="text" placeholder="مثال: بكالوريوس شريعة">
+    </div>
+    <div class="field">
+      <label for="sp_region">المنطقة</label>
+      <select id="sp_region">
+        <option value="">— اختاري المنطقة —</option>
+        <option>غزة</option>
+        <option>الشمال</option>
+        <option>الوسطى</option>
+        <option>خانيونس</option>
+        <option>رفح</option>
+      </select>
+    </div>
+    <div class="field">
+      <label for="sp_center">المركز / مكان العمل</label>
+      <input id="sp_center" type="text" placeholder="اسم مركز التحفيظ أو مكان العمل">
+    </div>
+    <div class="field">
+      <label for="sp_notes">ملاحظات</label>
+      <textarea id="sp_notes" placeholder="أي ملاحظات إضافية (اختياري)"></textarea>
+    </div>
+    <button type="submit" class="btn btn-primary" id="supervisorSubmit">📨 إرسال التسجيل</button>
+  </form>
+
   <!-- نجاح -->
   <div id="regSuccess" class="card center hidden">
     <div class="ok-ic">✔️</div>
     <h2>تم استلام التسجيل بنجاح</h2>
-    <p class="sub" style="margin-bottom:0">شكراً لكِ 🌙<br>وصل تسجيل الطالبة إلى إدارة قسم القراءات وسيتم اعتماده قريباً بإذن الله.</p>
+    <p class="sub" id="successMsg" style="margin-bottom:0">شكراً لكِ 🌙<br>وصل تسجيل الطالبة إلى إدارة قسم القراءات وسيتم اعتماده قريباً بإذن الله.</p>
     <div class="refbox">
       <div class="rl">الرقم المرجعي للطلب</div>
       <div class="rv" id="refCodeVal">—</div>
@@ -263,11 +376,50 @@ function clearInvalid(el) {
   const hint = field ? field.querySelector('.field-hint') : null;
   if (hint) hint.style.display = 'none';
 }
-function showError(msg) {
-  const box = $('regError');
+function showError(msg, boxId) {
+  const box = $(boxId || 'regError');
   if (!box) return;
   if (msg) { box.textContent = msg; box.classList.remove('hidden'); box.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
   else box.classList.add('hidden');
+}
+
+/* ---------- منع التكرار: فحص بصمة الشخص في فهرس المنصة قبل الإرسال ---------- */
+function normName(s) {
+  return String(s || '').replace(/[\u064B-\u0652\u0640]/g, '').replace(/[إأآ]/g, 'ا')
+    .replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim().toLowerCase();
+}
+function normPhone(s) { return String(s || '').replace(/\D/g, ''); }
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+async function isAlreadyRegistered(type, name, phone, idNo) {
+  if (!db) return false;
+  try {
+    const ids = [await sha256(type + ':' + normName(name) + '|' + normPhone(phone))];
+    const idTrim = String(idNo || '').trim();
+    if (idTrim) ids.push(await sha256(type + 'id:' + idTrim));
+    for (const id of ids) {
+      const doc = await db.collection('personIndex').doc(id).get();
+      if (doc.exists) return true;
+    }
+    return false;
+  } catch (e) { return false; } // قواعد الفهرس غير منشورة بعد: نكمل الإرسال كالسابق
+}
+
+/* ---------- أقسام التسجيل: طالبات / مدرّسات / مشرفات ---------- */
+let currentTab = 'طالبة';
+let lastSubmittedType = 'طالبة';
+function switchTab(type) {
+  currentTab = type;
+  $('regForm').classList.toggle('hidden', type !== 'طالبة');
+  $('teacherForm').classList.toggle('hidden', type !== 'مدرّسة');
+  $('supervisorForm').classList.toggle('hidden', type !== 'مشرفة');
+  $('tabStudent').classList.toggle('active', type === 'طالبة');
+  $('tabTeacher').classList.toggle('active', type === 'مدرّسة');
+  $('tabSupervisor').classList.toggle('active', type === 'مشرفة');
+  $('regSuccess').classList.add('hidden');
+  showError(''); showError('', 'teacherError'); showError('', 'supervisorError');
 }
 
 /* ---------- التهيئة ---------- */
@@ -280,6 +432,7 @@ let db = null;
   try {
     firebase.initializeApp(FIREBASE_CONFIG);
     db = firebase.firestore();
+    $('regTabs').classList.remove('hidden');
     $('regForm').classList.remove('hidden');
   } catch (e) {
     console.warn('Firebase init failed:', e);
@@ -315,6 +468,9 @@ $('regForm').addEventListener('submit', async ev => {
   showError('');
   if (!db) { showError('⛔ التسجيل غير مفعّل بعد. أخبري إدارة قسم القراءات.'); return; }
   if (!validate()) return;
+  if (await isAlreadyRegistered('طالبة', $('r_studentName').value, $('r_phone').value, $('r_idNo').value)) {
+    showError('هذا الحساب مضاف بالفعل في المنصة'); return;
+  }
   const btn = $('regSubmit');
   const old = btn.innerHTML;
   btn.disabled = true;
@@ -342,6 +498,9 @@ $('regForm').addEventListener('submit', async ev => {
         createdAt: firebase.firestore.FieldValue.serverTimestamp()
       });
     } catch (e2) { console.warn('status doc failed:', e2); }
+    lastSubmittedType = 'طالبة';
+    $('successMsg').innerHTML = 'شكراً لكِ 🌙<br>وصل تسجيل الطالبة إلى إدارة قسم القراءات وسيتم اعتماده قريباً بإذن الله.';
+    $('regAgain').textContent = '➕ تسجيل طالبة أخرى';
     $('regForm').classList.add('hidden');
     $('regSuccess').classList.remove('hidden');
     const rc = $('refCodeVal'); if (rc) rc.textContent = refCode;
@@ -361,11 +520,122 @@ $('regForm').addEventListener('submit', async ev => {
   }
 });
 
+/* ---------- إرسال تسجيل مدرّسة / مشرفة ---------- */
+function validatePerson(need, phoneId) {
+  let first = null;
+  need.forEach(([id, msg]) => {
+    const el = $(id);
+    if (!el.value.trim()) { markInvalid(el, msg); if (!first) first = el; }
+  });
+  const phone = $(phoneId).value.trim();
+  if (phone && phone.replace(/[^0-9]/g, '').length < 7) {
+    markInvalid($(phoneId), 'رقم الجوال يبدو غير مكتمل');
+    if (!first) first = $(phoneId);
+  }
+  if (first) first.focus();
+  return !first;
+}
+async function submitPerson(ev, cfg) {
+  ev.preventDefault();
+  showError('', cfg.errorId);
+  if (!db) { showError('⛔ التسجيل غير مفعّل بعد. أخبري إدارة قسم القراءات.', cfg.errorId); return; }
+  if (!validatePerson(cfg.need, cfg.phoneId)) return;
+  const name = $(cfg.nameId).value.trim();
+  if (await isAlreadyRegistered(cfg.type, name, $(cfg.phoneId).value, $(cfg.idNoId).value)) {
+    showError('هذا الحساب مضاف بالفعل في المنصة', cfg.errorId); return;
+  }
+  const btn = $(cfg.btnId);
+  const old = btn.innerHTML;
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spinner"></span> جارٍ الإرسال...';
+  const _rc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  let refCode = 'QR-';
+  for (let i = 0; i < 8; i++) refCode += _rc[Math.floor(Math.random() * _rc.length)];
+  const payload = cfg.buildPayload(refCode);
+  try {
+    await db.collection('registrations').add(payload);
+    try {
+      await db.collection('registrationStatus').doc(refCode).set({
+        status: 'جديد',
+        center: payload.center || '',
+        createdAt: firebase.firestore.FieldValue.serverTimestamp()
+      });
+    } catch (e2) { console.warn('status doc failed:', e2); }
+    lastSubmittedType = cfg.type;
+    $('successMsg').innerHTML = 'شكراً لكِ 🌙<br>وصل تسجيل ' + (cfg.type === 'مدرّسة' ? 'المدرّسة' : 'المشرفة') + ' إلى إدارة قسم القراءات وسيتم اعتماده قريباً بإذن الله.';
+    $('regAgain').textContent = cfg.type === 'مدرّسة' ? '➕ تسجيل مدرّسة أخرى' : '➕ تسجيل مشرفة أخرى';
+    $(cfg.formId).classList.add('hidden');
+    $('regSuccess').classList.remove('hidden');
+    const rc = $('refCodeVal'); if (rc) rc.textContent = refCode;
+    const wa = $('regWaBtn');
+    if (wa) wa.href = 'https://api.whatsapp.com/send?text=' + encodeURIComponent('السلام عليكم، سجّلت ' + cfg.type + ' جديدة في إدارة قسم القراءات. الاسم: ' + name + ' — الرقم المرجعي للطلب: ' + refCode);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  } catch (e) {
+    console.warn('registration submit failed:', e);
+    let reason = 'حدث خطأ أثناء الإرسال. حاولي مرة أخرى.';
+    if (e && e.code === 'permission-denied') reason = cfg.deniedMsg;
+    else if (e && (e.code === 'unavailable' || /network|offline/i.test(e.message || ''))) reason = 'مشكلة في الاتصال بالإنترنت. تحققي من الاتصال وحاولي مجدداً.';
+    showError('⛔ ' + reason, cfg.errorId);
+  } finally {
+    btn.disabled = false;
+    btn.innerHTML = old;
+  }
+}
+$('teacherForm').addEventListener('submit', ev => submitPerson(ev, {
+  type: 'مدرّسة', formId: 'teacherForm', btnId: 'teacherSubmit', errorId: 'teacherError',
+  nameId: 'tc_name', phoneId: 'tc_phone', idNoId: 'tc_idNo',
+  need: [['tc_name', 'اسم المدرّسة مطلوب'], ['tc_phone', 'رقم الجوال مطلوب'], ['tc_supervisor', 'اسم المشرفة مطلوب']],
+  deniedMsg: 'تسجيل المدرّسات غير مفعّل بعد — أخبري إدارة قسم القراءات.',
+  buildPayload: refCode => ({
+    type: 'مدرّسة',
+    studentName: $('tc_name').value.trim(),
+    idNo: $('tc_idNo').value.trim(),
+    phone: $('tc_phone').value.trim(),
+    gov: $('tc_region').value,
+    center: $('tc_coursePlace').value.trim(),
+    supervisor: $('tc_supervisor').value.trim(),
+    notes: '',
+    status: 'جديد',
+    refCode: refCode,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    birthDate: $('tc_birthDate').value,
+    qualification: $('tc_qualification').value.trim(),
+    lastCourse: $('tc_lastCourse').value.trim(),
+    coursePlace: $('tc_coursePlace').value.trim(),
+    region: $('tc_region').value,
+    courseStart: $('tc_courseStart').value
+  })
+}));
+$('supervisorForm').addEventListener('submit', ev => submitPerson(ev, {
+  type: 'مشرفة', formId: 'supervisorForm', btnId: 'supervisorSubmit', errorId: 'supervisorError',
+  nameId: 'sp_name', phoneId: 'sp_phone', idNoId: 'sp_idNo',
+  need: [['sp_name', 'اسم المشرفة مطلوب'], ['sp_phone', 'رقم الجوال مطلوب']],
+  deniedMsg: 'تسجيل المشرفات غير مفعّل بعد — أخبري إدارة قسم القراءات.',
+  buildPayload: refCode => ({
+    type: 'مشرفة',
+    studentName: $('sp_name').value.trim(),
+    idNo: $('sp_idNo').value.trim(),
+    phone: $('sp_phone').value.trim(),
+    gov: $('sp_region').value,
+    center: $('sp_center').value.trim(),
+    supervisor: '',
+    notes: $('sp_notes').value.trim(),
+    status: 'جديد',
+    refCode: refCode,
+    createdAt: firebase.firestore.FieldValue.serverTimestamp(),
+    birthDate: $('sp_birthDate').value,
+    qualification: $('sp_qualification').value.trim(),
+    region: $('sp_region').value
+  })
+}));
+
 $('regAgain').addEventListener('click', () => {
   $('regForm').reset();
+  $('teacherForm').reset();
+  $('supervisorForm').reset();
   showError('');
   $('regSuccess').classList.add('hidden');
-  $('regForm').classList.remove('hidden');
+  switchTab(lastSubmittedType);
   window.scrollTo({ top: 0, behavior: 'smooth' });
 });
 </script>
