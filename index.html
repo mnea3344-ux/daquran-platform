@@ -191,6 +191,16 @@ tbody tr:hover{background:var(--hover)}
 .forgot{color:var(--primary); font-size:12.5px; text-decoration:none; font-weight:600}
 .forgot:hover{text-decoration:underline}
 .login-foot{color:rgba(255,255,255,.55); font-size:12.5px; text-align:center}
+
+/* ---------- Session loading + fingerprint lock ---------- */
+#sessionLoading{position:fixed; inset:0; z-index:200; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:18px; padding:24px; text-align:center;
+  background:radial-gradient(900px 520px at 85% -10%, rgba(0,158,247,.20), transparent 60%), radial-gradient(760px 520px at 0% 110%, rgba(114,57,234,.16), transparent 55%), #181C32}
+#sessionLoading .sl-brand{font-weight:800; color:#fff; font-size:19px; margin-bottom:6px}
+#sessionLoading .sl-sub{color:rgba(255,255,255,.65); font-size:14px}
+#lockView{position:fixed; inset:0; z-index:190; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:22px; padding:26px 14px;
+  background:radial-gradient(900px 520px at 85% -10%, rgba(0,158,247,.20), transparent 60%), radial-gradient(760px 520px at 0% 110%, rgba(114,57,234,.16), transparent 55%), #181C32}
+.lock-av{width:96px; height:96px; border-radius:26px; background:#EFE9FB; overflow:hidden; margin:0 auto 14px}
+.lock-av svg{width:96px; height:96px; display:block}
 @media(max-width:560px){.login-card{padding:32px 22px 24px}}
 
 /* ---------- Chat ---------- */
@@ -277,7 +287,7 @@ section[id^="view-"]{animation:viewIn .3s ease both}
 #printArea{display:none}
 @media print{
   body{background:#fff !important}
-  #appAside,.app-main,#loginView,.modal,.aside-overlay{display:none !important}
+  #appAside,.app-main,#loginView,#sessionLoading,#lockView,.modal,.aside-overlay{display:none !important}
   #printArea{display:block; color:#000; font-family:'Cairo',Tahoma,sans-serif; padding:10px}
   #printArea .p-head{text-align:center; border-bottom:3px double #181C32; padding-bottom:10px; margin-bottom:14px}
   #printArea .p-head h2{margin:2px 0; font-family:'Cairo',Tahoma,sans-serif; color:#181C32}
@@ -476,12 +486,37 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     <div class="field"><label>اسم المستخدم / الإيميل</label><input id="loginUser" autocomplete="username" placeholder="الإيميل أو اسم المستخدم"></div>
     <div class="field"><div class="flabel-row"><label>كلمة المرور</label><a class="forgot" href="#" onclick="return forgotPassword()">نسيت كلمة المرور؟</a></div><input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter')doLogin()"></div>
     <div id="loginError" class="login-error hidden"></div>
+    <button id="authRetryBtn" class="btn btn-ghost hidden" style="width:100%; margin-bottom:12px; border:1px solid #E4E6EF" onclick="Cloud.retryAuth()">🔄 إعادة المحاولة</button>
     <button class="btn btn-gold" style="width:100%" onclick="doLogin()">دخول</button>
     <div id="fpLoginBox" class="hidden" style="margin-top:12px">
       <button class="btn btn-ghost" style="width:100%; border:1px solid #E4E6EF" onclick="loginWithFingerprint()">الدخول بالبصمة 🔐</button>
       <p class="mut" style="margin-top:8px">تعمل على نفس الجهاز والمتصفح فقط</p>
     </div>
     <p class="mut" style="margin-top:14px">منصة خاصة بإدارة قسم القراءات — الاستخدام للمخوّلين فقط</p>
+  </div>
+  <div class="login-foot">© وزارة الأوقاف والشؤون الدينية — دولة فلسطين</div>
+</div>
+
+<!-- ============ SESSION LOADING (يظهر عند تحديث الصفحة حتى تتحقق الجلسة) ============ -->
+<div id="sessionLoading">
+  <span class="spinner big"></span>
+  <div>
+    <div class="sl-brand">وزارة الأوقاف والشؤون الدينية</div>
+    <div class="sl-sub">إدارة قسم القراءات — جارٍ التحقق من الجلسة…</div>
+  </div>
+</div>
+<noscript><style>#sessionLoading{display:none}</style></noscript>
+
+<!-- ============ FINGERPRINT LOCK ============ -->
+<div id="lockView" class="hidden">
+  <div class="login-card">
+    <div class="lock-av" aria-hidden="true"><svg viewBox="0 0 64 64" focusable="false"><path d="M32 5C18.5 5 10 16.5 10 31v27h44V31C54 16.5 45.5 5 32 5Z" fill="#8E6CC8"/><path d="M32 5C18.5 5 10 16.5 10 31v27h7V32c0-13 6.5-23 15-23s15 10 15 23v26h7V31C54 16.5 45.5 5 32 5Z" fill="#7A56B5"/><ellipse cx="32" cy="29" rx="11.5" ry="12.5" fill="#FFDDBB"/><path d="M20.5 27c1.5-8 6-12 11.5-12s10 4 11.5 12c-2.5-5-6.5-7.5-11.5-7.5S23 22 20.5 27Z" fill="#7A56B5"/><circle cx="27.6" cy="29.5" r="1.7" fill="#333"/><circle cx="36.4" cy="29.5" r="1.7" fill="#333"/><path d="M28 35.2q4 3.4 8 0" fill="none" stroke="#333" stroke-width="1.8" stroke-linecap="round"/><ellipse cx="24.6" cy="33.6" rx="2.4" ry="1.5" fill="#FFB3C1" opacity=".8"/><ellipse cx="39.4" cy="33.6" rx="2.4" ry="1.5" fill="#FFB3C1" opacity=".8"/><path d="M17 58c1.8-7.5 7.5-11 15-11s13.2 3.5 15 11Z" fill="#5E4396"/><circle cx="32" cy="52" r="2.2" fill="#FFD166"/></svg></div>
+    <div class="login-brand">أهلاً وسهلاً</div>
+    <h1 id="lockName">—</h1>
+    <div class="sub">المنصة مقفلة على هذا الجهاز — افتحيها ببصمتك</div>
+    <div id="lockError" class="login-error hidden"></div>
+    <button class="btn btn-gold" id="lockFpBtn" style="width:100%; font-size:17px; padding:14px" onclick="unlockWithFingerprint()">🔓 فتح بالبصمة</button>
+    <p style="margin-top:16px"><a class="forgot" href="#" onclick="return lockUsePassword()">الدخول بكلمة المرور</a></p>
   </div>
   <div class="login-foot">© وزارة الأوقاف والشؤون الدينية — دولة فلسطين</div>
 </div>
@@ -1205,11 +1240,12 @@ async function doLogin() {
 async function doLogout() {
   const okOut = await confirmDialog({ title: 'تسجيل الخروج؟', text: 'سيتم إنهاء جلستك الحالية على هذا الجهاز.', icon: '⏻', confirmText: 'تسجيل الخروج' });
   if (!okOut) return;
-  setSession(null); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
+  setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
 function enterApp() {
   const s = session();
   if (!s) return;
+  hideSessionLoading(); hideLockScreen();
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
   setUserChip(s.username, s.role);
@@ -1241,7 +1277,7 @@ async function changePassword() {
   $('cpOld').value = ''; $('cpNew').value = '';
   toast('success', 'تم ✔️', 'تم تغيير كلمة المرور بنجاح');
 }
-/* ---------- Fingerprint login (WebAuthn — فتح محلي على نفس الجهاز) ---------- */
+/* ---------- Fingerprint (WebAuthn): فتح محلي + قفل سحابي على نفس الجهاز ---------- */
 function webauthnSupported() { return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create); }
 function bufToB64(buf) { return btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(buf)))); }
 function b64ToBuf(b64) {
@@ -1249,40 +1285,119 @@ function b64ToBuf(b64) {
   for (let i = 0; i < bin.length; i++) arr[i] = bin.charCodeAt(i);
   return arr.buffer;
 }
+
+/* ---------- جلسة دائمة: شاشة تحميل + ذاكرة ملف الحساب + قفل البصمة ---------- */
+let _justLoggedIn = false; // دخلت بكلمة المرور في تحميل الصفحة هذا = لا قفل بصمة
+let _lockUid = null;       // الحساب المعروض على شاشة القفل
+let _lockBusy = false;
+function hideSessionLoading() { const el = $('sessionLoading'); if (el) el.classList.add('hidden'); }
+function showSessionLoading() { const el = $('sessionLoading'); if (el) el.classList.remove('hidden'); }
+function cacheProfile(p) { try { localStorage.setItem('daquran_profile_cache', JSON.stringify(p)); } catch (e) {} }
+function cachedProfile(uid) {
+  try {
+    const p = JSON.parse(localStorage.getItem('daquran_profile_cache') || 'null');
+    return (p && p.uid === uid && !p.disabled) ? p : null;
+  } catch (e) { return null; }
+}
+function clearProfileCache() { try { localStorage.removeItem('daquran_profile_cache'); } catch (e) {} }
+function fpCredIdFor(uid) { try { return localStorage.getItem('daquran_webauthn_uid_' + uid); } catch (e) { return null; } }
+/* قرار القفل (دالة نقية): قفل فقط إذا البصمة مفعّلة لهذا الحساب على هذا الجهاز
+   ولم تدخل بكلمة المرور للتو في تحميل الصفحة هذا (تحديث/تبويب جديد = قفل) */
+function shouldLock(uid, justLoggedIn) { return !justLoggedIn && !!fpCredIdFor(uid); }
+function showLockError(msg) {
+  const b = $('lockError'); if (!b) return;
+  if (msg) { b.textContent = msg; b.classList.remove('hidden'); } else b.classList.add('hidden');
+}
+function showLockScreen(name, uid) {
+  _lockUid = uid;
+  const nm = $('lockName'); if (nm) nm.textContent = name || '—';
+  showLockError('');
+  $('loginView').classList.add('hidden');
+  $('lockView').classList.remove('hidden');
+  hideSessionLoading();
+  setTimeout(() => unlockWithFingerprint(true), 350); // طلب البصمة تلقائياً مرة واحدة
+}
+function hideLockScreen() { const el = $('lockView'); if (el) el.classList.add('hidden'); _lockUid = null; }
+async function unlockWithFingerprint(auto) {
+  if (_lockBusy || !_lockUid) return;
+  const credId = fpCredIdFor(_lockUid);
+  if (!credId) { showLockError('لا توجد بصمة مفعّلة لهذا الحساب على هذا الجهاز.'); return; }
+  if (!webauthnSupported()) { showLockError('هذا المتصفح لا يدعم البصمة — ادخلي بكلمة المرور.'); return; }
+  _lockBusy = true;
+  const btn = $('lockFpBtn'); if (btn) btn.disabled = true;
+  try {
+    const assertion = await navigator.credentials.get({
+      publicKey: {
+        challenge: crypto.getRandomValues(new Uint8Array(32)),
+        allowCredentials: [{ type: 'public-key', id: b64ToBuf(credId) }],
+        userVerification: 'required',
+        timeout: 60000
+      }
+    });
+    if (!assertion) throw new Error('cancelled');
+    hideLockScreen();
+    enterApp();
+  } catch (e) {
+    if (!auto) showLockError('لم يتم التحقق من البصمة. حاولي مرة أخرى أو ادخلي بكلمة المرور.');
+  } finally {
+    _lockBusy = false;
+    if (btn) btn.disabled = false;
+  }
+}
+function lockUsePassword() {
+  hideLockScreen();
+  setSession(null); clearProfileCache();
+  $('loginView').classList.remove('hidden');
+  if (typeof Cloud !== 'undefined' && Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {});
+  return false;
+}
+
 function refreshWebauthnUI() {
+  const cloud = (typeof Cloud !== 'undefined' && Cloud.enabled);
   const last = localStorage.getItem('daquran_webauthn_last') || '';
   const has = !!(last && localStorage.getItem('daquran_webauthn_' + last));
   const box = $('fpLoginBox');
-  if (box) box.classList.toggle('hidden', !has || (typeof Cloud !== 'undefined' && Cloud.enabled));
+  if (box) box.classList.toggle('hidden', !has || cloud); // زر البصمة بشاشة الدخول للوضع المحلي فقط؛ السحابي يستخدم شاشة القفل
+  const s = session();
+  const enrolled = cloud
+    ? !!(s && s.uid && fpCredIdFor(s.uid))
+    : !!(s && localStorage.getItem('daquran_webauthn_' + s.username));
   const hint = $('webauthnHint');
   if (hint) {
     if (!webauthnSupported()) hint.textContent = 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة.';
-    else {
-      const s = session();
-      hint.textContent = (s && localStorage.getItem('daquran_webauthn_' + s.username)) ? '✔️ البصمة مفعّلة لحسابك على هذا الجهاز.' : '';
-    }
+    else hint.textContent = enrolled ? '✔️ البصمة مفعّلة لحسابك على هذا الجهاز.' : '';
   }
   const btn = $('webauthnBtn');
-  if (btn && !webauthnSupported()) btn.disabled = true;
+  if (btn) {
+    btn.disabled = !webauthnSupported();
+    btn.textContent = enrolled ? '🔐 إعادة تفعيل البصمة على هذا الجهاز' : '🔐 تفعيل الدخول بالبصمة على هذا الجهاز';
+  }
 }
 async function enableFingerprint() {
   if (!webauthnSupported()) { toast('warning', 'غير مدعوم', 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة'); return; }
   const s = session(); if (!s) return;
-  if (typeof Cloud !== 'undefined' && Cloud.enabled) { toast('info', 'تنبيه', 'الدخول بالبصمة متاح في الوضع المحلي فقط.'); return; }
+  const cloud = (typeof Cloud !== 'undefined' && Cloud.enabled && !!s.uid);
   try {
     const cred = await navigator.credentials.create({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
         rp: { name: 'إدارة قسم القراءات — وزارة الأوقاف' },
-        user: { id: new TextEncoder().encode(s.username), name: s.username, displayName: s.username },
+        user: cloud
+          ? { id: new TextEncoder().encode(s.uid), name: s.email || s.username, displayName: s.username }
+          : { id: new TextEncoder().encode(s.username), name: s.username, displayName: s.username },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
         timeout: 60000
       }
     });
     if (!cred) throw new Error('cancelled');
-    localStorage.setItem('daquran_webauthn_' + s.username, bufToB64(cred.rawId));
-    localStorage.setItem('daquran_webauthn_last', s.username);
+    if (cloud) {
+      localStorage.setItem('daquran_webauthn_uid_' + s.uid, bufToB64(cred.rawId));
+      localStorage.setItem('daquran_webauthn_last_uid', s.uid);
+    } else {
+      localStorage.setItem('daquran_webauthn_' + s.username, bufToB64(cred.rawId));
+      localStorage.setItem('daquran_webauthn_last', s.username);
+    }
     toast('success', 'تم ✔️', 'تم تفعيل الدخول بالبصمة على هذا الجهاز');
     refreshWebauthnUI();
   } catch (e) {
@@ -2585,34 +2700,95 @@ const Cloud = {
       this.auth = firebase.auth();
       this.db = firebase.firestore();
       this.enabled = true;
-      this.auth.onAuthStateChanged(async user => {
-        if (!user) { this.stopProfileWatch(); if (typeof stopRegistrations === 'function') stopRegistrations(); setSession(null); refreshWebauthnUI(); return; }
-        const ref = this.db.collection('users').doc(user.uid);
-        let doc = null;
-        try { doc = await ref.get(); } catch (e) { doc = null; }
-        if (!doc || !doc.exists) {
-          // لا ملف حساب أنشأته المديرة = لا دخول (لا ترقية ذاتية لأي حساب)
-          showLoginError('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.');
-          setSession(null);
-          try { await this.auth.signOut(); } catch (e) {}
+      try { await this.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
+      this.auth.onAuthStateChanged(user => {
+        if (!user) {
+          this.stopProfileWatch();
+          if (typeof stopRegistrations === 'function') stopRegistrations();
+          setSession(null); clearProfileCache(); hideLockScreen(); hideSessionLoading();
+          const rb = $('authRetryBtn'); if (rb) rb.classList.add('hidden');
+          $('loginView').classList.remove('hidden');
+          refreshWebauthnUI();
           return;
         }
-        if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
-        const u = doc.data() || {};
-        if (u.disabled) {
-          showLoginError('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.');
-          setSession(null);
-          try { await this.auth.signOut(); } catch (e) {}
-          return;
-        }
-        setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
-        indexAccountEmail(user.email);
-        try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
-        if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
-        enterApp();
-        this.watchProfile(user);
+        this.resolveAuth(user);
       });
     } catch (e) { console.warn('Firebase init failed, staying local:', e); this.enabled = false; }
+  },
+  /* قراءة ملف الحساب مع إعادة محاولة: خطأ شبكة عابر لا يعني «لا يوجد حساب» */
+  async fetchProfile(user) {
+    const ref = this.db.collection('users').doc(user.uid);
+    const delays = [600, 1500];
+    for (let attempt = 0; attempt < 3; attempt++) {
+      try {
+        const doc = await ref.get();
+        if (!doc.exists) return { status: 'missing' };
+        return { status: 'ok', data: doc.data() || {} };
+      } catch (e) {
+        if (attempt < delays.length) await new Promise(r => setTimeout(r, delays[attempt]));
+      }
+    }
+    return { status: 'error' };
+  },
+  enterOrLock(user, name) {
+    hideSessionLoading();
+    if (shouldLock(user.uid, _justLoggedIn)) showLockScreen(name, user.uid);
+    else enterApp();
+  },
+  async retryAuth() {
+    const user = this.auth && this.auth.currentUser;
+    if (!user) return;
+    const rb = $('authRetryBtn'); if (rb) rb.classList.add('hidden');
+    showLoginError('');
+    showSessionLoading();
+    this.resolveAuth(user);
+  },
+  async resolveAuth(user) {
+    const res = await this.fetchProfile(user);
+    if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
+    if (res.status === 'missing') {
+      // لا ملف حساب أنشأته المديرة = لا دخول (لا ترقية ذاتية لأي حساب)
+      clearProfileCache(); hideSessionLoading();
+      $('loginView').classList.remove('hidden');
+      showLoginError('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.');
+      setSession(null);
+      try { await this.auth.signOut(); } catch (e) {}
+      return;
+    }
+    if (res.status === 'error') {
+      const cache = cachedProfile(user.uid);
+      if (!cache) {
+        // تعذّر التحقق ولا ذاكرة محلية: لا نسجّل الخروج — نعرض الدخول مع زر إعادة محاولة
+        hideSessionLoading();
+        $('loginView').classList.remove('hidden');
+        showLoginError('تعذّر التحقق من الحساب — تحققي من الاتصال وحاولي مجدداً');
+        const rb = $('authRetryBtn'); if (rb) rb.classList.remove('hidden');
+        return;
+      }
+      // دخول بملف الحساب المحفوظ على هذا الجهاز؛ المراقبة الحية تطرد عند الإيقاف/الحذف عند عودة الاتصال
+      setSession({ username: cache.name || user.email, email: user.email, uid: user.uid, role: cache.role || 'viewer', perms: cache.perms || {} });
+      try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
+      if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
+      this.watchProfile(user);
+      this.enterOrLock(user, cache.name || user.email);
+      return;
+    }
+    const u = res.data;
+    if (u.disabled) {
+      clearProfileCache(); hideSessionLoading();
+      $('loginView').classList.remove('hidden');
+      showLoginError('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.');
+      setSession(null);
+      try { await this.auth.signOut(); } catch (e) {}
+      return;
+    }
+    cacheProfile({ uid: user.uid, name: u.name || '', email: user.email, role: u.role || 'viewer', perms: u.perms || {}, disabled: false });
+    setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
+    indexAccountEmail(user.email);
+    try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
+    if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
+    this.watchProfile(user);
+    this.enterOrLock(user, u.name || user.email);
   },
   _profileUnsub: null, _forceSigningOut: false,
   stopProfileWatch() {
@@ -2628,9 +2804,11 @@ const Cloud = {
         if (first) { first = false; return; } // اللقطة الأولى = حالة الدخول الحالية
         const s = session();
         if (!s || s.uid !== user.uid) return;
-        if (!doc.exists) { this.forceSignOut('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.'); return; }
+        if (!doc.exists) { clearProfileCache(); this.forceSignOut('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.'); return; }
         const u = doc.data() || {};
-        if (u.disabled) { this.forceSignOut('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.'); return; }
+        if (u.disabled) { clearProfileCache(); this.forceSignOut('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.'); return; }
+        cacheProfile({ uid: user.uid, name: u.name || '', email: user.email, role: u.role || 'viewer', perms: u.perms || {}, disabled: false });
+        if (_lockUid === user.uid && u.name) { const nm = $('lockName'); if (nm) nm.textContent = u.name; }
         const role = u.role || 'viewer', perms = u.perms || {};
         const nameChanged = !!u.name && u.name !== s.username;
         const permChanged = role !== s.role || JSON.stringify(perms) !== JSON.stringify(s.perms || {});
@@ -2649,15 +2827,17 @@ const Cloud = {
     if (this._forceSigningOut) return;
     this._forceSigningOut = true;
     this.stopProfileWatch();
-    setSession(null);
+    setSession(null); clearProfileCache(); hideLockScreen();
     try { sessionStorage.setItem('daquran_login_msg', msg); } catch (e) {}
     try { await this.auth.signOut(); } catch (e) {}
     location.reload(); // إعادة تحميل كاملة تمسح البيانات من الذاكرة وتعود لشاشة الدخول
   },
   async login(email, pass) {
+    _justLoggedIn = true; // دخول يدوي بكلمة المرور الآن = لا شاشة قفل بصمة
     try {
       await this.auth.signInWithEmailAndPassword(email, pass);
     } catch (e) {
+      _justLoggedIn = false;
       if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-email')) {
         showLoginError('خطأ باسم المستخدم أو كلمة المرور'); markInvalid($('loginPass'), ''); return;
       }
@@ -2972,9 +3152,22 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
   if (Cloud.hasCfg()) {
+    // شاشة التحميل ظاهرة من الأساس؛ مهلة أمان حتى لا تعلق إن لم تُحسم الجلسة
+    setTimeout(() => {
+      const ov = $('sessionLoading');
+      if (ov && !ov.classList.contains('hidden')
+          && $('appView').classList.contains('hidden')
+          && $('lockView').classList.contains('hidden')) {
+        hideSessionLoading();
+        $('loginView').classList.remove('hidden');
+      }
+    }, 10000);
     await Cloud.init();
     refreshWebauthnUI();
-    if (Cloud.enabled) return; // onAuthStateChanged drives enterApp
+    if (Cloud.enabled) return; // onAuthStateChanged drives enterApp / lock screen
+    hideSessionLoading(); // فشل تهيئة السحابة = وضع محلي
+  } else {
+    hideSessionLoading();
   }
   if (session()) enterApp();
 })();
