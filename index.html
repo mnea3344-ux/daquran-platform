@@ -1112,7 +1112,7 @@ async function doLogin() {
   const users = await seedUsers();
   const user = users.find(x => x.username.toLowerCase() === u.toLowerCase());
   const h = await sha256(p);
-  if (!user || h !== user.passHash) { showLoginError('بيانات الدخول غير صحيحة — تحققي من اسم المستخدم وكلمة المرور'); markInvalid($('loginPass'), ''); return; }
+  if (!user || h !== user.passHash) { showLoginError('خطأ باسم المستخدم أو كلمة المرور'); markInvalid($('loginPass'), ''); return; }
   setSession({ username: user.username, role: user.role });
   enterApp();
   if (user.mustChange) {
@@ -1809,6 +1809,7 @@ async function renderCloudUsers(box) {
     return;
   }
   users.sort((a, b) => (a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0));
+  users.forEach(u => indexAccountEmail(u.email)); // تعبئة فهرس الإيميلات للحسابات الموجودة
   const me = session();
   box.innerHTML =
     users.map(u =>
@@ -1821,7 +1822,7 @@ async function renderCloudUsers(box) {
       ['admin','editor','viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
       '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + esc(u.email || '') + '\')">📧 رابط تغيير كلمة المرور</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + u.uid + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
-      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\', \'' + esc(u.name || '') + '\')">حذف</button></div>' +
+      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\', \'' + esc(u.name || '') + '\', \'' + esc(u.email || '') + '\')">حذف</button></div>' +
       '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:700">🔐 صلاحيات الأقسام</summary>' +
       permsGrid('', u.perms, u.role, sec => "setCloudUserPerm('" + u.uid + "', '" + sec + "', this.value)") +
       '<p class="mut" style="margin-top:6px">قسم الإعدادات للمديرة فقط دائماً ولا يظهر لأي موظفة.</p></details></div>'
@@ -1851,6 +1852,7 @@ async function addCloudUser() {
       name: name, email: email, role: role, perms: perms, disabled: false, createdAt: Date.now()
     });
     await secondary.auth().signOut();
+    indexAccountEmail(email);
     toast('success', 'تم ✔️', 'تمت إضافة الموظفة: ' + name);
     renderUsers();
   } catch (e) {
@@ -1894,16 +1896,28 @@ async function resetCloudUserPass(email) {
     toast('success', 'تم الإرسال 📧', 'أُرسل رابط تغيير كلمة المرور إلى: ' + email);
   } catch (e) { toast('error', 'خطأ', 'تعذّر إرسال الرابط'); }
 }
-async function deleteCloudUser(uid, name) {
+async function deleteCloudUser(uid, name, email) {
   const me = session();
   if (me && me.uid === uid) return toast('error', 'لا يمكن', 'لا يمكنك حذف حسابك الحالي');
   const okDel = await confirmDialog({ title: 'حذف حساب الموظفة؟', text: 'سيتم حذف حساب «' + name + '» ولن تستطيع الدخول إلى المنصة.', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
   try {
     await Cloud.db.collection('users').doc(uid).delete();
+    unindexAccountEmail(email);
     toast('success', 'تم', 'تم حذف الحساب');
     renderUsers();
   } catch (e) { toast('error', 'خطأ', 'تعذّر حذف الحساب'); }
+}
+/* فهرس إيميلات الحسابات: مستند لكل حساب بمعرّف = بصمة الإيميل (SHA-256)
+   حتى تستطيع شاشة الدخول التحقق أن الإيميل له حساب قبل إرسال رابط الاستعادة،
+   دون كشف قائمة الإيميلات لأحد. */
+async function indexAccountEmail(email) {
+  if (!Cloud.enabled || !email) return;
+  try { await Cloud.db.collection('accountIndex').doc(await sha256(email.trim().toLowerCase())).set({ at: Date.now() }); } catch (e) {}
+}
+async function unindexAccountEmail(email) {
+  if (!Cloud.enabled || !email) return;
+  try { await Cloud.db.collection('accountIndex').doc(await sha256(email.trim().toLowerCase())).delete(); } catch (e) {}
 }
 async function forgotPassword() {
   const v = $('loginUser').value.trim();
@@ -1911,6 +1925,16 @@ async function forgotPassword() {
   if (!v || v.indexOf('@') < 0) {
     showLoginError('اكتبي إيميلك في خانة «اسم المستخدم / الإيميل» أولاً، ثم اضغطي «نسيت كلمة المرور؟»');
     markInvalid($('loginUser'), 'اكتبي الإيميل هنا');
+    return false;
+  }
+  let known = null; // null = تعذّر التحقق (قاعدة الفهرس غير منشورة بعد) فنرسل كالسابق
+  try {
+    const d = await Cloud.db.collection('accountIndex').doc(await sha256(v.toLowerCase())).get();
+    known = d.exists;
+  } catch (e) { known = null; }
+  if (known === false) {
+    showLoginError('لا يمكن إرسال رابط الاستعادة — هذا الإيميل ليس له حساب على المنصة.');
+    markInvalid($('loginUser'), '');
     return false;
   }
   try {
@@ -2419,6 +2443,7 @@ const Cloud = {
             if (!marker.exists) {
               await ref.set({ name: 'مديرة النظام', email: user.email, role: 'admin', perms: {}, disabled: false, createdAt: Date.now() });
               await this.db.collection('daquran').doc('bootstrap').set({ adminUid: user.uid, at: Date.now() });
+              indexAccountEmail(user.email);
               doc = await ref.get();
               setTimeout(() => toast('success', 'أهلاً بكِ 👑', 'تم تفعيل حسابك كمديرة للنظام. يمكنك إضافة الموظفات وتحديد صلاحياتهن من الإعدادات ← المستخدمون.'), 600);
             } else {
@@ -2432,6 +2457,7 @@ const Cloud = {
             await this.auth.signOut(); return;
           }
           setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
+          indexAccountEmail(user.email);
           await this.pull();
           enterApp();
         } catch (e) {
@@ -2445,10 +2471,10 @@ const Cloud = {
     try {
       await this.auth.signInWithEmailAndPassword(email, pass);
     } catch (e) {
-      if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password')) {
-        showLoginError('بيانات الدخول غير صحيحة، أو الحساب غير موجود — يجب إنشاء الحساب أولاً من لوحة تحكم Firebase.'); return;
+      if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-email')) {
+        showLoginError('خطأ باسم المستخدم أو كلمة المرور'); markInvalid($('loginPass'), ''); return;
       }
-      showLoginError('فشل الدخول السحابي: ' + e.message);
+      showLoginError('تعذّر تسجيل الدخول — تحققي من الاتصال وحاولي مجدداً.');
     }
   },
   /* قرار المزامنة (دالة نقية قابلة للاختبار):
