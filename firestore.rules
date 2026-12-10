@@ -1,0 +1,58 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
+    function hasProfile() { return signedIn() && exists(profilePath()); }
+    function activeUser() { return hasProfile() && get(profilePath()).data.get('disabled', false) != true; }
+    function isAdmin() { return activeUser() && get(profilePath()).data.get('role', '') == 'admin'; }
+    function canWrite() { return activeUser() && get(profilePath()).data.get('role', 'viewer') in ['admin', 'editor']; }
+
+    // بيانات المنصة: قراءة للموظفات الفعّالات فقط، وكتابة للمديرة والمحرّرات
+    match /daquran/{docId} {
+      allow read: if activeUser();
+      allow write: if canWrite();
+    }
+
+    // ملفات الموظفات: كل موظفة ترى ملفها، والإدارة للمديرة فقط
+    match /users/{uid} {
+      allow get: if signedIn() && (request.auth.uid == uid || isAdmin());
+      allow list: if isAdmin();
+      allow create, update, delete: if isAdmin();
+    }
+
+    // طلبات التسجيل العامة (طالبات/مدرّسات/مشرفات): إنشاء فقط من الخارج
+    match /registrations/{docId} {
+      allow create: if request.resource.data.keys().hasOnly(['type', 'studentName', 'idNo', 'phone', 'gov', 'center', 'supervisor', 'notes', 'status', 'refCode', 'createdAt', 'birthDate', 'qualification', 'lastCourse', 'coursePlace', 'region', 'courseStart', 'contract', 'courseType', 'studentsCount', 'courseSchedule', 'mode', 'appointmentDate'])
+        && request.resource.data.status == 'جديد'
+        && request.resource.data.studentName is string
+        && request.resource.data.studentName.size() > 2
+        && request.resource.data.phone is string
+        && request.resource.data.phone.size() >= 7;
+      allow read, update, delete: if activeUser();
+    }
+
+    // تتبّع حالة الطلب بالرقم المرجعي
+    match /registrationStatus/{code} {
+      allow get: if true;
+      allow create: if request.resource.data.keys().hasOnly(['status', 'center', 'createdAt'])
+        && request.resource.data.status == 'جديد';
+      allow update: if activeUser();
+      allow list, delete: if false;
+    }
+
+    // فهرس إيميلات الحسابات (بصمات فقط) لفحص «نسيت كلمة المرور»
+    match /accountIndex/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if activeUser();
+    }
+
+    // فهرس الأشخاص (بصمات فقط) لفحص التكرار في صفحة التسجيل
+    match /personIndex/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow write: if activeUser();
+    }
+  }
+}
