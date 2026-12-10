@@ -454,6 +454,10 @@ function validate() {
     const el = $(id);
     if (!el.value.trim()) { markInvalid(el, msg); if (!first) first = el; }
   });
+  if ($('r_studentName').value.trim().length <= 2) {
+    markInvalid($('r_studentName'), 'اكتبي الاسم كاملاً');
+    if (!first) first = $('r_studentName');
+  }
   const phone = $('r_phone').value.trim();
   if (phone && phone.replace(/[^0-9]/g, '').length < 7) {
     markInvalid($('r_phone'), 'رقم الجوال يبدو غير مكتمل');
@@ -468,13 +472,15 @@ $('regForm').addEventListener('submit', async ev => {
   showError('');
   if (!db) { showError('⛔ التسجيل غير مفعّل بعد. أخبري إدارة قسم القراءات.'); return; }
   if (!validate()) return;
-  if (await isAlreadyRegistered('طالبة', $('r_studentName').value, $('r_phone').value, $('r_idNo').value)) {
-    showError('هذا الحساب مضاف بالفعل في المنصة'); return;
-  }
   const btn = $('regSubmit');
+  if (btn.disabled) return;
   const old = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> جارٍ الإرسال...';
+  if (await isAlreadyRegistered('طالبة', $('r_studentName').value, $('r_phone').value, $('r_idNo').value)) {
+    btn.disabled = false; btn.innerHTML = old;
+    showError('هذا الحساب مضاف بالفعل في المنصة'); return;
+  }
   const _rc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let refCode = 'QR-';
   for (let i = 0; i < 8; i++) refCode += _rc[Math.floor(Math.random() * _rc.length)];
@@ -521,8 +527,12 @@ $('regForm').addEventListener('submit', async ev => {
 });
 
 /* ---------- إرسال تسجيل مدرّسة / مشرفة ---------- */
-function validatePerson(need, phoneId) {
+function validatePerson(need, phoneId, nameId) {
   let first = null;
+  if (nameId && $(nameId).value.trim().length <= 2) {
+    markInvalid($(nameId), 'اكتبي الاسم كاملاً');
+    first = $(nameId);
+  }
   need.forEach(([id, msg]) => {
     const el = $(id);
     if (!el.value.trim()) { markInvalid(el, msg); if (!first) first = el; }
@@ -539,15 +549,17 @@ async function submitPerson(ev, cfg) {
   ev.preventDefault();
   showError('', cfg.errorId);
   if (!db) { showError('⛔ التسجيل غير مفعّل بعد. أخبري إدارة قسم القراءات.', cfg.errorId); return; }
-  if (!validatePerson(cfg.need, cfg.phoneId)) return;
+  if (!validatePerson(cfg.need, cfg.phoneId, cfg.nameId)) return;
   const name = $(cfg.nameId).value.trim();
-  if (await isAlreadyRegistered(cfg.type, name, $(cfg.phoneId).value, $(cfg.idNoId).value)) {
-    showError('هذا الحساب مضاف بالفعل في المنصة', cfg.errorId); return;
-  }
   const btn = $(cfg.btnId);
+  if (btn.disabled) return;
   const old = btn.innerHTML;
   btn.disabled = true;
   btn.innerHTML = '<span class="spinner"></span> جارٍ الإرسال...';
+  if (await isAlreadyRegistered(cfg.type, name, $(cfg.phoneId).value, $(cfg.idNoId).value)) {
+    btn.disabled = false; btn.innerHTML = old;
+    showError('هذا الحساب مضاف بالفعل في المنصة', cfg.errorId); return;
+  }
   const _rc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
   let refCode = 'QR-';
   for (let i = 0; i < 8; i++) refCode += _rc[Math.floor(Math.random() * _rc.length)];
@@ -671,6 +683,7 @@ $('regAgain').addEventListener('click', () => {
   var btn = document.getElementById('inqBtn');
   var box = document.getElementById('inqResult');
   if (!btn || !box) return;
+  function escHtml(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (m) { return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]; }); }
   function show(cls, html) { box.className = 'inq-result ' + cls; box.innerHTML = html; box.classList.remove('hidden'); }
   btn.addEventListener('click', async function () {
     var v = document.getElementById('inqId').value.trim().toUpperCase().replace(/\s+/g, '');
@@ -688,8 +701,8 @@ $('regAgain').addEventListener('click', () => {
       if (st === 'جديد') { head = '⏳ الطلب قيد المراجعة — لم يُعتمد بعد'; cls = 'inq-wait'; }
       else if (st.indexOf('مقبول') > -1 || st.indexOf('معتمد') > -1) { head = '✅ تم اعتماد الطلب'; cls = 'inq-ok'; }
       else if (st.indexOf('رفض') > -1 || st.indexOf('مرفوض') > -1) { head = '❌ لم يتم اعتماد الطلب — تواصلي مع الإدارة للاستفسار'; cls = 'inq-err'; }
-      else { head = 'حالة الطلب: ' + st; cls = 'inq-wait'; }
-      show(cls, head + '<br>الرقم المرجعي: ' + v + (r.center ? '<br>المركز: ' + r.center : '') + (when ? '<br>تاريخ الطلب: ' + when : ''));
+      else { head = 'حالة الطلب: ' + escHtml(st); cls = 'inq-wait'; }
+      show(cls, head + '<br>الرقم المرجعي: ' + escHtml(v) + (r.center ? '<br>المركز: ' + escHtml(r.center) : '') + (when ? '<br>تاريخ الطلب: ' + escHtml(when) : ''));
     } catch (e) {
       console.warn('inquiry failed:', e);
       if (e && e.code === 'permission-denied') show('inq-err', 'الاستعلام غير مفعّل من الإدارة بعد. تواصلي مع إدارة قسم القراءات للمتابعة.');

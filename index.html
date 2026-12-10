@@ -67,7 +67,9 @@ header.top{position:sticky; top:0; z-index:45; background:var(--header-bg); bord
 .page-title .ps{font-size:12px; color:var(--muted2)}
 .burger{display:none !important}
 .userchip{display:flex; align-items:center; gap:9px; background:var(--input-bg); border:1px solid var(--line); border-radius:10px; padding:5px 6px 5px 12px}
-.userchip .av{width:34px; height:34px; border-radius:9px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:15px}
+.userchip .av{width:34px; height:34px; border-radius:9px; background:var(--primary); color:#fff; display:flex; align-items:center; justify-content:center; flex:0 0 auto}
+.userchip .av svg{width:21px; height:21px; display:block}
+#userNameLbl{white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:230px}
 .iconbtn{width:40px; height:40px; border-radius:9px; border:1px solid var(--line); background:var(--input-bg); color:var(--muted); font-size:16px; display:inline-flex; align-items:center; justify-content:center; transition:.18s}
 .iconbtn:hover{color:var(--primary); border-color:var(--primary)}
 .wrap{flex:1; width:100%; max-width:1500px; margin:0 auto; padding:25px 30px 50px; position:relative; z-index:1}
@@ -383,8 +385,9 @@ body{font-size:16px; line-height:1.7; letter-spacing:0}
   .center-card{padding:16px}
   .gov-card{padding:18px}
   .top-in{gap:8px}
-  .userchip{padding:4px}
-  .userchip>div:not(.av){display:none}
+  .userchip{padding:4px 8px 4px 4px}
+  .userchip>div:not(.av){display:block; min-width:0}
+  #userNameLbl{max-width:118px; font-size:12.5px !important}
   .toolbar .grow{flex:1 1 100%}
   .toolbar .sel{flex:1 1 44%}
   .bar-row{gap:8px; font-size:13.5px}
@@ -512,7 +515,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div id="globalResults" class="gsearch-panel hidden"></div>
     </div>
     <button class="iconbtn" id="themeBtn" title="الوضع الليلي/النهاري" onclick="toggleTheme()">🌙</button>
-    <div class="userchip"><div class="av" id="userAv">م</div><div style="line-height:1.25"><div id="userNameLbl" style="font-weight:800;font-size:13.5px">—</div><div class="mut" id="userRoleLbl" style="font-size:11px">—</div></div></div>
+    <div class="userchip"><div class="av" id="userAv" aria-hidden="true"><svg viewBox="0 0 24 24" fill="currentColor" focusable="false"><path d="M12 12.2a4.4 4.4 0 1 0-4.4-4.4A4.4 4.4 0 0 0 12 12.2Zm0 2.1c-4 0-7.2 2-7.2 4.5v1.2h14.4v-1.2c0-2.5-3.2-4.5-7.2-4.5Z"/></svg></div><div style="line-height:1.25;min-width:0"><div id="userNameLbl" style="font-weight:800;font-size:13.5px">أهلاً وسهلاً</div><div class="mut" id="userRoleLbl" style="font-size:11px">—</div></div></div>
     <button class="iconbtn" title="تسجيل الخروج" onclick="doLogout()">⏻</button>
   </div>
 </header>
@@ -1038,18 +1041,46 @@ function isDuplicatePerson(list, cand, selfKey, selfVal) {
 }
 /* فهرس بصمات الأشخاص: يتيح لصفحة التسجيل العامة التحقق من التكرار قبل الإرسال
    دون كشف أي بيانات شخصية (المعرّف بصمة SHA-256 فقط). */
+function canSyncPersonIndex() {
+  const s = (typeof session === 'function') ? session() : null;
+  return !!s && (s.role === 'admin' || s.role === 'editor');
+}
+async function personIndexEntries(type, person) {
+  const entries = [{
+    id: await sha256(type + ':' + normName(person.name) + '|' + normPhone(person.phone)),
+    shared: x => normName(x && x.name) === normName(person.name) && normPhone(x && x.phone) === normPhone(person.phone)
+  }];
+  const idNo = String(person.idNo || '').trim();
+  if (idNo) entries.push({
+    id: await sha256(type + 'id:' + idNo),
+    shared: x => String((x && x.idNo) || '').trim() === idNo
+  });
+  return entries;
+}
 async function indexPerson(type, person) {
   if (!Cloud.enabled || !person || !person.name) return;
   try {
-    const ids = [await sha256(type + ':' + normName(person.name) + '|' + normPhone(person.phone))];
-    const idNo = String(person.idNo || '').trim();
-    if (idNo) ids.push(await sha256(type + 'id:' + idNo));
-    await Promise.all(ids.map(id => Cloud.db.collection('personIndex').doc(id).set({ at: Date.now() })));
+    const entries = await personIndexEntries(type, person);
+    await Promise.all(entries.map(e => Cloud.db.collection('personIndex').doc(e.id).set({ at: Date.now() })));
   } catch (e) {}
+}
+async function unindexPerson(type, person, remaining) {
+  if (!Cloud.enabled || !person || !person.name) return;
+  try {
+    const entries = await personIndexEntries(type, person);
+    const rest = Array.isArray(remaining) ? remaining : [];
+    await Promise.all(entries.filter(e => !rest.some(e.shared))
+      .map(e => Cloud.db.collection('personIndex').doc(e.id).delete()));
+  } catch (e) {}
+}
+function syncPersonIndex(type, oldList, newList) {
+  if (!Cloud.enabled || !canSyncPersonIndex()) return;
+  (newList || []).forEach(person => indexPerson(type, person));
+  (oldList || []).forEach(person => unindexPerson(type, person, newList || []));
 }
 const _personIndexBackfilled = {};
 function backfillPersonIndex(type, list) {
-  if (_personIndexBackfilled[type] || !Cloud.enabled || !list || !list.length) return;
+  if (_personIndexBackfilled[type] || !Cloud.enabled || !canSyncPersonIndex() || !list || !list.length) return;
   _personIndexBackfilled[type] = true;
   list.forEach(person => indexPerson(type, person));
 }
@@ -1124,6 +1155,11 @@ function canView(section) { return permOf(section) !== 'none'; }
 function isAdmin() { const s = session(); return !!s && s.role === 'admin'; }
 function canEdit(section) { return permOf(section || state.view || 'records') === 'edit'; }
 function roleLabel(r) { return r === 'admin' ? 'مديرة النظام' : (r === 'editor' ? 'موظفة إدخال' : 'مشاهدة فقط'); }
+function setUserChip(name, role) {
+  const nl = $('userNameLbl'), rl = $('userRoleLbl');
+  if (nl) nl.textContent = 'أهلاً وسهلاً' + (name ? '، ' + name : '');
+  if (rl) rl.textContent = roleLabel(role);
+}
 
 /* ---------- Theme ---------- */
 function applyTheme() {
@@ -1167,9 +1203,7 @@ function enterApp() {
   if (!s) return;
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
-  $('userNameLbl').textContent = s.username;
-  $('userRoleLbl').textContent = roleLabel(s.role);
-  $('userAv').textContent = (s.username || 'م').slice(0, 1).toUpperCase();
+  setUserChip(s.username, s.role);
   $('addBtn').style.display = canEdit('records') ? '' : 'none';
   document.querySelectorAll('#mainNav button, #bottomNav button').forEach(b => {
     const v = b.dataset.view;
@@ -1248,6 +1282,7 @@ async function enableFingerprint() {
 }
 async function loginWithFingerprint() {
   showLoginError('');
+  if (typeof Cloud !== 'undefined' && Cloud.enabled) { showLoginError('الدخول بالبصمة متاح في الوضع المحلي فقط — ادخلي بالإيميل وكلمة المرور.'); return; }
   const username = localStorage.getItem('daquran_webauthn_last') || '';
   const credId = username ? localStorage.getItem('daquran_webauthn_' + username) : null;
   if (!username || !credId) { showLoginError('لا توجد بصمة مفعّلة على هذا الجهاز بعد'); return; }
@@ -1443,11 +1478,12 @@ function openEdit(id) {
   openModal();
 }
 function saveRecord() {
-  if (!canEdit()) return;
+  if (!canEdit('records')) return;
   const id = $('f_id').value;
   const data = {}; FIELDS.forEach(f => data[f] = $('f_' + f).value.trim());
   if (!data.name) { markInvalid($('f_name'), 'الاسم مطلوب'); focusInvalid($('f_name')); return; }
   if (isDuplicatePerson(records, data, '_id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('f_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('f_name')); return; }
+  const oldRecord = id ? Object.assign({}, records.find(x => x._id === id)) : null;
   if (id) {
     const r = records.find(x => x._id === id);
     Object.assign(r, data); delete r._sample;
@@ -1456,17 +1492,19 @@ function saveRecord() {
   }
   DB.saveRecords(records);
   indexPerson('مشرفة', data);
+  if (oldRecord && oldRecord.name) unindexPerson('مشرفة', oldRecord, records.filter(x => x._id !== id));
   buildFilterOptions(); buildDatalists(); renderAll(); closeModal();
   toast('success', 'تم ✔️', 'تم حفظ السجل بنجاح');
 }
 async function deleteRecord() {
-  if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  if (!canEdit('records')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
   const id = $('f_id').value;
   const r = records.find(x => x._id === id);
   const okDel = await confirmDialog({ title: 'حذف السجل؟', text: 'سيتم حذف سجل: ' + (r ? r.name : ''), confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
   records = records.filter(x => x._id !== id);
   DB.saveRecords(records);
+  if (r) unindexPerson('مشرفة', r, records);
   buildFilterOptions(); buildDatalists(); renderAll(); closeModal();
   toast('success', 'تم', 'تم حذف السجل');
 }
@@ -1605,6 +1643,7 @@ function openCourse(id) {
 }
 function closeCourseModal() { $('courseModal').classList.add('hidden'); }
 function saveCourse() {
+  if (!canEdit('courses')) return;
   const id = $('c_id').value;
   const d = {}; COURSE_FIELDS.forEach(f => d[f] = $('c_' + f).value.trim());
   if (!d.title) { markInvalid($('c_title'), 'عنوان الدورة مطلوب'); focusInvalid($('c_title')); return; }
@@ -1614,6 +1653,7 @@ function saveCourse() {
   toast('success', 'تم ✔️', 'تم حفظ الدورة');
 }
 async function deleteCourse() {
+  if (!canEdit('courses')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
   const id = $('c_id').value;
   const okDel = await confirmDialog({ title: 'حذف الدورة؟', text: 'سيتم حذف الدورة وفك ارتباط الطالبات بها (لن تُحذف الطالبات).', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
@@ -1652,6 +1692,7 @@ function enrollSelected() {
   openCourseDetail(detailCourseId); renderCourses(); renderStudents();
 }
 function unenroll(sid) {
+  if (!canEdit('courses')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه التعديل');
   const s = students.find(x => x.id === sid); if (!s) return;
   s.courseId = ''; saveStudents();
   openCourseDetail(detailCourseId); renderCourses(); renderStudents();
@@ -1683,26 +1724,33 @@ function openTeacher(id) {
 }
 function closeTeacherModal() { $('teacherModal').classList.add('hidden'); }
 function saveTeacher() {
-  if (!canEdit()) return;
+  if (!canEdit('teachers')) return;
   const id = $('t_id').value;
   const d = {}; TEACHER_FIELDS.forEach(f => d[f] = $('t_' + f).value.trim());
   if (!d.name) { markInvalid($('t_name'), 'الاسم مطلوب'); focusInvalid($('t_name')); return; }
   if (isDuplicatePerson(teachers, d, 'id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('t_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('t_name')); return; }
+  const oldTeacher = id ? Object.assign({}, teachers.find(x => x.id === id)) : null;
   if (id) Object.assign(teachers.find(x => x.id === id), d);
   else { d.id = uid(); teachers.unshift(d); }
-  saveTeachers(); indexPerson('مدرّسة', d); closeTeacherModal(); renderTeachers(); renderDashboard();
+  saveTeachers(); indexPerson('مدرّسة', d);
+  if (oldTeacher && oldTeacher.name) unindexPerson('مدرّسة', oldTeacher, teachers.filter(x => x.id !== id));
+  closeTeacherModal(); renderTeachers(); renderDashboard();
   toast('success', 'تم ✔️', 'تم حفظ المدرّسة');
 }
 async function deleteTeacher() {
+  if (!canEdit('teachers')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
   const id = $('t_id').value;
+  const oldTeacher = teachers.find(x => x.id === id);
   const okDel = await confirmDialog({ title: 'حذف المدرّسة؟', text: 'سيتم حذف هذه المدرّسة من القائمة نهائياً.', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
   teachers = teachers.filter(x => x.id !== id);
-  saveTeachers(); closeTeacherModal(); renderTeachers(); renderDashboard();
+  saveTeachers();
+  if (oldTeacher) unindexPerson('مدرّسة', oldTeacher, teachers);
+  closeTeacherModal(); renderTeachers(); renderDashboard();
   toast('success', 'تم', 'تم الحذف');
 }
 function assignAsTeacher() {
-  if (!canEdit()) return;
+  if (!canEdit('teachers')) return;
   const name = $('f_name').value.trim();
   if (!name) return toast('info', 'تنبيه', 'لا يوجد اسم في هذا السجل');
   const candTeacher = { name: name, idNo: $('f_idNo').value.trim(), phone: $('f_phone').value.trim() };
@@ -1747,22 +1795,29 @@ function openStudent(id, presetCourse) {
 }
 function closeStudentModal() { $('studentModal').classList.add('hidden'); }
 function saveStudent() {
-  if (!canEdit()) return;
+  if (!canEdit('students')) return;
   const id = $('s_id').value;
   const d = {}; STUDENT_FIELDS.forEach(f => d[f] = $('s_' + f).value.trim());
   if (!d.name) { markInvalid($('s_name'), 'الاسم مطلوب'); focusInvalid($('s_name')); return; }
   if (isDuplicatePerson(students, d, 'id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('s_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('s_name')); return; }
+  const oldStudent = id ? Object.assign({}, students.find(x => x.id === id)) : null;
   if (id) Object.assign(students.find(x => x.id === id), d);
   else { d.id = uid(); students.unshift(d); }
-  saveStudents(); indexPerson('طالبة', d); closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
+  saveStudents(); indexPerson('طالبة', d);
+  if (oldStudent && oldStudent.name) unindexPerson('طالبة', oldStudent, students.filter(x => x.id !== id));
+  closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
   toast('success', 'تم ✔️', 'تم حفظ الطالبة');
 }
 async function deleteStudent() {
+  if (!canEdit('students')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
   const id = $('s_id').value;
+  const oldStudent = students.find(x => x.id === id);
   const okDel = await confirmDialog({ title: 'حذف الطالبة؟', text: 'سيتم حذف هذه الطالبة من القائمة نهائياً.', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
   students = students.filter(x => x.id !== id);
-  saveStudents(); closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
+  saveStudents();
+  if (oldStudent) unindexPerson('طالبة', oldStudent, students);
+  closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
   toast('success', 'تم', 'تم الحذف');
 }
 </script>
@@ -1843,6 +1898,8 @@ function permsGrid(prefix, perms, role, onchangeFn) {
     permSelect(prefix ? prefix + sec : '', (perms && perms[sec]) || defaultPerm(role, sec),
       onchangeFn ? onchangeFn(sec) : '') + '</div>').join('') + '</div>';
 }
+let _cloudUsersCache = [];
+let _accountIndexBackfilled = false;
 async function renderCloudUsers(box) {
   if (!isAdmin()) { box.innerHTML = '<p class="mut">إدارة المستخدمين متاحة لمديرة النظام فقط.</p>'; return; }
   box.innerHTML = '<p class="mut">جارٍ تحميل الحسابات…</p>';
@@ -1855,7 +1912,8 @@ async function renderCloudUsers(box) {
     return;
   }
   users.sort((a, b) => (a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0));
-  users.forEach(u => indexAccountEmail(u.email)); // تعبئة فهرس الإيميلات للحسابات الموجودة
+  _cloudUsersCache = users;
+  if (!_accountIndexBackfilled) { _accountIndexBackfilled = true; users.forEach(u => indexAccountEmail(u.email)); }
   const me = session();
   box.innerHTML =
     users.map(u =>
@@ -1866,9 +1924,9 @@ async function renderCloudUsers(box) {
       (u.disabled ? '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>' : '') +
       '<select onchange="setCloudUserRole(\'' + u.uid + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
       ['admin','editor','viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
-      '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + esc(u.email || '') + '\')">📧 رابط تغيير كلمة المرور</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + u.uid + '\')">📧 رابط تغيير كلمة المرور</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + u.uid + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
-      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\', \'' + esc(u.name || '') + '\', \'' + esc(u.email || '') + '\')">حذف</button></div>' +
+      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\')">حذف</button></div>' +
       '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:700">🔐 صلاحيات الأقسام</summary>' +
       permsGrid('', u.perms, u.role, sec => "setCloudUserPerm('" + u.uid + "', '" + sec + "', this.value)") +
       '<p class="mut" style="margin-top:6px">قسم الإعدادات للمديرة فقط دائماً ولا يظهر لأي موظفة.</p></details></div>'
@@ -1903,7 +1961,7 @@ async function addCloudUser() {
       try { await cred.user.delete(); } catch (e3) {}
       throw e2;
     }
-    await secondary.auth().signOut();
+    try { await secondary.auth().signOut(); } catch (e4) {}
     indexAccountEmail(email);
     toast('success', 'تم ✔️', 'تمت إضافة الموظفة: ' + name);
     renderUsers();
@@ -1929,7 +1987,10 @@ async function isLastAdmin(uid) {
       if (d.id === uid && !u.disabled) targetIsAdmin = true;
     });
     return targetIsAdmin && enabledAdmins <= 1;
-  } catch (e) { return false; }
+  } catch (e) {
+    const cached = _cloudUsersCache.find(u => u.uid === uid);
+    return !!(cached && cached.role === 'admin' && !cached.disabled);
+  }
 }
 async function setCloudUserRole(uid, role) {
   if (role !== 'admin' && await isLastAdmin(uid)) {
@@ -1960,14 +2021,18 @@ async function toggleCloudUser(uid, disabled) {
     renderUsers();
   } catch (e) { toast('error', 'خطأ', 'تعذّر تغيير حالة الحساب'); }
 }
-async function resetCloudUserPass(email) {
+async function resetCloudUserPass(uid) {
+  const target = _cloudUsersCache.find(u => u.uid === uid);
+  const email = target ? target.email : '';
   if (!email) return;
   try {
     await Cloud.auth.sendPasswordResetEmail(email);
     toast('success', 'تم الإرسال 📧', 'أُرسل رابط تغيير كلمة المرور إلى: ' + email);
   } catch (e) { toast('error', 'خطأ', 'تعذّر إرسال الرابط'); }
 }
-async function deleteCloudUser(uid, name, email) {
+async function deleteCloudUser(uid) {
+  const target = _cloudUsersCache.find(u => u.uid === uid) || {};
+  const name = target.name || '', email = target.email || '';
   const me = session();
   if (me && me.uid === uid) return toast('error', 'لا يمكن', 'لا يمكنك حذف حسابك الحالي');
   if (await isLastAdmin(uid)) return toast('error', 'لا يمكن', 'لا يمكن حذف آخر مديرة في النظام');
@@ -2083,10 +2148,12 @@ async function applyImported(newRecs, sourceLabel) {
     text: '«استبدال الكل» يحذف السجلات الحالية ويضع الجديدة. «إضافة للموجود» يدمجها مع الموجود.',
     icon: '❓', confirmText: 'استبدال الكل', altText: 'إضافة للموجود', hideCancel: true
   });
+  const oldRecords = records.slice();
   if (res === true) records = newRecs;
   else if (res === 'alt') records = records.filter(r => !r._sample).concat(newRecs);
   else return;
   DB.saveRecords(records);
+  syncPersonIndex('مشرفة', oldRecords, records);
   buildFilterOptions(); buildDatalists(); renderAll();
   toast('success', 'تم ✔️', 'أصبح لديك ' + records.length + ' سجل');
 }
@@ -2170,7 +2237,7 @@ function printReport() {
   window.print();
 }
 function exportBackup() {
-  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: DB.loadUsers(), courses: courses, teachers: teachers, students: students };
+  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
   download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(data, null, 1), 'application/json');
 }
 function importBackup() {
@@ -2180,9 +2247,13 @@ function importBackup() {
     if (!data || !Array.isArray(data.records)) return toast('error', 'خطأ', 'ملف النسخة الاحتياطية غير صالح');
     const okRes = await confirmDialog({ title: 'استعادة النسخة الاحتياطية؟', text: 'ستحل محل كل البيانات الحالية (سجلات، دورات، مدرّسات، طالبات، مستخدمون).', confirmText: 'نعم، استعادة', danger: true });
     if (!okRes) return;
+    const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
     records = data.records; courses = data.courses || []; teachers = data.teachers || []; students = data.students || [];
     if (Array.isArray(data.users) && data.users.length) DB.saveUsers(data.users);
     DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents();
+    syncPersonIndex('مشرفة', oldRecords, records);
+    syncPersonIndex('مدرّسة', oldTeachers, teachers);
+    syncPersonIndex('طالبة', oldStudents, students);
     buildFilterOptions(); buildDatalists(); renderAll(); renderUsers();
     toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
   });
@@ -2506,7 +2577,7 @@ const Cloud = {
       this.db = firebase.firestore();
       this.enabled = true;
       this.auth.onAuthStateChanged(async user => {
-        if (!user) { this.stopProfileWatch(); setSession(null); return; }
+        if (!user) { this.stopProfileWatch(); if (typeof stopRegistrations === 'function') stopRegistrations(); setSession(null); refreshWebauthnUI(); return; }
         const ref = this.db.collection('users').doc(user.uid);
         let doc = null;
         try { doc = await ref.get(); } catch (e) { doc = null; }
@@ -2517,6 +2588,7 @@ const Cloud = {
           try { await this.auth.signOut(); } catch (e) {}
           return;
         }
+        if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
         const u = doc.data() || {};
         if (u.disabled) {
           showLoginError('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.');
@@ -2527,6 +2599,7 @@ const Cloud = {
         setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
         indexAccountEmail(user.email);
         try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
+        if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
         enterApp();
         this.watchProfile(user);
       });
@@ -2550,12 +2623,15 @@ const Cloud = {
         const u = doc.data() || {};
         if (u.disabled) { this.forceSignOut('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.'); return; }
         const role = u.role || 'viewer', perms = u.perms || {};
-        if (role !== s.role || JSON.stringify(perms) !== JSON.stringify(s.perms || {})) {
+        const nameChanged = !!u.name && u.name !== s.username;
+        const permChanged = role !== s.role || JSON.stringify(perms) !== JSON.stringify(s.perms || {});
+        if (nameChanged || permChanged) {
           setSession(Object.assign({}, s, { username: u.name || s.username, role: role, perms: perms }));
-          const nl = $('userNameLbl'); if (nl) nl.textContent = u.name || s.username;
-          const rl = $('userRoleLbl'); if (rl) rl.textContent = roleLabel(role);
-          if (typeof renderAll === 'function') renderAll();
-          toast('info', 'تحديث الصلاحيات', 'تم تحديث صلاحيات حسابك من إدارة قسم القراءات.');
+          setUserChip(u.name || s.username, role);
+          if (permChanged) {
+            if (typeof renderAll === 'function') renderAll();
+            toast('info', 'تحديث الصلاحيات', 'تم تحديث صلاحيات حسابك من إدارة قسم القراءات.');
+          }
         }
       }, err => { console.warn('profile watch error', err); });
     } catch (e) { console.warn('profile watch failed', e); }
@@ -2606,6 +2682,7 @@ const Cloud = {
       let action = this.decide(true, cloudCount, cloudAt, localCount, localAt);
       if (action === 'apply' && !realLen(cloudRecs)) action = 'none'; // لا تطبّق سحابة بلا سجلات حقيقية
       if (action === 'apply') {
+        const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
         this._suppress = true; _applyingCloud = true;
         try {
           records = cloudRecs; LS.set('daquran_records', records);
@@ -2613,6 +2690,9 @@ const Cloud = {
           if (Array.isArray(d.teachers)) { teachers = d.teachers; saveTeachers(); }
           if (Array.isArray(d.students)) { students = d.students; saveStudents(); }
         } finally { this._suppress = false; _applyingCloud = false; }
+        syncPersonIndex('مشرفة', oldRecords, records);
+        syncPersonIndex('مدرّسة', oldTeachers, teachers);
+        syncPersonIndex('طالبة', oldStudents, students);
         try { localStorage.setItem('daquran_synced_at', String(cloudAt)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {}
       } else if (action === 'push') {
         this.push();
@@ -2647,30 +2727,40 @@ let registrations = [];
 let _regUnsub = null;
 const _statusSynced = {};
 function syncRegistrationStatuses() {
-  if (!Cloud.db) return;
+  if (!Cloud.db || !canSyncPersonIndex()) return;
   registrations.forEach(r => {
     if (!r.refCode) return;
     const st = r.status || 'جديد';
     const key = r.refCode + '|' + st;
     if (_statusSynced[key]) return;
     _statusSynced[key] = true;
+    const statusDoc = { status: st, center: r.center || '' };
+    if (r.createdAt) statusDoc.createdAt = r.createdAt;
     Cloud.db.collection('registrationStatus').doc(r.refCode)
-      .set({ status: st, center: r.center || '', createdAt: r.createdAt || null }, { merge: true })
+      .set(statusDoc, { merge: true })
       .catch(e => { delete _statusSynced[key]; console.warn('status sync failed:', e); });
   });
+}
+function stopRegistrations() {
+  try { if (_regUnsub) _regUnsub(); } catch (e) {}
+  _regUnsub = null;
+  registrations = [];
+  updateRegBadge();
 }
 function initRegistrations() {
   updateRegBadge();
   if (!Cloud.enabled || !Cloud.db || _regUnsub) return;
   try {
-    _regUnsub = Cloud.db.collection('registrations').orderBy('createdAt', 'desc').onSnapshot(snap => {
+    _regUnsub = Cloud.db.collection('registrations').onSnapshot(snap => {
       registrations = snap.docs.map(d => Object.assign({ _fid: d.id }, d.data()));
+      const ts = r => { try { return r.createdAt && r.createdAt.toDate ? r.createdAt.toDate().getTime() : (Date.parse(r.createdAt) || 0); } catch (e) { return 0; } };
+      registrations.sort((a, b) => ts(b) - ts(a));
       updateRegBadge();
       syncRegistrationStatuses();
       const view = $('view-registrations');
       if (view && !view.classList.contains('hidden')) renderRegistrations();
-    }, err => console.warn('registrations listener failed:', err));
-  } catch (e) { console.warn('registrations init failed:', e); }
+    }, err => { console.warn('registrations listener failed:', err); _regUnsub = null; });
+  } catch (e) { console.warn('registrations init failed:', e); _regUnsub = null; }
 }
 function updateRegBadge() {
   const n = registrations.filter(r => (r.status || 'جديد') === 'جديد').length;
@@ -2704,7 +2794,7 @@ function renderRegistrations() {
     const st = r.status || 'جديد';
     const isNew = st === 'جديد';
     const fid = esc(r._fid);
-    const type = r.type || 'طالبة';
+    const type = (r.type === 'مدرّسة' || r.type === 'مشرفة') ? r.type : 'طالبة';
     const typeIcon = type === 'مدرّسة' ? '👩‍🏫' : type === 'مشرفة' ? '🧕' : '🎓';
     const acceptLabel = type === 'مدرّسة' ? '✔️ قبول كمدرّسة' : type === 'مشرفة' ? '✔️ قبول كمشرفة' : '✔️ قبول كطالبة';
     return '<div class="reg-card' + (isNew ? ' is-new' : '') + '">' +
@@ -2731,10 +2821,10 @@ function renderRegistrations() {
   }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
 }
 async function acceptRegistration(btn, fid) {
-  if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه القبول');
+  if (!canEdit('registrations')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه القبول');
   const r = registrations.find(x => x._fid === fid);
   if (!r) return;
-  const type = r.type || 'طالبة';
+  const type = (r.type === 'مدرّسة' || r.type === 'مشرفة') ? r.type : 'طالبة';
   await withLoading(btn, async () => {
     const cand = { name: r.studentName || '', idNo: r.idNo || '', phone: r.phone || '' };
     const targetList = type === 'مدرّسة' ? teachers : type === 'مشرفة' ? records : students;
@@ -2795,7 +2885,7 @@ async function acceptRegistration(btn, fid) {
   });
 }
 async function deleteRegistration(btn, fid) {
-  if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  if (!canEdit('registrations')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
   const r = registrations.find(x => x._fid === fid);
   const okDel = await confirmDialog({ title: 'حذف طلب التسجيل؟', text: 'سيتم حذف طلب تسجيل «' + (r ? r.studentName : '') + '» نهائياً.', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
@@ -2832,15 +2922,15 @@ function runGlobalSearch() {
   if (q.length < 2) { panel.classList.add('hidden'); panel.innerHTML = ''; return; }
   const hit = function () { return Array.prototype.join.call(arguments, ' ').toLowerCase().includes(q); };
   const groups = [];
-  const recs = records.filter(r => hit(r.name || '', r.center || '', r.phone || '', r.supervisor || '')).slice(0, 6);
+  const recs = canView('records') ? records.filter(r => hit(r.name || '', r.center || '', r.phone || '', r.supervisor || '')).slice(0, 6) : [];
   if (recs.length) groups.push({ label: '🗂️ العاملات / السجلات', items: recs.map(r => ({ t: r.name, s: (r.center || '—') + ' • ' + (r.phone || ''), act: "gsGoRecord('" + r._id + "')" })) });
-  const cens = centerAgg().filter(c => hit(c.center || '', c.supervisor || '', c.addr || '')).slice(0, 6);
+  const cens = canView('centers') ? centerAgg().filter(c => hit(c.center || '', c.supervisor || '', c.addr || '')).slice(0, 6) : [];
   if (cens.length) groups.push({ label: '🕌 المراكز', items: cens.map(c => ({ t: c.center, s: c.staff + ' عاملات • ' + c.students + ' طالبة', act: "gsGoCenter('" + escJs(c.center) + "')" })) });
-  const crs = courses.filter(c => hit(c.title || '', c.center || '', c.teacher || '')).slice(0, 6);
+  const crs = canView('courses') ? courses.filter(c => hit(c.title || '', c.center || '', c.teacher || '')).slice(0, 6) : [];
   if (crs.length) groups.push({ label: '📚 الدورات', items: crs.map(c => ({ t: c.title, s: (c.center || '—') + ' • ' + (c.status || ''), act: "gsGoCourse('" + c.id + "')" })) });
-  const tch = teachers.filter(t => hit(t.name || '', t.center || '', t.phone || '')).slice(0, 6);
+  const tch = canView('teachers') ? teachers.filter(t => hit(t.name || '', t.center || '', t.phone || '')).slice(0, 6) : [];
   if (tch.length) groups.push({ label: '👩‍🏫 المدرّسات', items: tch.map(t => ({ t: t.name, s: (t.center || '—') + ' • ' + (t.phone || ''), act: "gsGoTeacher('" + t.id + "')" })) });
-  const std = students.filter(s => hit(s.name || '', s.center || '', s.phone || '')).slice(0, 6);
+  const std = canView('students') ? students.filter(s => hit(s.name || '', s.center || '', s.phone || '')).slice(0, 6) : [];
   if (std.length) groups.push({ label: '🎓 الطالبات', items: std.map(s => ({ t: s.name, s: (s.center || '—') + ' • ' + (courseTitle(s.courseId) || 'بدون دورة'), act: "gsGoStudent('" + s.id + "')" })) });
   panel.innerHTML = groups.length
     ? groups.map(g => '<div class="gs-group">' + g.label + '</div>' + g.items.map(i => '<button type="button" class="gs-item" onclick="' + i.act + '"><b>' + esc(i.t) + '</b><span>' + esc(i.s) + '</span></button>').join('')).join('')
@@ -2869,14 +2959,15 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
   await seedUsers();
   records = ensureRecords();
   initChat();
-  if (Cloud.hasCfg()) {
-    await Cloud.init();
-    if (Cloud.enabled) return; // onAuthStateChanged drives enterApp
-  }
-  if (session()) enterApp();
   if ('serviceWorker' in navigator) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
+  if (Cloud.hasCfg()) {
+    await Cloud.init();
+    refreshWebauthnUI();
+    if (Cloud.enabled) return; // onAuthStateChanged drives enterApp
+  }
+  if (session()) enterApp();
 })();
 </script>
 </body>
