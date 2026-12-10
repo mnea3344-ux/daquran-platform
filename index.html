@@ -2320,6 +2320,20 @@ function loadScript(src) {
    ===================================================================== */
 let registrations = [];
 let _regUnsub = null;
+const _statusSynced = {};
+function syncRegistrationStatuses() {
+  if (!Cloud.db) return;
+  registrations.forEach(r => {
+    if (!r.refCode) return;
+    const st = r.status || 'جديد';
+    const key = r.refCode + '|' + st;
+    if (_statusSynced[key]) return;
+    _statusSynced[key] = true;
+    Cloud.db.collection('registrationStatus').doc(r.refCode)
+      .set({ status: st, center: r.center || '', createdAt: r.createdAt || null }, { merge: true })
+      .catch(e => { delete _statusSynced[key]; console.warn('status sync failed:', e); });
+  });
+}
 function initRegistrations() {
   updateRegBadge();
   if (!Cloud.enabled || !Cloud.db || _regUnsub) return;
@@ -2327,6 +2341,7 @@ function initRegistrations() {
     _regUnsub = Cloud.db.collection('registrations').orderBy('createdAt', 'desc').onSnapshot(snap => {
       registrations = snap.docs.map(d => Object.assign({ _fid: d.id }, d.data()));
       updateRegBadge();
+      syncRegistrationStatuses();
       const view = $('view-registrations');
       if (view && !view.classList.contains('hidden')) renderRegistrations();
     }, err => console.warn('registrations listener failed:', err));
