@@ -13,10 +13,10 @@
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
-  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','employees','assistant','aigen','data','settings'];
+  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','sanad','registrations','employees','assistant','aigen','data','settings'];
   if(views.indexOf(v)<0)v='dashboard';
   var granted=!!(s.perms&&s.perms[v]&&s.perms[v]!=='none');
-  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||(v==='aigen'&&!granted)))));
+  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||((v==='aigen'||v==='sanad')&&!granted)))));
   r.dataset.lastView=allowed?v:'dashboard';
 }catch(e){}})();
 </script>
@@ -74,6 +74,8 @@ html.instant-session[data-last-view="assistant"] #view-dashboard{display:none!im
 html.instant-session[data-last-view="assistant"] #view-assistant{display:block!important}
 html.instant-session[data-last-view="aigen"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="aigen"] #view-aigen{display:block!important}
+html.instant-session[data-last-view="sanad"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="sanad"] #view-sanad{display:block!important}
 html.instant-session[data-last-view="data"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="data"] #view-data{display:block!important}
 html.instant-session[data-last-view="employees"] #view-dashboard{display:none!important}
@@ -356,6 +358,12 @@ section[id^="view-"]{animation:viewIn .3s ease both}
 .cert .c-body{font-size:16px; max-width:640px; margin:0 auto}
 .cert .c-occ{font-weight:700}
 .cert .c-foot{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-top:34px; font-size:14px; text-align:start}
+.sanad-chain{display:flex; flex-direction:column; align-items:stretch}
+.sanad-node{background:var(--input-bg); border:1px solid var(--border); border-radius:12px; padding:10px 14px; text-align:center; line-height:1.8}
+.sanad-node b{font-size:16.5px}
+.sanad-arrow{text-align:center; color:var(--muted); font-size:13px; padding:3px 0; line-height:1.7}
+.cert.sanad-cert{padding:30px 36px}
+.cert.sanad-cert .c-details{font-size:16px; line-height:2.1; max-width:760px; margin:6px auto}
 .poster{background:#fff; color:#181C32; border-radius:14px; overflow:hidden; border:1px solid var(--border); box-shadow:var(--shadow)}
 .poster .p-top{background:linear-gradient(135deg,#009EF7,#7239EA); color:#fff; text-align:center; padding:28px 20px}
 .poster .p-top .p-ministry{font-size:13.5px; opacity:.92}
@@ -385,6 +393,8 @@ section[id^="view-"]{animation:viewIn .3s ease both}
   .gen-page{page-break-after:always}
   .gen-page:last-child{page-break-after:auto}
   #printArea .cert{min-height:23.5cm; display:flex; flex-direction:column; justify-content:center}
+  @page sanadland{size:A4 landscape; margin:10mm}
+  #printArea .sanad-cert{page:sanadland; min-height:16.5cm}
 }
 
 /* ================= RESPONSIVE OVERHAUL — تناسق كامل: جوال / تابلت / لابتوب =================
@@ -631,6 +641,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     <button data-view="courses" onclick="showView('courses')">📚 الدورات</button>
     <button data-view="teachers" onclick="showView('teachers')">👩‍🏫 المدرّسات</button>
     <button data-view="students" onclick="showView('students')">🎓 الطالبات</button>
+    <button data-view="sanad" onclick="showView('sanad')">📜 السند والإجازات</button>
     <button data-view="registrations" onclick="showView('registrations')">📥 طلبات التسجيل<span class="reg-badge hidden">0</span></button>
     <div class="menu-label">الإدارة</div>
     <button data-view="employees" onclick="showView('employees')">👥 الموظفات</button>
@@ -998,6 +1009,32 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     </div>
   </section>
 
+  <!-- ===== Sanad & Ijaza ===== -->
+  <section id="view-sanad" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>📜 السند والإجازات</h3>
+    <p class="mut" style="margin:0">توثيق إجازات القراءات بالسند: المجازة، الرواية، نوع الإجازة، والشيخ/الشيخة المُجيز/ة — مع سلسلة السند وشهادة إجازة جاهزة للطباعة.</p></div>
+    <div class="stats" id="sanadCards"></div>
+    <div class="grid2">
+      <div class="card"><h3>📖 المجازات حسب الرواية</h3><div id="sanadByRiwaya"></div></div>
+      <div class="card"><h3>🗺️ المجازات حسب المحافظة</h3><div id="sanadByGov"></div></div>
+    </div>
+    <div class="toolbar" style="margin-top:14px">
+      <div class="grow"><input id="sanadQ" placeholder="🔍 بحث: اسم المجازة، الشيخ المُجيز، الرواية..." oninput="renderSanad()"></div>
+      <button class="btn btn-gold" id="sanadAddBtn" onclick="openSanad()">➕ إضافة إجازة</button>
+    </div>
+    <div class="toolbar">
+      <div class="sel"><select id="sanadFRiwaya" onchange="renderSanad()"><option value="">كل الروايات</option></select></div>
+      <div class="sel"><select id="sanadFGov" onchange="renderSanad()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+      <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالحفظ</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
+    </div>
+    <div class="mut" id="sanadCount" style="margin-bottom:10px"></div>
+    <div id="sanadEmpty"></div>
+    <div class="tablebox"><table style="min-width:860px">
+      <thead><tr><th>المجازة</th><th>الرواية</th><th>نوع الإجازة</th><th>الشيخ/الشيخة المُجيز/ة</th><th>تاريخ الإجازة</th><th>المحافظة</th><th>المركز</th><th>إجراءات</th></tr></thead>
+      <tbody id="sanadBody"></tbody>
+    </table></div>
+  </section>
+
   <p class="foot">إدارة قسم القراءات — وزارة الأوقاف والشؤون الدينية</p>
 </div>
 </div><!-- /app-main -->
@@ -1011,6 +1048,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <button data-view="courses" onclick="showView('courses')"><span class="ic">📚</span>الدورات</button>
   <button data-view="teachers" onclick="showView('teachers')"><span class="ic">👩‍🏫</span>المدرّسات</button>
   <button data-view="students" onclick="showView('students')"><span class="ic">🎓</span>الطالبات</button>
+  <button data-view="sanad" onclick="showView('sanad')"><span class="ic">📜</span>السند</button>
   <button data-view="registrations" onclick="showView('registrations')"><span class="ic">📥</span>التسجيل<span class="reg-badge hidden">0</span></button>
   <button data-view="employees" onclick="showView('employees')"><span class="ic">👥</span>الموظفات</button>
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
@@ -1155,6 +1193,45 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   </div>
 </div>
 
+
+<!-- ================= SANAD MODAL ================= -->
+<div id="sanadModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="sanadModalTitle">إضافة إجازة</h3>
+    <input type="hidden" id="sn_id">
+    <div class="form-grid">
+      <div class="field"><label>اسم المجازة *</label><input id="sn_name" list="dlSanadNames" placeholder="الاسم الرباعي للمجازة"></div>
+      <div class="field"><label>الصفة</label><select id="sn_personType"><option>مدرّسة</option><option>مشرفة</option><option>طالبة</option><option>أخرى</option></select></div>
+      <div class="field"><label>الرواية *</label><select id="sn_riwaya"><option>حفص عن عاصم</option><option>شعبة عن عاصم</option><option>ورش عن نافع</option><option>قالون عن نافع</option><option>الدوري عن أبي عمرو</option><option>السوسي عن أبي عمرو</option><option>البزي عن ابن كثير</option><option>قنبل عن ابن كثير</option><option>هشام عن ابن عامر</option><option>ابن ذكوان عن ابن عامر</option><option>خلف عن حمزة</option><option>خلاد عن حمزة</option><option>أبو الحارث عن الكسائي</option><option>الدوري عن الكسائي</option><option>القراءات العشر</option><option>أخرى</option></select></div>
+      <div class="field"><label>نوع الإجازة</label><select id="sn_ijazaType"><option>إجازة بالحفظ</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
+      <div class="field"><label>الشيخ/الشيخة المُجيز/ة</label><input id="sn_sheikh" list="dlSanadNames" placeholder="اسم من أجازها"></div>
+      <div class="field"><label>تاريخ الإجازة</label><input id="sn_date" type="date"></div>
+      <div class="field"><label>المحافظة</label><select id="sn_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+      <div class="field"><label>المركز</label><input id="sn_center" list="dlCenters"></div>
+    </div>
+    <div class="field"><label>سند الشيخ/الشيخة (اختياري)</label><textarea id="sn_sheikhSanad" placeholder="نص سند الشيخ المُجيز إن وُجد، مثال: عن شيخه فلان، عن شيخه فلان..."></textarea></div>
+    <div class="field"><label>ملاحظات</label><textarea id="sn_notes"></textarea></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button class="btn btn-gold" id="snSaveBtn" onclick="withLoading(this, saveSanadForm)">💾 حفظ</button>
+      <button class="btn btn-danger hidden" id="snDelBtn" onclick="deleteSanad()">🗑️ حذف</button>
+      <button class="btn btn-ghost" onclick="closeSanadModal()">إلغاء</button>
+    </div>
+    <datalist id="dlSanadNames"></datalist>
+  </div>
+</div>
+
+<!-- ================= SANAD CHAIN MODAL ================= -->
+<div id="sanadChainModal" class="modal hidden" onclick="if(event.target===this)closeSanadChain()">
+  <div class="modal-box" style="max-width:580px">
+    <h3 id="sanadChainTitle">🔗 سلسلة السند</h3>
+    <div id="sanadChainBody"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px">
+      <button class="btn btn-gold" id="sanadChainCertBtn">🏆 طباعة الشهادة</button>
+      <button class="btn btn-ghost" id="sanadChainWordBtn">⬇️ تنزيل Word</button>
+      <button class="btn btn-ghost" onclick="closeSanadChain()">إغلاق</button>
+    </div>
+  </div>
+</div>
 
 <!-- ================= TOASTS ================= -->
 <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
@@ -1429,13 +1506,13 @@ function setSession(u) {
     try { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); } catch (e2) {}
   }
 }
-const SECTIONS = ['dashboard','records','govs','stats','centers','courses','teachers','students','registrations','assistant','aigen','data'];
-const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
+const SECTIONS = ['dashboard','records','govs','stats','centers','courses','teachers','students','sanad','registrations','assistant','aigen','data'];
+const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', sanad:'السند والإجازات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
 function defaultPerm(role, section) {
   if (role === 'admin') return 'edit';
   if (section === 'stats') return 'view'; // الإحصائيات متاحة لكل الأدوار افتراضياً
   if (role === 'editor') return (section === 'data' || section === 'assistant') ? 'view' : 'edit';
-  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen') ? 'none' : 'view';
+  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen' || section === 'sanad') ? 'none' : 'view';
   return 'none';
 }
 function permOf(section) {
@@ -1491,6 +1568,7 @@ function renderActivity() {
 
 /* ---------- سجل دخول الموظفات (للمديرة) ---------- */
 state.loginLog = normObjArray(LS.get('daquran_login_log', []));
+state.sanad = normObjArray(LS.get('daquran_sanad', []));
 let _currentLoginId = null, _loginHeartbeatStarted = false, _loginCloudPushedAt = 0;
 function fmtDuration(ms) {
   const mins = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
@@ -1662,7 +1740,7 @@ async function doLogout() {
   try { sessionStorage.removeItem('daquran_login_logged'); sessionStorage.removeItem('daquran_login_entry_id'); } catch (e) {}
   setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
-const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','employees','assistant','aigen','data','settings'];
+const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','sanad','registrations','employees','assistant','aigen','data','settings'];
 function restoreLastView() {
   let v = 'dashboard';
   try { v = localStorage.getItem('daquran_last_view') || 'dashboard'; } catch (e) {}
@@ -1944,12 +2022,12 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'sanad', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
 function renderViewData(v) {
   const jobs = {
     records: renderRecords, centers: renderCenters, dashboard: renderDashboard,
     govs: renderGovs, gov: renderGovs, courses: renderCourses, teachers: renderTeachers,
-    students: renderStudents, registrations: renderRegistrations, stats: renderStats,
+    students: renderStudents, sanad: renderSanad, registrations: renderRegistrations, stats: renderStats,
     aigen: renderAiGen, employees: renderEmployees,
     settings: () => { safeStep('renderActivity', renderActivity); safeStep('renderBackups', renderBackups); safeStep('renderUsers', renderUsers); }
   };
@@ -2565,6 +2643,237 @@ async function deleteStudent() {
   closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
   toast('success', 'تم', 'تم الحذف');
 }
+
+/* ---------- 📜 السند والإجازات: إجازات القراءات بالسند المتصل ---------- */
+const SANAD_RIWAYAT = ['حفص عن عاصم', 'شعبة عن عاصم', 'ورش عن نافع', 'قالون عن نافع', 'الدوري عن أبي عمرو', 'السوسي عن أبي عمرو', 'البزي عن ابن كثير', 'قنبل عن ابن كثير', 'هشام عن ابن عامر', 'ابن ذكوان عن ابن عامر', 'خلف عن حمزة', 'خلاد عن حمزة', 'أبو الحارث عن الكسائي', 'الدوري عن الكسائي', 'القراءات العشر', 'أخرى'];
+const SANAD_TYPES = ['إجازة بالحفظ', 'إجازة بالتلاوة', 'إجازة بالقراءات', 'إجازة بالسند المتصل'];
+const SANAD_FIELDS = ['name', 'personType', 'riwaya', 'ijazaType', 'sheikh', 'sheikhSanad', 'date', 'gov', 'center', 'notes'];
+function sanadList() { return (state && Array.isArray(state.sanad)) ? state.sanad : []; }
+function saveSanad() { try { LS.set('daquran_sanad', state.sanad); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
+function applySanad(list) {
+  if (!Array.isArray(list)) return;
+  state.sanad = normObjArray(list);
+  try { LS.set('daquran_sanad', state.sanad); } catch (e) {}
+}
+function fmtSanadDate(iso) {
+  if (!iso) return '—';
+  try {
+    const d = new Date(String(iso) + 'T00:00:00');
+    return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('ar-EG');
+  } catch (e) { return String(iso); }
+}
+function sanadStats() {
+  const list = sanadList();
+  const riwayat = new Set(list.map(x => String(x.riwaya || '').trim()).filter(Boolean));
+  const muttasil = list.filter(x => x.ijazaType === 'إجازة بالسند المتصل').length;
+  let latest = null;
+  list.forEach(x => { if (x.date && (!latest || String(x.date) > String(latest.date))) latest = x; });
+  return { total: list.length, riwayat: riwayat.size, muttasil: muttasil, latest: latest };
+}
+function sanadGroup(key) {
+  const m = {};
+  sanadList().forEach(x => { const k = String((x && x[key]) || 'غير محدد').trim() || 'غير محدد'; m[k] = (m[k] || 0) + 1; });
+  return Object.entries(m).sort((a, b) => b[1] - a[1]);
+}
+function filteredSanad() {
+  const q = (($('sanadQ') && $('sanadQ').value) || '').trim().toLowerCase();
+  const fr = $('sanadFRiwaya') ? $('sanadFRiwaya').value : '';
+  const fg = $('sanadFGov') ? $('sanadFGov').value : '';
+  const ft = $('sanadFType') ? $('sanadFType').value : '';
+  return sanadList().filter(x => {
+    if (fr && x.riwaya !== fr) return false;
+    if (fg && x.gov !== fg) return false;
+    if (ft && x.ijazaType !== ft) return false;
+    if (q && ![x.name, x.sheikh, x.riwaya, x.center, x.ijazaType].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function renderSanad() {
+  try {
+    if (!$('sanadBody')) return;
+    const list = sanadList();
+    const sel = $('sanadFRiwaya');
+    if (sel && sel.options.length <= 1) {
+      const cur = sel.value;
+      sel.innerHTML = '<option value="">كل الروايات</option>' + SANAD_RIWAYAT.map(r => '<option' + (r === cur ? ' selected' : '') + '>' + esc(r) + '</option>').join('');
+    }
+    const st = sanadStats();
+    $('sanadCards').innerHTML =
+      [['📜', st.total, 'إجمالي المجازات'], ['📖', st.riwayat, 'عدد الروايات'],
+       ['🔗', st.muttasil, 'مجازات بالسند المتصل'],
+       ['🕐', st.latest ? fmtSanadDate(st.latest.date) : '—', 'أحدث إجازة' + (st.latest ? ' — ' + st.latest.name : '')]]
+      .map(x => '<div class="stat"><div style="font-size:19px">' + x[0] + '</div><div class="num">' + esc(x[1]) + '</div><div class="lbl">' + esc(x[2]) + '</div></div>').join('');
+    const emptyBars = '<p class="mut">لا توجد إجازات مسجلة بعد.</p>';
+    $('sanadByRiwaya').innerHTML = list.length ? barsHtml(sanadGroup('riwaya'), st.total) : emptyBars;
+    $('sanadByGov').innerHTML = list.length ? barsHtml(sanadGroup('gov'), st.total) : emptyBars;
+    const addBtn = $('sanadAddBtn');
+    if (addBtn) addBtn.style.display = canEdit('sanad') ? '' : 'none';
+    const rows = filteredSanad();
+    $('sanadCount').textContent = 'عدد الإجازات: ' + rows.length + (rows.length !== st.total ? ' من أصل ' + st.total : '');
+    $('sanadEmpty').innerHTML = !st.total
+      ? '<div class="card" style="margin-bottom:12px; text-align:center; padding:26px 16px"><div style="font-size:38px">📜</div>' +
+        '<h3 style="margin:6px 0">لا توجد إجازات مسجلة بعد</h3>' +
+        '<p class="mut" style="margin:0 auto; max-width:560px">وثّقي هنا إجازات القراءات بالسند: اضغطي «➕ إضافة إجازة» وسجّلي اسم المجازة وروايتها ونوع إجازتها والشيخ/الشيخة المُجيز/ة. ' +
+        'إذا كان الشيخ المُجيز مسجلاً هو أيضاً كمُجاز، تتصل سلسلة السند تلقائياً، ويمكنك طباعة شهادة إجازة لكل مجازة.</p></div>'
+      : '';
+    const edit = canEdit('sanad');
+    $('sanadBody').innerHTML = rows.map(x =>
+      '<tr' + (edit ? ' onclick="openSanad(\'' + escJs(x.id) + '\')"' : '') + '>' +
+      '<td data-label="المجازة"><b>' + esc(x.name) + '</b>' + (x.personType ? '<div class="mut">' + esc(x.personType) + '</div>' : '') + '</td>' +
+      '<td data-label="الرواية">' + esc(x.riwaya) + '</td>' +
+      '<td data-label="نوع الإجازة">' + esc(x.ijazaType) + '</td>' +
+      '<td data-label="الشيخ المُجيز">' + esc(x.sheikh || '—') + '</td>' +
+      '<td data-label="تاريخ الإجازة">' + esc(fmtSanadDate(x.date)) + '</td>' +
+      '<td data-label="المحافظة">' + esc(x.gov || '—') + '</td>' +
+      '<td data-label="المركز">' + esc(x.center || '—') + '</td>' +
+      '<td data-label="إجراءات" style="white-space:nowrap">' +
+      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openSanadChain(\'' + escJs(x.id) + '\')">🔗 السند</button> ' +
+      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();printSanadCert(\'' + escJs(x.id) + '\')">🏆 شهادة</button>' +
+      (edit ? ' <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openSanad(\'' + escJs(x.id) + '\')">✏️</button>' : '') +
+      '</td></tr>').join('') ||
+      '<tr><td colspan="8" style="text-align:center" class="mut">' + (st.total ? 'لا توجد إجازات مطابقة للبحث/الفلاتر' : 'لا توجد إجازات بعد') + '</td></tr>';
+  } catch (e) { console.warn('renderSanad failed', e); }
+}
+function fillSanadNames() {
+  const dl = $('dlSanadNames'); if (!dl) return;
+  const names = new Set();
+  const add = a => (Array.isArray(a) ? a : []).forEach(x => { const n = String((x && x.name) || '').trim(); if (n) names.add(n); });
+  add(teachers); add(records); add(students);
+  sanadList().forEach(x => { [x.name, x.sheikh].forEach(n => { n = String(n || '').trim(); if (n) names.add(n); }); });
+  dl.innerHTML = Array.from(names).sort((a, b) => a.localeCompare(b, 'ar')).map(n => '<option value="' + esc(n) + '">').join('');
+}
+function openSanad(id) {
+  const t = id ? sanadList().find(x => x.id === id) : null;
+  if (!t && !canEdit('sanad')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الإضافة');
+  fillSanadNames();
+  $('sanadModalTitle').textContent = t ? '✏️ تعديل إجازة' : '➕ إضافة إجازة';
+  $('sn_id').value = t ? t.id : '';
+  SANAD_FIELDS.forEach(f => {
+    const el = $('sn_' + f); if (!el) return;
+    el.value = t ? (t[f] || '') : (f === 'gov' ? 'غزة' : (f === 'riwaya' ? SANAD_RIWAYAT[0] : (f === 'ijazaType' ? SANAD_TYPES[3] : (f === 'personType' ? 'مدرّسة' : ''))));
+    el.disabled = !canEdit('sanad');
+  });
+  // قيمة رواية/نوع غير موجودة بالقائمة (بيانات قديمة) تُحفظ كخيار إضافي
+  ['riwaya', 'ijazaType'].forEach(f => {
+    const el = $('sn_' + f);
+    if (t && t[f] && el && el.value !== t[f]) { const o = document.createElement('option'); o.textContent = t[f]; el.appendChild(o); el.value = t[f]; }
+  });
+  $('snDelBtn').classList.toggle('hidden', !t || !canEdit('sanad'));
+  $('snSaveBtn').style.display = canEdit('sanad') ? '' : 'none';
+  clearAllInvalid($('sanadModal')); $('sanadModal').classList.remove('hidden');
+}
+function closeSanadModal() { $('sanadModal').classList.add('hidden'); }
+function saveSanadForm() {
+  if (!canEdit('sanad')) return;
+  const id = $('sn_id').value;
+  const d = {}; SANAD_FIELDS.forEach(f => { const el = $('sn_' + f); if (el) d[f] = el.value.trim(); });
+  if (!d.name) { markInvalid($('sn_name'), 'اسم المجازة مطلوب'); focusInvalid($('sn_name')); return; }
+  if (!d.riwaya) { markInvalid($('sn_riwaya'), 'الرواية مطلوبة'); focusInvalid($('sn_riwaya')); return; }
+  if (id) { const cur = sanadList().find(x => x.id === id); if (cur) Object.assign(cur, d); }
+  else { d.id = uid(); state.sanad.unshift(d); }
+  saveSanad();
+  logActivity(id ? 'تعديل إجازة سند' : 'إضافة إجازة سند', d.name + ' — ' + d.riwaya);
+  closeSanadModal(); renderSanad();
+  toast('success', 'تم ✔️', 'تم حفظ الإجازة');
+}
+async function deleteSanad() {
+  if (!canEdit('sanad')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  const id = $('sn_id').value;
+  const old = sanadList().find(x => x.id === id);
+  const okDel = await confirmDialog({ title: 'حذف الإجازة؟', text: 'سيتم حذف إجازة «' + (old ? old.name : '') + '» نهائياً.', confirmText: 'نعم، حذف', danger: true });
+  if (!okDel) return;
+  state.sanad = sanadList().filter(x => x.id !== id);
+  saveSanad();
+  logActivity('حذف إجازة سند', old ? old.name : '');
+  closeSanadModal(); renderSanad();
+  toast('success', 'تم', 'تم الحذف');
+}
+/* سلسلة السند: المجازة ← الشيخ المُجيز ← شيخه... بمطابقة الأسماء، آمنة ضد الحلقات */
+function buildSanadChain(rec) {
+  const chain = [];
+  if (!rec) return { chain: chain, terminalSheikh: '', sheikhSanad: '' };
+  const visited = new Set();
+  let cur = rec;
+  while (cur && !visited.has(cur.id)) {
+    visited.add(cur.id);
+    chain.push(cur);
+    const sheikhName = String(cur.sheikh || '').trim();
+    if (!sheikhName) return { chain: chain, terminalSheikh: '', sheikhSanad: String(cur.sheikhSanad || '').trim() };
+    const cands = sanadList().filter(x => x.id !== cur.id && !visited.has(x.id) && normName(x.name) === normName(sheikhName));
+    if (!cands.length) return { chain: chain, terminalSheikh: sheikhName, sheikhSanad: String(cur.sheikhSanad || '').trim() };
+    cur = cands.find(x => x.riwaya === cur.riwaya) || cands[0];
+  }
+  return { chain: chain, terminalSheikh: '', sheikhSanad: '' };
+}
+function sanadStudentsOf(name) {
+  const n = normName(name);
+  if (!n) return [];
+  return sanadList().filter(x => normName(x.sheikh) === n && normName(x.name) !== n);
+}
+function openSanadChain(id) {
+  const rec = sanadList().find(x => x.id === id);
+  if (!rec) return;
+  const built = buildSanadChain(rec);
+  const node = (title, sub) => '<div class="sanad-node"><b>' + esc(title) + '</b>' + (sub ? '<div class="mut">' + esc(sub) + '</div>' : '') + '</div>';
+  const arrow = lbl => '<div class="sanad-arrow">⬇ ' + esc(lbl) + '</div>';
+  let html = '<div class="sanad-chain">';
+  built.chain.forEach((x, i) => {
+    if (i > 0) html += arrow('روايةً عن');
+    html += node(x.name, [x.riwaya, x.ijazaType, x.date ? fmtSanadDate(x.date) : ''].filter(Boolean).join(' • '));
+  });
+  if (built.terminalSheikh) html += arrow('روايةً عن') + node(built.terminalSheikh, 'الشيخ/الشيخة المُجيز/ة');
+  html += '</div>';
+  if (built.sheikhSanad) html += '<div class="card" style="margin-top:12px"><h3>📜 سند الشيخ/الشيخة</h3><p style="margin:0; line-height:2; white-space:pre-wrap">' + esc(built.sheikhSanad) + '</p></div>';
+  const students = sanadStudentsOf(rec.name);
+  html += '<div style="margin-top:14px"><b>👩‍🎓 من أجازتهم (' + students.length + '):</b>' +
+    (students.length
+      ? '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px">' + students.map(x =>
+          '<button class="btn btn-ghost btn-sm" onclick="openSanadChain(\'' + escJs(x.id) + '\')">' + esc(x.name) + ' — ' + esc(x.riwaya) + '</button>').join('') + '</div>'
+      : '<p class="mut" style="margin:6px 0 0">لا توجد مجازات مسجلة أخذن عنها بعد.</p>') + '</div>';
+  $('sanadChainTitle').textContent = '🔗 سلسلة سند — ' + rec.name;
+  $('sanadChainBody').innerHTML = html;
+  $('sanadChainCertBtn').onclick = () => printSanadCert(rec.id);
+  $('sanadChainWordBtn').onclick = () => wordSanadCert(rec.id);
+  $('sanadChainModal').classList.remove('hidden');
+}
+function closeSanadChain() { $('sanadChainModal').classList.add('hidden'); }
+function sanadCertHtml(rec) {
+  const dateStr = rec.date ? ((typeof genDateAr === 'function') ? genDateAr(rec.date) : fmtSanadDate(rec.date)) : fmtSanadDate(todayStr());
+  const logo = (typeof genLogoHtml === 'function') ? genLogoHtml(70) : '';
+  return '<div class="cert sanad-cert gen-page">' + logo +
+    '<div class="c-ministry">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>' +
+    '<div class="c-dept">إدارة قسم القراءات</div>' +
+    '<h2>📜 شهادة إجازة بالسند</h2>' +
+    '<p>تشهد إدارة قسم القراءات بأن</p>' +
+    '<div class="c-name">' + esc(rec.name) + '</div>' +
+    '<p class="c-details">قد أُجيزت بـ<b>' + esc(rec.ijazaType || 'إجازة بالسند المتصل') + '</b> برواية <b>' + esc(rec.riwaya) + '</b>' +
+    (rec.sheikh ? ' عن الشيخ/الشيخة <b>' + esc(rec.sheikh) + '</b>' : '') +
+    (rec.center ? '، وذلك في ' + esc(rec.center) : '') + (rec.gov ? ' — محافظة ' + esc(rec.gov) : '') +
+    '، سائلين الله لها دوام التوفيق والسداد وأن ينفع بها.</p>' +
+    '<div class="c-foot"><span>تاريخ الإجازة: ' + esc(dateStr) + '</span>' +
+    '<span>الشيخ/الشيخة المُجيز/ة: ' + esc(rec.sheikh || '....................') + '<br>التوقيع: ....................</span>' +
+    '<span>رئيس قسم القراءات: منى الزهار<br>التوقيع: ....................</span></div></div>';
+}
+function printSanadCert(id) {
+  const rec = sanadList().find(x => x.id === id);
+  if (!rec) return;
+  $('printArea').innerHTML = sanadCertHtml(rec);
+  logActivity('طباعة شهادة إجازة', rec.name + ' — ' + rec.riwaya);
+  window.print();
+}
+function wordSanadCert(id) {
+  const rec = sanadList().find(x => x.id === id);
+  if (!rec) return;
+  const title = 'شهادة إجازة بالسند — ' + rec.name;
+  const html = sanadCertHtml(rec);
+  const data = { title: title, html: html, wordHtml: html, noWordTitle: true };
+  const body = (typeof genWordHtml === 'function') ? genWordHtml(data)
+    : '<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + esc(title) + '</title></head><body dir="rtl">' + html + '</body></html>';
+  download((typeof genFileName === 'function') ? genFileName(title) : title + '.doc', '﻿' + body, 'application/msword;charset=utf-8');
+  logActivity('تنزيل شهادة إجازة Word', rec.name + ' — ' + rec.riwaya);
+  toast('success', 'تم التنزيل ⬇️', title);
+}
+
 </script>
 
 <script>
@@ -2999,7 +3308,7 @@ function printReport() {
   window.print();
 }
 function exportBackup() {
-  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
+  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
   download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(data, null, 1), 'application/json');
 }
 function importBackup() {
@@ -3013,9 +3322,10 @@ function importBackup() {
     records = data.records; courses = data.courses || []; teachers = data.teachers || []; students = data.students || [];
     if (Array.isArray(data.activity)) { activity = normObjArray(data.activity).slice(0, 500); LS.set('daquran_activity', activity); }
     if (Array.isArray(data.loginLog)) applyLoginLog(data.loginLog);
+    if (Array.isArray(data.sanad)) applySanad(data.sanad);
     records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
     if (Array.isArray(data.users) && data.users.length) DB.saveUsers(data.users);
-    DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents();
+    DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents(); saveSanad();
     syncPersonIndex('مشرفة', oldRecords, records);
     syncPersonIndex('مدرّسة', oldTeachers, teachers);
     syncPersonIndex('طالبة', oldStudents, students);
@@ -3658,7 +3968,7 @@ function fillSettings() {
 }
 /* ---------- النسخ الاحتياطية التلقائية الأسبوعية (سحابة) ---------- */
 function hasRealData() {
-  return records.some(r => !(r && r._sample)) || courses.length > 0 || teachers.length > 0 || students.length > 0;
+  return records.some(r => !(r && r._sample)) || courses.length > 0 || teachers.length > 0 || students.length > 0 || sanadList().length > 0;
 }
 function backupDue(lastAt, now, hasData) {
   if (!hasData) return false;
@@ -3681,7 +3991,7 @@ async function maybeAutoBackup() {
     const id = 'backup-' + new Date(now).toISOString().slice(0, 10);
     await Cloud.db.collection('daquran').doc(id).set({
       records: records, courses: courses, teachers: teachers, students: students,
-      activity: activity, loginLog: state.loginLog, updatedAt: now, kind: 'auto'
+      activity: activity, loginLog: state.loginLog, sanad: state.sanad, updatedAt: now, kind: 'auto'
     });
     const ids = (Array.isArray(meta.ids) ? meta.ids : []).filter(x => x !== id);
     ids.push(id);
@@ -3721,13 +4031,14 @@ async function restoreCloudBackup(id) {
     records = d.records; courses = d.courses || []; teachers = d.teachers || []; students = d.students || [];
     if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
     if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
+    if (Array.isArray(d.sanad)) applySanad(d.sanad);
     records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
     logActivity('استعادة نسخة احتياطية', id);
-    DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents();
+    DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents(); saveSanad();
     syncPersonIndex('مشرفة', oldRecords, records);
     syncPersonIndex('مدرّسة', oldTeachers, teachers);
     syncPersonIndex('طالبة', oldStudents, students);
-    buildFilterOptions(); buildDatalists(); renderAll(); renderTeachers(); renderStudents(); renderCourses();
+    buildFilterOptions(); buildDatalists(); renderAll(); renderTeachers(); renderStudents(); renderCourses(); renderSanad();
     toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
   } catch (e) { toast('error', 'خطأ', 'تعذّرت الاستعادة — تحققي من الاتصال'); }
 }
@@ -4050,6 +4361,7 @@ const Cloud = {
           if (Array.isArray(d.students)) { students = d.students; saveStudents(); }
           if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
           if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
+          if (Array.isArray(d.sanad)) applySanad(d.sanad);
           records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
         } finally { this._suppress = false; _applyingCloud = false; }
         syncPersonIndex('مشرفة', oldRecords, records);
@@ -4068,7 +4380,7 @@ const Cloud = {
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => {
       const ts = Date.now();
-      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, updatedAt: ts })
+      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, updatedAt: ts })
         .then(() => { try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {} })
         .catch(e => console.warn('cloud push failed', e));
     }, 600);
