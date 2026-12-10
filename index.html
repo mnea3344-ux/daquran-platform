@@ -1087,20 +1087,11 @@ const SAMPLE_RECORDS = [
   { _id: 'sample3', _sample: true, num: '3', name: 'اسم تجريبي ثالث — نموذج تجريبي', idNo: '000000002', phone: '0500000002', center: 'مركز الفرقان التجريبي', centerAddr: 'عنوان تجريبي', students: '12', supervisor: 'مشرفة تجريبية', contract: 'تشغيل مؤقت', schedule: 'الاثنين - الخميس 9-11', mode: 'الكتروني', dept: 'القراءات', gov: 'الوسطى', notes: 'نموذج تجريبي — احذفيه بعد استيراد بياناتك', region: 'غزة' }
 ];
 
-/* ---------- Seed users ---------- */
-/* بيانات الدخول الأولية المؤقتة (تُغيَّر إجبارياً عند أول دخول):
-   اسم المستخدم: mona — كلمة المرور المؤقتة موجودة في تعليق seedAdmin أدناه */
+/* ---------- Local users (fallback only; cloud login is primary) ---------- */
+/* لا حساب افتراضي ولا كلمة مرور مضمّنة في الكود: الدخول المحلي يعمل فقط
+   للحسابات المحلية الموجودة أصلاً على هذا الجهاز. */
 async function seedUsers() {
-  let users = DB.loadUsers();
-  if (!users.length) {
-    // TEMP ADMIN (parent agent: relay these to the user privately):
-    //   username: mona
-    //   temporary password: mona2026  (forced change on first login)
-    const h = await sha256('mona2026');
-    users = [{ username: 'mona', passHash: h, role: 'admin', mustChange: true }];
-    DB.saveUsers(users);
-  }
-  return users;
+  return DB.loadUsers();
 }
 function ensureRecords() {
   let r = DB.loadRecords();
@@ -1903,9 +1894,15 @@ async function addCloudUser() {
   try {
     secondary = firebase.initializeApp(Cloud.cfg(), 'secondary-' + Date.now());
     const cred = await secondary.auth().createUserWithEmailAndPassword(email, pass);
-    await Cloud.db.collection('users').doc(cred.user.uid).set({
-      name: name, email: email, role: role, perms: perms, disabled: false, createdAt: Date.now()
-    });
+    try {
+      await Cloud.db.collection('users').doc(cred.user.uid).set({
+        name: name, email: email, role: role, perms: perms, disabled: false, createdAt: Date.now()
+      });
+    } catch (e2) {
+      // فشل إنشاء الملف: احذفي حساب الدخول اليتيم حتى يمكن إعادة استخدام الإيميل
+      try { await cred.user.delete(); } catch (e3) {}
+      throw e2;
+    }
     await secondary.auth().signOut();
     indexAccountEmail(email);
     toast('success', 'تم ✔️', 'تمت إضافة الموظفة: ' + name);
@@ -1921,7 +1918,25 @@ async function addCloudUser() {
     if (secondary) secondary.delete().catch(() => {});
   }
 }
+/* حماية آخر مديرة: لا إيقاف ولا حذف ولا تخفيض لآخر حساب مديرة مفعّل */
+async function isLastAdmin(uid) {
+  try {
+    const snap = await Cloud.db.collection('users').where('role', '==', 'admin').get();
+    let enabledAdmins = 0, targetIsAdmin = false;
+    snap.forEach(d => {
+      const u = d.data() || {};
+      if (!u.disabled) enabledAdmins++;
+      if (d.id === uid && !u.disabled) targetIsAdmin = true;
+    });
+    return targetIsAdmin && enabledAdmins <= 1;
+  } catch (e) { return false; }
+}
 async function setCloudUserRole(uid, role) {
+  if (role !== 'admin' && await isLastAdmin(uid)) {
+    toast('error', 'لا يمكن', 'لا يمكن تخفيض آخر مديرة في النظام');
+    renderUsers();
+    return;
+  }
   try {
     await Cloud.db.collection('users').doc(uid).update({ role: role });
     toast('success', 'تم', 'تم تحديث الدور إلى: ' + roleLabel(role));
@@ -1938,6 +1953,7 @@ async function setCloudUserPerm(uid, section, value) {
 async function toggleCloudUser(uid, disabled) {
   const me = session();
   if (me && me.uid === uid && disabled) return toast('error', 'لا يمكن', 'لا يمكنك إيقاف حسابك الحالي');
+  if (disabled && await isLastAdmin(uid)) return toast('error', 'لا يمكن', 'لا يمكن إيقاف آخر مديرة في النظام');
   try {
     await Cloud.db.collection('users').doc(uid).update({ disabled: disabled });
     toast('success', 'تم', disabled ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
@@ -1954,6 +1970,7 @@ async function resetCloudUserPass(email) {
 async function deleteCloudUser(uid, name, email) {
   const me = session();
   if (me && me.uid === uid) return toast('error', 'لا يمكن', 'لا يمكنك حذف حسابك الحالي');
+  if (await isLastAdmin(uid)) return toast('error', 'لا يمكن', 'لا يمكن حذف آخر مديرة في النظام');
   const okDel = await confirmDialog({ title: 'حذف حساب الموظفة؟', text: 'سيتم حذف حساب «' + name + '» ولن تستطيع الدخول إلى المنصة.', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
   try {
@@ -2489,38 +2506,68 @@ const Cloud = {
       this.db = firebase.firestore();
       this.enabled = true;
       this.auth.onAuthStateChanged(async user => {
-        if (!user) { setSession(null); return; }
-        try {
-          const ref = this.db.collection('users').doc(user.uid);
-          let doc = await ref.get();
-          if (!doc.exists) {
-            const marker = await this.db.collection('daquran').doc('bootstrap').get();
-            if (!marker.exists) {
-              await ref.set({ name: 'مديرة النظام', email: user.email, role: 'admin', perms: {}, disabled: false, createdAt: Date.now() });
-              await this.db.collection('daquran').doc('bootstrap').set({ adminUid: user.uid, at: Date.now() });
-              indexAccountEmail(user.email);
-              doc = await ref.get();
-              setTimeout(() => toast('success', 'أهلاً بكِ 👑', 'تم تفعيل حسابك كمديرة للنظام. يمكنك إضافة الموظفات وتحديد صلاحياتهن من الإعدادات ← المستخدمون.'), 600);
-            } else {
-              showLoginError('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.');
-              await this.auth.signOut(); return;
-            }
-          }
-          const u = doc.data() || {};
-          if (u.disabled) {
-            showLoginError('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.');
-            await this.auth.signOut(); return;
-          }
-          setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
-          indexAccountEmail(user.email);
-          await this.pull();
-          enterApp();
-        } catch (e) {
-          console.warn('auth profile failed', e);
-          showLoginError('حدث خطأ أثناء التحقق من الحساب. تحققي من الاتصال وحاولي مجدداً.');
+        if (!user) { this.stopProfileWatch(); setSession(null); return; }
+        const ref = this.db.collection('users').doc(user.uid);
+        let doc = null;
+        try { doc = await ref.get(); } catch (e) { doc = null; }
+        if (!doc || !doc.exists) {
+          // لا ملف حساب أنشأته المديرة = لا دخول (لا ترقية ذاتية لأي حساب)
+          showLoginError('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.');
+          setSession(null);
+          try { await this.auth.signOut(); } catch (e) {}
+          return;
         }
+        const u = doc.data() || {};
+        if (u.disabled) {
+          showLoginError('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.');
+          setSession(null);
+          try { await this.auth.signOut(); } catch (e) {}
+          return;
+        }
+        setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {} });
+        indexAccountEmail(user.email);
+        try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
+        enterApp();
+        this.watchProfile(user);
       });
     } catch (e) { console.warn('Firebase init failed, staying local:', e); this.enabled = false; }
+  },
+  _profileUnsub: null, _forceSigningOut: false,
+  stopProfileWatch() {
+    try { if (this._profileUnsub) this._profileUnsub(); } catch (e) {}
+    this._profileUnsub = null;
+  },
+  /* مراقبة حية لملف الحساب: الإيقاف/الحذف يطرد فوراً، وتغيير الدور/الصلاحيات يُطبَّق مباشرة */
+  watchProfile(user) {
+    try {
+      this.stopProfileWatch();
+      let first = true;
+      this._profileUnsub = this.db.collection('users').doc(user.uid).onSnapshot(doc => {
+        if (first) { first = false; return; } // اللقطة الأولى = حالة الدخول الحالية
+        const s = session();
+        if (!s || s.uid !== user.uid) return;
+        if (!doc.exists) { this.forceSignOut('حسابك غير مفعّل بعد — تواصلي مع إدارة قسم القراءات لتفعيل حسابك.'); return; }
+        const u = doc.data() || {};
+        if (u.disabled) { this.forceSignOut('هذا الحساب موقوف — تواصلي مع إدارة قسم القراءات.'); return; }
+        const role = u.role || 'viewer', perms = u.perms || {};
+        if (role !== s.role || JSON.stringify(perms) !== JSON.stringify(s.perms || {})) {
+          setSession(Object.assign({}, s, { username: u.name || s.username, role: role, perms: perms }));
+          const nl = $('userNameLbl'); if (nl) nl.textContent = u.name || s.username;
+          const rl = $('userRoleLbl'); if (rl) rl.textContent = roleLabel(role);
+          if (typeof renderAll === 'function') renderAll();
+          toast('info', 'تحديث الصلاحيات', 'تم تحديث صلاحيات حسابك من إدارة قسم القراءات.');
+        }
+      }, err => { console.warn('profile watch error', err); });
+    } catch (e) { console.warn('profile watch failed', e); }
+  },
+  async forceSignOut(msg) {
+    if (this._forceSigningOut) return;
+    this._forceSigningOut = true;
+    this.stopProfileWatch();
+    setSession(null);
+    try { sessionStorage.setItem('daquran_login_msg', msg); } catch (e) {}
+    try { await this.auth.signOut(); } catch (e) {}
+    location.reload(); // إعادة تحميل كاملة تمسح البيانات من الذاكرة وتعود لشاشة الدخول
   },
   async login(email, pass) {
     try {
@@ -2814,6 +2861,10 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
 /* ---------- Init ---------- */
 (async function init() {
   applyTheme();
+  try {
+    const lm = sessionStorage.getItem('daquran_login_msg');
+    if (lm) { sessionStorage.removeItem('daquran_login_msg'); showLoginError(lm); }
+  } catch (e) {}
   refreshWebauthnUI();
   await seedUsers();
   records = ensureRecords();
