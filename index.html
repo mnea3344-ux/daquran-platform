@@ -13,7 +13,7 @@
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
-  var views=['dashboard','records','centers','govs','courses','teachers','students','registrations','assistant','data','settings'];
+  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','data','settings'];
   if(views.indexOf(v)<0)v='dashboard';
   var allowed=v==='settings'?s.role==='admin':(s.role==='admin'||!((s.perms&&s.perms[v]==='none')||(s.role==='viewer'&&(v==='data'||v==='assistant'))));
   r.dataset.lastView=allowed?v:'dashboard';
@@ -59,6 +59,8 @@ html.instant-session[data-last-view="centers"] #view-dashboard{display:none!impo
 html.instant-session[data-last-view="centers"] #view-centers{display:block!important}
 html.instant-session[data-last-view="govs"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="govs"] #view-govs{display:block!important}
+html.instant-session[data-last-view="stats"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="stats"] #view-stats{display:block!important}
 html.instant-session[data-last-view="courses"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="courses"] #view-courses{display:block!important}
 html.instant-session[data-last-view="teachers"] #view-dashboard{display:none!important}
@@ -576,6 +578,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     <button data-view="dashboard" class="active" onclick="showView('dashboard')">📊 لوحة التحكم</button>
     <button data-view="records" onclick="showView('records')">🗂️ السجلات</button>
     <button data-view="govs" onclick="showView('govs')">🗺️ المحافظات</button>
+    <button data-view="stats" onclick="showView('stats')">📊 إحصائيات المحافظات</button>
     <button data-view="centers" onclick="showView('centers')">🕌 المراكز</button>
     <button data-view="courses" onclick="showView('courses')">📚 الدورات</button>
     <button data-view="teachers" onclick="showView('teachers')">👩‍🏫 المدرّسات</button>
@@ -610,6 +613,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <section id="view-dashboard">
     <div class="stats" id="statCards"></div>
     <div class="stats" id="statCards2"></div>
+    <div class="card hidden" id="expiryCard" style="margin-bottom:14px; border-color:var(--warning); cursor:pointer" onclick="showView('courses')" title="فتح الدورات"></div>
     <div class="grid2">
       <div class="card"><h3>📍 التوزيع حسب المحافظة</h3><div id="chartGov"></div></div>
       <div class="card"><h3>📑 التوزيع حسب نوع العقد</h3><div id="chartContract"></div></div>
@@ -739,8 +743,31 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <button class="btn btn-ghost" onclick="clearFirebaseCfg()">إيقاف الربط السحابي</button>
       <p class="mut" id="fbStatus"></p>
     </div>
+    <div class="card" style="margin-top:12px">
+      <h3>📜 سجل التعديلات</h3>
+      <p class="mut">آخر العمليات التي قامت بها الموظفات على المنصة (إضافة، تعديل، حذف، قبول طلبات، استيراد، إدارة حسابات).</p>
+      <div class="field" style="max-width:320px"><label>تصفية حسب الموظفة</label><select id="activityUserFilter" onchange="renderActivity()"><option value="">كل الموظفات</option></select></div>
+      <div id="activityList"></div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>🗄️ النسخ الاحتياطية</h3>
+      <p class="mut">تُحفظ نسخة احتياطية تلقائية في السحابة مرة كل أسبوع عند فتح المنصة. يمكنك استعادة أي نسخة سابقة من هنا.</p>
+      <div id="backupsList"></div>
+    </div>
   </section>
 
+  <!-- ===== Governorate statistics ===== -->
+  <section id="view-stats" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>📊 إحصائيات المحافظات</h3>
+    <p class="mut" style="margin:0">ملخص شامل لكل محافظة: الطالبات، المدرّسات، المشرفات/العاملات، المراكز، وحصر الدورات (جديدة / قائمة / خريجة).</p></div>
+    <div class="stats" id="statsCards"></div>
+    <div class="card" style="margin-bottom:12px"><h3>🎓 الطالبات حسب المحافظة</h3><div id="statsChart"></div></div>
+    <div class="card"><h3>🗺️ جدول المحافظات</h3>
+      <div class="tablebox"><table style="min-width:760px">
+        <thead><tr><th>المحافظة</th><th>الطالبات</th><th>المدرّسات</th><th>المشرفات / العاملات</th><th>المراكز</th><th>دورات جديدة</th><th>دورات قائمة</th><th>دورات خريجة</th></tr></thead>
+        <tbody id="statsBody"></tbody>
+      </table></div>
+    </div>
   <!-- ===== Governorates hub ===== -->
   <section id="view-govs" class="hidden">
     <div class="card" style="margin-bottom:12px"><h3>🗺️ المحافظات — اضغطي على أي محافظة لفتح صفحتها الكاملة</h3>
@@ -837,6 +864,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <button data-view="records" onclick="showView('records')"><span class="ic">🗂️</span>السجلات</button>
   <button data-view="centers" onclick="showView('centers')"><span class="ic">🕌</span>المراكز</button>
   <button data-view="govs" onclick="showView('govs')"><span class="ic">🗺️</span>المحافظات</button>
+  <button data-view="stats" onclick="showView('stats')"><span class="ic">📊</span>الإحصائيات</button>
   <button data-view="courses" onclick="showView('courses')"><span class="ic">📚</span>الدورات</button>
   <button data-view="teachers" onclick="showView('teachers')"><span class="ic">👩‍🏫</span>المدرّسات</button>
   <button data-view="students" onclick="showView('students')"><span class="ic">🎓</span>الطالبات</button>
@@ -1105,6 +1133,13 @@ const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp
 const COURSE_STATUS_MAP = { 'قادمة': 'جديدة', 'جارية': 'قائمة', 'منتهية': 'خريجة' };
 function courseStatus(c) { const s = (c && typeof c === 'object') ? c.status : c; return COURSE_STATUS_MAP[s] || s || 'جديدة'; }
 const waLink = p => { const d = String(p || '').replace(/\D/g, ''); if (!d) return ''; const intl = d.startsWith('970') ? d : d.replace(/^0/, '970'); return 'https://wa.me/' + intl; };
+/* رسالة قبول واتساب جاهزة للطالبة/المدرّسة/المشرفة بعد قبول طلبها */
+function waAcceptLink(name, phone) {
+  const base = waLink(phone);
+  if (!base) return '';
+  const msg = 'السلام عليكم ' + (name || '') + '، تم قبول طلب تسجيلك في قسم القراءات بوزارة الأوقاف والشؤون الدينية. أهلاً وسهلاً بك.';
+  return base + '?text=' + encodeURIComponent(msg);
+}
 const phoneCell = p => { const l = waLink(p); return esc(p) + (l ? ' <a href="' + l + '" target="_blank" rel="noopener" title="مراسلة واتساب" onclick="event.stopPropagation()" style="text-decoration:none">💬</a>' : ''); };
 const num = v => { const n = parseFloat(String(v == null ? '' : v).replace(/[^0-9.]/g, '')); return isNaN(n) ? 0 : n; };
 const todayStr = () => new Date().toISOString().slice(0, 10);
@@ -1247,10 +1282,11 @@ function setSession(u) {
     try { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); } catch (e2) {}
   }
 }
-const SECTIONS = ['dashboard','records','govs','centers','courses','teachers','students','registrations','assistant','data'];
-const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', data:'استيراد وتصدير' };
+const SECTIONS = ['dashboard','records','govs','stats','centers','courses','teachers','students','registrations','assistant','data'];
+const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', data:'استيراد وتصدير' };
 function defaultPerm(role, section) {
   if (role === 'admin') return 'edit';
+  if (section === 'stats') return 'view'; // الإحصائيات متاحة لكل الأدوار افتراضياً
   if (role === 'editor') return (section === 'data' || section === 'assistant') ? 'view' : 'edit';
   if (role === 'viewer') return (section === 'data' || section === 'assistant') ? 'none' : 'view';
   return 'none';
@@ -1266,6 +1302,44 @@ function canView(section) { return permOf(section) !== 'none'; }
 function isAdmin() { const s = session(); return !!s && s.role === 'admin'; }
 function canEdit(section) { return permOf(section || state.view || 'records') === 'edit'; }
 function roleLabel(r) { return r === 'admin' ? 'مديرة النظام' : (r === 'editor' ? 'موظفة إدخال' : 'مشاهدة فقط'); }
+
+/* ---------- سجل تعديلات الموظفات ---------- */
+let activity = LS.get('daquran_activity', []);
+if (!Array.isArray(activity)) activity = [];
+function logActivity(action, detail) {
+  try {
+    if (typeof _applyingCloud !== 'undefined' && _applyingCloud) return; // لا تسجيل أثناء تطبيق بيانات السحابة/التحميل
+    const s = session();
+    activity.unshift({ ts: Date.now(), user: (s && (s.username || s.email)) || '—', action: String(action || ''), detail: String(detail || '') });
+    if (activity.length > 500) activity = activity.slice(0, 500);
+    LS.set('daquran_activity', activity);
+    markLocalDirty();
+    if (typeof Cloud !== 'undefined') Cloud.push();
+  } catch (e) { /* التسجيل لا يعطّل العملية الأصلية أبداً */ }
+}
+function fmtActivityTime(ts) {
+  try {
+    const d = new Date(ts);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('ar-EG') + ' — ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return '—'; }
+}
+function renderActivity() {
+  const box = $('activityList'); if (!box) return;
+  const users = Array.from(new Set(activity.map(a => a.user).filter(Boolean))).sort();
+  const sel = $('activityUserFilter');
+  if (sel) {
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">كل الموظفات</option>' + users.map(u => '<option' + (u === cur ? ' selected' : '') + '>' + esc(u) + '</option>').join('');
+  }
+  const f = sel ? sel.value : '';
+  const list = activity.filter(a => !f || a.user === f).slice(0, 100);
+  box.innerHTML = list.length ? list.map(a =>
+    '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; padding:8px 4px; border-bottom:1px dashed var(--line)">' +
+    '<b>' + esc(a.action) + '</b>' + (a.detail ? '<span>' + esc(a.detail) + '</span>' : '') +
+    '<span class="mut" style="margin-inline-start:auto">👤 ' + esc(a.user) + ' • 🕐 ' + fmtActivityTime(a.ts) + '</span></div>'
+  ).join('') : '<p class="mut">لا توجد عمليات مسجلة بعد.</p>';
+}
 function setUserChip(name, role) {
   const nl = $('userNameLbl'), rl = $('userRoleLbl');
   if (nl) nl.textContent = name || '—';
@@ -1309,7 +1383,7 @@ async function doLogout() {
   if (!okOut) return;
   setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
-const LAST_VIEWS = ['dashboard','records','centers','govs','courses','teachers','students','registrations','assistant','data','settings'];
+const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','data','settings'];
 function restoreLastView() {
   let v = 'dashboard';
   try { v = localStorage.getItem('daquran_last_view') || 'dashboard'; } catch (e) {}
@@ -1561,7 +1635,7 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'courses', 'teachers', 'students', 'registrations', 'assistant', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'registrations', 'assistant', 'data', 'settings'];
 function renderViewData(v) {
   if (v === 'records') renderRecords();
   if (v === 'centers') renderCenters();
@@ -1571,6 +1645,8 @@ function renderViewData(v) {
   if (v === 'teachers') renderTeachers();
   if (v === 'students') renderStudents();
   if (v === 'registrations') renderRegistrations();
+  if (v === 'stats') renderStats();
+  if (v === 'settings') { renderActivity(); renderBackups(); }
 }
 function showView(v, opts) {
   if (v === 'settings' && !isAdmin()) { toast('error', 'غير مصرح ⛔', 'الإعدادات متاحة لمديرة النظام فقط'); return; }
@@ -1634,7 +1710,92 @@ function renderDashboard() {
       .map(x => '<div class="stat"><div style="font-size:19px">' + x[0] + '</div><div class="num">' + x[1] + '</div><div class="lbl">' + x[2] + '</div></div>').join('');
   }
   const top = centerAgg().filter(c => c.center !== 'بدون مركز').sort((a, b) => b.students - a.students).slice(0, 5);
+  renderExpiryCard();
   $('topCenters').innerHTML = top.length ? top.map((c, i) => '<li><span>' + (i + 1) + '. ' + esc(c.center) + '</span><b>' + c.students + ' طالبة</b></li>').join('') : '<li class="mut">لا توجد بيانات بعد</li>';
+}
+/* ---------- تنبيه انتهاء الدورات ---------- */
+function daysLabel(n) {
+  const a = Math.abs(n);
+  if (a === 1) return 'يوم واحد';
+  if (a === 2) return 'يومان';
+  if (a >= 3 && a <= 10) return a + ' أيام';
+  return a + ' يوم';
+}
+function expiringCourses(now) {
+  const cs = (typeof courses !== 'undefined' && Array.isArray(courses)) ? courses : [];
+  const today = new Date(now || Date.now()); today.setHours(0, 0, 0, 0);
+  return cs.map(c => {
+    const st = courseStatus(c);
+    if (st !== 'قائمة' && st !== 'جديدة') return null;
+    if (!c.endDate) return null;
+    const end = new Date(c.endDate + 'T00:00:00');
+    if (isNaN(end.getTime())) return null;
+    const diff = Math.round((end - today) / 86400000);
+    if (diff > 14) return null;
+    return { course: c, endDate: c.endDate, diff: diff };
+  }).filter(Boolean).sort((a, b) => a.diff - b.diff);
+}
+function renderExpiryCard() {
+  const card = $('expiryCard'); if (!card) return;
+  const list = expiringCourses();
+  if (!list.length) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+  card.classList.remove('hidden');
+  card.innerHTML = '<h3>⏰ دورات قربت تنتهي (' + list.length + ')</h3>' + list.map(x => {
+    const lbl = x.diff < 0 ? 'انتهت قبل ' + daysLabel(x.diff) : (x.diff === 0 ? 'تنتهي اليوم' : 'بقي ' + daysLabel(x.diff));
+    const color = x.diff < 0 ? 'var(--danger)' : 'var(--warning)';
+    return '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center; padding:7px 4px; border-bottom:1px dashed var(--line)">' +
+      '<b>📚 ' + esc(x.course.title) + '</b>' +
+      (x.course.center ? '<span class="mut">🕌 ' + esc(x.course.center) + '</span>' : '') +
+      '<span class="mut">تاريخ الانتهاء: ' + esc(x.endDate) + '</span>' +
+      '<b style="margin-inline-start:auto; color:' + color + '">' + lbl + '</b></div>';
+  }).join('') + '<p class="mut" style="margin:8px 0 0">اضغطي لفتح الدورات وتحويل المنتهية إلى «خريجة» أو تمديدها ⬅</p>';
+}
+/* ---------- إحصائيات المحافظات ---------- */
+const GOV_ORDER = ['غزة', 'الوسطى', 'الشمال', 'خانيونس', 'رفح'];
+function govStatsAgg() {
+  const cs = (typeof courses !== 'undefined' && Array.isArray(courses)) ? courses : [];
+  const tc = (typeof teachers !== 'undefined' && Array.isArray(teachers)) ? teachers : [];
+  const st = (typeof students !== 'undefined' && Array.isArray(students)) ? students : [];
+  const m = {};
+  const bucket = g => {
+    g = String(g || '').trim() || 'غير محددة';
+    if (!m[g]) m[g] = { gov: g, students: 0, teachers: 0, records: 0, centers: new Set(), cNew: 0, cActive: 0, cGrad: 0 };
+    return m[g];
+  };
+  GOV_ORDER.forEach(g => bucket(g));
+  st.forEach(x => { const b = bucket(x.gov); b.students++; if (x.center) b.centers.add(String(x.center).trim()); });
+  tc.forEach(x => { const b = bucket(x.gov); b.teachers++; if (x.center) b.centers.add(String(x.center).trim()); });
+  records.forEach(x => { const b = bucket(x.gov); b.records++; if (x.center) b.centers.add(String(x.center).trim()); });
+  cs.forEach(c => {
+    const b = bucket(c.gov), stt = courseStatus(c);
+    if (stt === 'قائمة') b.cActive++; else if (stt === 'خريجة') b.cGrad++; else b.cNew++;
+  });
+  return Object.values(m).sort((a, b) => {
+    const ia = GOV_ORDER.indexOf(a.gov), ib = GOV_ORDER.indexOf(b.gov);
+    if (a.gov === 'غير محددة') return 1;
+    if (b.gov === 'غير محددة') return -1;
+    return (ia < 0 ? 90 : ia) - (ib < 0 ? 90 : ib);
+  }).filter(g => GOV_ORDER.includes(g.gov) || g.students || g.teachers || g.records || g.cNew || g.cActive || g.cGrad);
+}
+function renderStats() {
+  if (!$('statsBody')) return;
+  const list = govStatsAgg();
+  const tot = list.reduce((a, g) => ({
+    students: a.students + g.students, teachers: a.teachers + g.teachers, records: a.records + g.records,
+    centers: a.centers + g.centers.size, cNew: a.cNew + g.cNew, cActive: a.cActive + g.cActive, cGrad: a.cGrad + g.cGrad
+  }), { students: 0, teachers: 0, records: 0, centers: 0, cNew: 0, cActive: 0, cGrad: 0 });
+  $('statsCards').innerHTML =
+    [['🎓', tot.students, 'إجمالي الطالبات'], ['👩‍🏫', tot.teachers, 'إجمالي المدرّسات'], ['🧕', tot.records, 'المشرفات / العاملات'],
+     ['🕌', tot.centers, 'المراكز'], ['▶️', tot.cActive, 'دورات قائمة'], ['🆕', tot.cNew, 'دورات جديدة'], ['🎓', tot.cGrad, 'دورات خريجة']]
+    .map(x => '<div class="stat"><div style="font-size:19px">' + x[0] + '</div><div class="num">' + x[1] + '</div><div class="lbl">' + x[2] + '</div></div>').join('');
+  $('statsChart').innerHTML = barsHtml(list.map(g => [g.gov, g.students]), tot.students);
+  $('statsBody').innerHTML = list.map(g =>
+    '<tr><td data-label="المحافظة"><b>🗺️ ' + esc(g.gov) + '</b></td>' +
+    '<td data-label="الطالبات">' + g.students + '</td><td data-label="المدرّسات">' + g.teachers + '</td>' +
+    '<td data-label="المشرفات / العاملات">' + g.records + '</td><td data-label="المراكز">' + g.centers.size + '</td>' +
+    '<td data-label="دورات جديدة">' + g.cNew + '</td><td data-label="دورات قائمة">' + g.cActive + '</td>' +
+    '<td data-label="دورات خريجة">' + g.cGrad + '</td></tr>'
+  ).join('') || '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد بيانات بعد</td></tr>';
 }
 </script>
 
@@ -1747,6 +1908,7 @@ function saveRecord() {
   DB.saveRecords(records);
   indexPerson('مشرفة', data);
   if (oldRecord && oldRecord.name) unindexPerson('مشرفة', oldRecord, records.filter(x => x._id !== id));
+  logActivity(id ? 'تعديل سجل' : 'إضافة سجل', data.name);
   buildFilterOptions(); buildDatalists(); renderAll(); closeModal();
   toast('success', 'تم ✔️', 'تم حفظ السجل بنجاح');
 }
@@ -1759,6 +1921,7 @@ async function deleteRecord() {
   records = records.filter(x => x._id !== id);
   DB.saveRecords(records);
   if (r) unindexPerson('مشرفة', r, records);
+  logActivity('حذف سجل', r ? r.name : '');
   buildFilterOptions(); buildDatalists(); renderAll(); closeModal();
   toast('success', 'تم', 'تم حذف السجل');
 }
@@ -1903,16 +2066,19 @@ function saveCourse() {
   if (!d.title) { markInvalid($('c_title'), 'عنوان الدورة مطلوب'); focusInvalid($('c_title')); return; }
   if (id) Object.assign(courses.find(x => x.id === id), d);
   else { d.id = uid(); courses.unshift(d); }
+  logActivity(id ? 'تعديل دورة' : 'إضافة دورة', d.title);
   saveCourses(); closeCourseModal(); renderCourses(); renderDashboard();
   toast('success', 'تم ✔️', 'تم حفظ الدورة');
 }
 async function deleteCourse() {
   if (!canEdit('courses')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
   const id = $('c_id').value;
+  const delCourse = courses.find(x => x.id === id);
   const okDel = await confirmDialog({ title: 'حذف الدورة؟', text: 'سيتم حذف الدورة وفك ارتباط الطالبات بها (لن تُحذف الطالبات).', confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
   courses = courses.filter(x => x.id !== id);
   students.forEach(s => { if (s.courseId === id) s.courseId = ''; });
+  logActivity('حذف دورة', delCourse ? delCourse.title : '');
   saveCourses(); saveStudents(); closeCourseModal(); renderCourses(); renderDashboard();
   toast('success', 'تم', 'تم حذف الدورة');
 }
@@ -1989,6 +2155,7 @@ function saveTeacher() {
   else { d.id = uid(); teachers.unshift(d); }
   saveTeachers(); indexPerson('مدرّسة', d);
   if (oldTeacher && oldTeacher.name) unindexPerson('مدرّسة', oldTeacher, teachers.filter(x => x.id !== id));
+  logActivity(id ? 'تعديل مدرّسة' : 'إضافة مدرّسة', d.name);
   closeTeacherModal(); renderTeachers(); renderDashboard();
   toast('success', 'تم ✔️', 'تم حفظ المدرّسة');
 }
@@ -2001,6 +2168,7 @@ async function deleteTeacher() {
   teachers = teachers.filter(x => x.id !== id);
   saveTeachers();
   if (oldTeacher) unindexPerson('مدرّسة', oldTeacher, teachers);
+  logActivity('حذف مدرّسة', oldTeacher ? oldTeacher.name : '');
   closeTeacherModal(); renderTeachers(); renderDashboard();
   toast('success', 'تم', 'تم الحذف');
 }
@@ -2012,6 +2180,7 @@ function assignAsTeacher() {
   if (isDuplicatePerson(teachers, candTeacher, 'id', '')) return toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة');
   const newTeacher = { id: uid(), name: name, idNo: candTeacher.idNo, phone: candTeacher.phone, center: $('f_center').value.trim(), gov: $('f_gov').value, dept: $('f_dept').value.trim(), specialty: '', courseType: '', contract: $('f_contract') ? $('f_contract').value.trim() : '', studentsCount: $('f_students') ? $('f_students').value.trim() : '', courseSchedule: $('f_schedule') ? $('f_schedule').value.trim() : '', mode: $('f_mode') ? $('f_mode').value : 'وجاهي', birthDate: $('f_birthDate') ? $('f_birthDate').value : '', qualification: $('f_qualification') ? $('f_qualification').value.trim() : '', lastCourse: '', coursePlace: '', region: $('f_region') ? $('f_region').value : '', courseStart: '', supervisor: $('f_supervisor') ? $('f_supervisor').value.trim() : '', notes: 'عُيّنت من سجل العاملات' };
   teachers.unshift(newTeacher);
+  logActivity('إضافة مدرّسة', name);
   saveTeachers(); indexPerson('مدرّسة', newTeacher); renderTeachers(); renderDashboard();
   toast('success', 'تم ✔️', 'تم تعيين ' + name + ' كمدرّسة — تجدينها في قائمة المدرّسات');
 }
@@ -2060,6 +2229,7 @@ function saveStudent() {
   else { d.id = uid(); students.unshift(d); }
   saveStudents(); indexPerson('طالبة', d);
   if (oldStudent && oldStudent.name) unindexPerson('طالبة', oldStudent, students.filter(x => x.id !== id));
+  logActivity(id ? 'تعديل طالبة' : 'إضافة طالبة', d.name);
   closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
   toast('success', 'تم ✔️', 'تم حفظ الطالبة');
 }
@@ -2072,6 +2242,7 @@ async function deleteStudent() {
   students = students.filter(x => x.id !== id);
   saveStudents();
   if (oldStudent) unindexPerson('طالبة', oldStudent, students);
+  logActivity('حذف طالبة', oldStudent ? oldStudent.name : '');
   closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
   toast('success', 'تم', 'تم الحذف');
 }
@@ -2081,6 +2252,14 @@ async function deleteStudent() {
 /* =====================================================================
    إدارة المستخدمين والموظفات (للمديرة فقط)
    ===================================================================== */
+function fmtAccountDate(v) {
+  try {
+    if (!v) return '—';
+    const d = v.toDate ? v.toDate() : new Date(v);
+    if (isNaN(d.getTime())) return '—';
+    return d.toLocaleDateString('ar-EG') + ' — ' + d.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' });
+  } catch (e) { return '—'; }
+}
 function renderUsers() {
   const box = $('usersBox'); if (!box) return;
   if (Cloud.enabled) { renderCloudUsers(box); return; }
@@ -2089,6 +2268,7 @@ function renderUsers() {
   box.innerHTML =
     users.map(u => '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:9px 4px; border-bottom:1px dashed var(--line)">' +
       '<b style="min-width:110px">👤 ' + esc(u.username) + '</b>' +
+      '<span class="mut">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span>' +
       '<select onchange="setUserRole(\'' + esc(u.username) + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
       ['admin', 'editor', 'viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
       '<button class="btn btn-ghost btn-sm" onclick="resetUserPass(\'' + esc(u.username) + '\')">🔑 إعادة تعيين كلمة المرور</button>' +
@@ -2106,8 +2286,8 @@ async function addUser() {
   if (pass.length < 6) { markInvalid($('nu_pass'), 'كلمة المرور 6 أحرف على الأقل'); focusInvalid($('nu_pass')); return; }
   const users = DB.loadUsers();
   if (users.some(u => u.username.toLowerCase() === name.toLowerCase())) { markInvalid($('nu_name'), 'اسم المستخدم موجود من قبل'); focusInvalid($('nu_name')); return; }
-  users.push({ username: name, passHash: await sha256(pass), role: role, mustChange: true });
-  DB.saveUsers(users); renderUsers();
+  users.push({ username: name, passHash: await sha256(pass), role: role, mustChange: true, createdAt: Date.now() });
+  DB.saveUsers(users); logActivity('إضافة حساب موظفة', name); renderUsers();
   toast('success', 'تم ✔️', 'تمت إضافة المستخدم: ' + name);
 }
 function setUserRole(username, role) {
@@ -2115,7 +2295,7 @@ function setUserRole(username, role) {
   if (role !== 'admin' && users.filter(u => u.role === 'admin').length <= 1 && users.find(u => u.username === username && u.role === 'admin'))
     return toast('error', 'لا يمكن', 'يجب أن تبقى مديرة واحدة على الأقل'), renderUsers();
   const u = users.find(x => x.username === username); if (!u) return;
-  u.role = role; DB.saveUsers(users);
+  u.role = role; DB.saveUsers(users); logActivity('تغيير دور حساب', username + ' ← ' + roleLabel(role));
   toast('success', 'تم', 'تم تحديث دور ' + username + ' إلى: ' + roleLabel(role));
 }
 async function resetUserPass(username) {
@@ -2135,7 +2315,7 @@ async function deleteUser(username) {
     return toast('error', 'لا يمكن', 'لا يمكن حذف المديرة الوحيدة');
   const okDel = await confirmDialog({ title: 'حذف المستخدم؟', text: username, confirmText: 'نعم، حذف', danger: true });
   if (!okDel) return;
-  DB.saveUsers(users.filter(u => u.username !== username));
+  DB.saveUsers(users.filter(u => u.username !== username)); logActivity('حذف حساب موظفة', username);
   renderUsers(); toast('success', 'تم', 'تم حذف المستخدم');
 }
 
@@ -2166,7 +2346,7 @@ async function renderCloudUsers(box) {
     box.innerHTML = '<p class="mut">تعذّر تحميل الحسابات — تأكدي من نشر قواعد الأمان المحدّثة في Firebase.</p>';
     return;
   }
-  users.sort((a, b) => (a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0));
+  users.sort((a, b) => ((a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0)) || ((Number(a.createdAt) || 0) - (Number(b.createdAt) || 0)));
   _cloudUsersCache = users;
   if (!_accountIndexBackfilled) { _accountIndexBackfilled = true; users.forEach(u => indexAccountEmail(u.email)); }
   const me = session();
@@ -2176,11 +2356,13 @@ async function renderCloudUsers(box) {
       '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap">' +
       '<b style="min-width:110px">👤 ' + esc(u.name || '—') + (me && me.uid === u.uid ? ' (أنتِ)' : '') + '</b>' +
       '<span class="mut" dir="ltr">' + esc(u.email || '') + '</span>' +
-      (u.disabled ? '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>' : '') +
+      (u.disabled ? '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>' : '<span style="color:#1F9D66; font-weight:700">✔️ فعّال</span>') +
+      '<span class="mut">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span>' +
       '<select onchange="setCloudUserRole(\'' + u.uid + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
       ['admin','editor','viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
       '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + u.uid + '\')">📧 رابط تغيير كلمة المرور</button>' +
       '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + u.uid + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
+      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\')">🗑 حذف</button>' +
 
       '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:700">🔐 صلاحيات الأقسام</summary>' +
       permsGrid('', u.perms, u.role, sec => "setCloudUserPerm('" + u.uid + "', '" + sec + "', this.value)") +
@@ -2218,6 +2400,7 @@ async function addCloudUser() {
     }
     try { await secondary.auth().signOut(); } catch (e4) {}
     indexAccountEmail(email);
+    logActivity('إضافة حساب موظفة', name + ' (' + email + ')');
     toast('success', 'تم ✔️', 'تمت إضافة الموظفة: ' + name);
     renderUsers();
   } catch (e) {
@@ -2255,6 +2438,7 @@ async function setCloudUserRole(uid, role) {
   }
   try {
     await Cloud.db.collection('users').doc(uid).update({ role: role });
+    logActivity('تغيير دور حساب', ((_cloudUsersCache.find(u => u.uid === uid) || {}).name || uid) + ' ← ' + roleLabel(role));
     toast('success', 'تم', 'تم تحديث الدور إلى: ' + roleLabel(role));
     renderUsers();
   } catch (e) { toast('error', 'خطأ', 'تعذّر تحديث الدور'); renderUsers(); }
@@ -2263,6 +2447,7 @@ async function setCloudUserPerm(uid, section, value) {
   try {
     const upd = {}; upd['perms.' + section] = value;
     await Cloud.db.collection('users').doc(uid).update(upd);
+    logActivity('تغيير صلاحيات', ((_cloudUsersCache.find(u => u.uid === uid) || {}).name || uid) + ' — ' + SECTION_LABELS[section] + ': ' + value);
     toast('success', 'تم', 'تم تحديث صلاحية: ' + SECTION_LABELS[section]);
   } catch (e) { toast('error', 'خطأ', 'تعذّر تحديث الصلاحية'); renderUsers(); }
 }
@@ -2272,6 +2457,7 @@ async function toggleCloudUser(uid, disabled) {
   if (disabled && await isLastAdmin(uid)) return toast('error', 'لا يمكن', 'لا يمكن إيقاف آخر مديرة في النظام');
   try {
     await Cloud.db.collection('users').doc(uid).update({ disabled: disabled });
+    logActivity(disabled ? 'إيقاف حساب موظفة' : 'تفعيل حساب موظفة', (_cloudUsersCache.find(u => u.uid === uid) || {}).name || uid);
     toast('success', 'تم', disabled ? 'تم إيقاف الحساب' : 'تم تفعيل الحساب');
     renderUsers();
   } catch (e) { toast('error', 'خطأ', 'تعذّر تغيير حالة الحساب'); }
@@ -2295,6 +2481,7 @@ async function deleteCloudUser(uid) {
   if (!okDel) return;
   try {
     await Cloud.db.collection('users').doc(uid).delete();
+    logActivity('حذف حساب موظفة', name + (email ? ' (' + email + ')' : ''));
     unindexAccountEmail(email);
     toast('success', 'تم', 'تم حذف الحساب');
     renderUsers();
@@ -2407,6 +2594,7 @@ async function applyImported(newRecs, sourceLabel) {
   if (res === true) records = newRecs;
   else if (res === 'alt') records = records.filter(r => !r._sample).concat(newRecs);
   else return;
+  logActivity('استيراد بيانات', sourceLabel + ' — ' + newRecs.length + ' سجل');
   DB.saveRecords(records);
   syncPersonIndex('مشرفة', oldRecords, records);
   buildFilterOptions(); buildDatalists(); renderAll();
@@ -2492,7 +2680,7 @@ function printReport() {
   window.print();
 }
 function exportBackup() {
-  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
+  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
   download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(data, null, 1), 'application/json');
 }
 function importBackup() {
@@ -2504,11 +2692,13 @@ function importBackup() {
     if (!okRes) return;
     const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
     records = data.records; courses = data.courses || []; teachers = data.teachers || []; students = data.students || [];
+    if (Array.isArray(data.activity)) { activity = data.activity.slice(0, 500); LS.set('daquran_activity', activity); }
     if (Array.isArray(data.users) && data.users.length) DB.saveUsers(data.users);
     DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents();
     syncPersonIndex('مشرفة', oldRecords, records);
     syncPersonIndex('مدرّسة', oldTeachers, teachers);
     syncPersonIndex('طالبة', oldStudents, students);
+    logActivity('استعادة نسخة احتياطية', 'من ملف');
     buildFilterOptions(); buildDatalists(); renderAll(); renderUsers();
     toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
   });
@@ -2793,7 +2983,81 @@ function fillSettings() {
   const cfg = LS.get('daquran_firebase', null) || FIREBASE_CONFIG;
   ['apiKey', 'authDomain', 'projectId', 'appId'].forEach(k => { const el = $('fb_' + k); if (el) el.value = cfg[k] || ''; });
   $('fbStatus').textContent = Cloud.enabled ? '☁️ الربط السحابي مفعّل الآن.' : 'الربط السحابي غير مفعّل — تعمل المنصة محلياً.';
+  renderActivity(); renderBackups();
   $('storageNote').innerHTML = Cloud.enabled ? 'وضع التخزين الحالي: <b>سحابي (Firebase)</b> — تتم مزامنة السجلات تلقائياً.' : 'وضع التخزين الحالي: <b>محلي على هذا الجهاز</b> (localStorage). البيانات لا تغادر الجهاز إلا إذا فعّلتِ الربط السحابي من الإعدادات.';
+}
+/* ---------- النسخ الاحتياطية التلقائية الأسبوعية (سحابة) ---------- */
+function hasRealData() {
+  return records.some(r => !(r && r._sample)) || courses.length > 0 || teachers.length > 0 || students.length > 0;
+}
+function backupDue(lastAt, now, hasData) {
+  if (!hasData) return false;
+  if (!lastAt) return true;
+  return (now - lastAt) >= 7 * 86400000;
+}
+let _autoBackupChecked = false;
+async function maybeAutoBackup() {
+  if (_autoBackupChecked) return;
+  _autoBackupChecked = true;
+  try {
+    if (!Cloud.enabled || !Cloud.db) return;
+    const s = session();
+    if (!s || (s.role !== 'admin' && s.role !== 'editor')) return;
+    if (!hasRealData()) return;
+    const metaDoc = await Cloud.db.collection('daquran').doc('backup-meta').get();
+    const meta = metaDoc.exists ? (metaDoc.data() || {}) : {};
+    const now = Date.now();
+    if (!backupDue(Number(meta.lastAt) || 0, now, true)) return;
+    const id = 'backup-' + new Date(now).toISOString().slice(0, 10);
+    await Cloud.db.collection('daquran').doc(id).set({
+      records: records, courses: courses, teachers: teachers, students: students,
+      activity: activity, updatedAt: now, kind: 'auto'
+    });
+    const ids = (Array.isArray(meta.ids) ? meta.ids : []).filter(x => x !== id);
+    ids.push(id);
+    await Cloud.db.collection('daquran').doc('backup-meta').set({ lastAt: now, ids: ids.slice(-8) });
+    toast('info', '🗄️ نسخة احتياطية', 'تم حفظ نسخة احتياطية تلقائية أسبوعية');
+  } catch (e) { console.warn('auto backup failed', e); }
+}
+async function renderBackups() {
+  const box = $('backupsList'); if (!box) return;
+  if (!isAdmin()) { box.innerHTML = '<p class="mut">النسخ الاحتياطية متاحة لمديرة النظام فقط.</p>'; return; }
+  if (!Cloud.enabled || !Cloud.db) { box.innerHTML = '<p class="mut">النسخ التلقائية تعمل مع الربط السحابي فقط. في الوضع المحلي استخدمي «نسخة احتياطية كاملة» من شاشة الاستيراد والتصدير.</p>'; return; }
+  box.innerHTML = '<p class="mut">جارٍ تحميل النسخ الاحتياطية…</p>';
+  try {
+    const metaDoc = await Cloud.db.collection('daquran').doc('backup-meta').get();
+    const meta = metaDoc.exists ? (metaDoc.data() || {}) : {};
+    const ids = (Array.isArray(meta.ids) ? meta.ids : []).slice().reverse();
+    box.innerHTML = (meta.lastAt ? '<p class="mut">آخر نسخة تلقائية: ' + fmtAccountDate(meta.lastAt) + '</p>' : '') +
+      (ids.length ? ids.map(id =>
+        '<div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 4px; border-bottom:1px dashed var(--line)">' +
+        '<b>🗄️ نسخة ' + esc(id.replace('backup-', '')) + '</b>' +
+        '<button class="btn btn-ghost btn-sm" style="margin-inline-start:auto" onclick="restoreCloudBackup(\'' + esc(id) + '\')">↩️ استعادة</button></div>'
+      ).join('') : '<p class="mut">لا توجد نسخ احتياطية سحابية بعد — ستُحفظ أول نسخة تلقائياً عند فتح المنصة.</p>');
+  } catch (e) {
+    box.innerHTML = '<p class="mut">تعذّر تحميل النسخ الاحتياطية — تحققي من الاتصال.</p>';
+  }
+}
+async function restoreCloudBackup(id) {
+  if (!isAdmin() || !Cloud.db) return;
+  const okRes = await confirmDialog({ title: 'استعادة النسخة الاحتياطية؟', text: 'ستحل نسخة ' + id.replace('backup-', '') + ' محل كل البيانات الحالية (سجلات، دورات، مدرّسات، طالبات).', confirmText: 'نعم، استعادة', danger: true });
+  if (!okRes) return;
+  try {
+    const doc = await Cloud.db.collection('daquran').doc(id).get();
+    if (!doc.exists) return toast('error', 'خطأ', 'النسخة الاحتياطية غير موجودة');
+    const d = doc.data() || {};
+    if (!Array.isArray(d.records)) return toast('error', 'خطأ', 'النسخة الاحتياطية غير صالحة');
+    const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
+    records = d.records; courses = d.courses || []; teachers = d.teachers || []; students = d.students || [];
+    if (Array.isArray(d.activity)) { activity = d.activity.slice(0, 500); LS.set('daquran_activity', activity); }
+    logActivity('استعادة نسخة احتياطية', id);
+    DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents();
+    syncPersonIndex('مشرفة', oldRecords, records);
+    syncPersonIndex('مدرّسة', oldTeachers, teachers);
+    syncPersonIndex('طالبة', oldStudents, students);
+    buildFilterOptions(); buildDatalists(); renderAll(); renderTeachers(); renderStudents(); renderCourses();
+    toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
+  } catch (e) { toast('error', 'خطأ', 'تعذّرت الاستعادة — تحققي من الاتصال'); }
 }
 function saveAiKey() {
   const k = $('aiKey').value.trim();
@@ -2928,6 +3192,7 @@ const Cloud = {
       if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
       this.watchProfile(user);
       this.enterOrLock(user, cache.name || user.email);
+      maybeAutoBackup();
       return;
     }
     const u = res.data;
@@ -2945,6 +3210,7 @@ const Cloud = {
     if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
     this.watchProfile(user);
     this.enterOrLock(user, u.name || user.email);
+    maybeAutoBackup();
   },
   _profileUnsub: null, _forceSigningOut: false,
   stopProfileWatch() {
@@ -3034,6 +3300,7 @@ const Cloud = {
           if (Array.isArray(d.courses)) { courses = d.courses; saveCourses(); }
           if (Array.isArray(d.teachers)) { teachers = d.teachers; saveTeachers(); }
           if (Array.isArray(d.students)) { students = d.students; saveStudents(); }
+          if (Array.isArray(d.activity)) { activity = d.activity.slice(0, 500); LS.set('daquran_activity', activity); }
         } finally { this._suppress = false; _applyingCloud = false; }
         syncPersonIndex('مشرفة', oldRecords, records);
         syncPersonIndex('مدرّسة', oldTeachers, teachers);
@@ -3051,7 +3318,7 @@ const Cloud = {
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => {
       const ts = Date.now();
-      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, updatedAt: ts })
+      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, updatedAt: ts })
         .then(() => { try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {} })
         .catch(e => console.warn('cloud push failed', e));
     }, 600);
@@ -3169,6 +3436,7 @@ function renderRegistrations() {
       (r.notes ? '<div class="reg-row"><span>📝 ملاحظات</span><b>' + esc(r.notes) + '</b></div>' : '') +
       '<div class="reg-actions">' +
       (isNew ? '<button class="btn btn-gold btn-sm" onclick="acceptRegistration(this, \'' + fid + '\')">' + acceptLabel + '</button>' : '') +
+      (st === 'مقبولة' && r.phone ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waAcceptLink(r.studentName, r.phone)) + '">💬 واتساب</a>' : '') +
       '<button class="btn btn-danger btn-sm" onclick="deleteRegistration(this, \'' + fid + '\')">🗑 حذف</button>' +
       '</div></div>';
   }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
@@ -3251,6 +3519,7 @@ async function acceptRegistration(btn, fid) {
   if (!r) return;
   await withLoading(btn, async () => {
     const res = await acceptOneRegistration(r, true);
+    logActivity('قبول طلب تسجيل', res.type + ': ' + res.name + (res.result === 'duplicate' ? ' (مضاف بالفعل)' : ''));
     renderDashboard(); renderRegistrations();
     if (res.result === 'duplicate') toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة');
     else toast('success', 'تم ✔️', 'أصبحت «' + res.name + '» ' + res.type + ' مسجلة');
@@ -3272,6 +3541,7 @@ async function acceptAllRegistrations(btn) {
     }
     buildFilterOptions(); buildDatalists();
     renderAll(); renderTeachers(); renderStudents(); renderDashboard(); renderRegistrations();
+    logActivity('قبول كل الطلبات', 'قُبل ' + accepted + '، مضاف بالفعل ' + duplicates + (errors ? '، أخطاء ' + errors : ''));
     let msg = 'تم قبول ' + accepted + ' طلب';
     if (duplicates) msg += '، و' + duplicates + ' كان مضافاً بالفعل';
     if (errors) msg += '، وتعذّر قبول ' + errors + ' طلب';
@@ -3286,6 +3556,7 @@ async function deleteRegistration(btn, fid) {
   await withLoading(btn, async () => {
     await Cloud.db.collection('registrations').doc(fid).delete();
     if (r && r.refCode) { try { await Cloud.db.collection('registrationStatus').doc(r.refCode).set({ status: 'مرفوض', center: r.center || '', createdAt: r.createdAt || null }, { merge: true }); } catch (e) { console.warn('status sync failed:', e); } }
+    logActivity('رفض/حذف طلب تسجيل', r ? (r.studentName || '') : '');
     toast('success', 'تم', 'تم حذف الطلب');
   });
 }
