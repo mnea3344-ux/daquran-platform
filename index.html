@@ -27,6 +27,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <style>
 /* ================= Metronic-style design system ================= */
 :root{
@@ -830,6 +831,19 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
         <p class="mut" id="storageNote">وضع التخزين الحالي: <b>محلي على هذا الجهاز</b> (localStorage). البيانات لا تغادر الجهاز إلا إذا فعّلتِ الربط السحابي من الإعدادات.</p>
       </div>
     </div>
+    <div class="card" style="margin-top:12px" id="sanadIoCard">
+      <h3>📜 الأسانيد</h3>
+      <p class="mut">استوردي ملف إجازة Word (.docx) أو نص (.txt) — حتى عدة ملفات معاً — وستُقرأ بيانات المجازة والشيخ/الشيخة المُجيز/ة والرواية والتاريخ وسلسلة السند تلقائياً (بالذكاء الاصطناعي إن كان المفتاح محفوظاً)، ثم تراجعينها وتعدّلينها قبل الحفظ في قسم «السند والإجازات». ويمكنك أيضاً استيراد الأسانيد وتصديرها بإكسل.</p>
+      <div class="field"><label>ملفات إجازة Word / نص (.docx / .txt)</label><input type="file" id="impSanadDoc" accept=".docx,.txt" multiple></div>
+      <button class="btn btn-gold" onclick="withLoading(this, importSanadDocs)">📜 قراءة الإجازات وتعبئتها</button>
+      <hr style="border-color:var(--line); margin:18px 0">
+      <div class="field"><label>ملف أسانيد إكسل / CSV</label><input type="file" id="impSanadExcel" accept=".xlsx,.xls,.csv"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn btn-ghost" onclick="withLoading(this, importSanadExcel)">استيراد أسانيد إكسل</button>
+        <button class="btn btn-ghost" onclick="exportSanadExcel()">تصدير الأسانيد Excel</button>
+        <button class="btn btn-ghost" onclick="downloadSanadTemplate()">⬇️ تنزيل نموذج Excel</button>
+      </div>
+    </div>
   </section>
 
   <!-- ===== Settings ===== -->
@@ -1232,6 +1246,19 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     </div>
   </div>
 </div>
+<!-- ================= SANAD IMPORT PREVIEW MODAL ================= -->
+<div id="sanadImportModal" class="modal hidden">
+  <div class="modal-box" style="max-width:780px">
+    <h3>📜 مراجعة الأسانيد المستوردة</h3>
+    <p class="mut">راجعي البيانات المستخرجة تلقائياً وعدّلي ما يلزم، ثم اضغطي «حفظ الكل». السجلات المكررة تكون غير محددة افتراضياً.</p>
+    <div id="sanadImportList"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:6px">
+      <button class="btn btn-gold" id="sanadImportSaveBtn" onclick="withLoading(this, saveSanadImport)">💾 حفظ الكل</button>
+      <button class="btn btn-ghost" onclick="closeSanadImport()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 
 <!-- ================= TOASTS ================= -->
 <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
@@ -3333,6 +3360,387 @@ function importBackup() {
     buildFilterOptions(); buildDatalists(); renderAll(); renderUsers();
     toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
   });
+}
+
+/* =====================================================================
+   📜 الأسانيد في الاستيراد والتصدير: قراءة ملف إجازة Word/نص وتعبئة
+   بيانات المجازة تلقائياً (ذكاء اصطناعي إن توفر المفتاح، وإلا قراءة
+   نمطية)، مع معاينة قابلة للتعديل قبل الحفظ + إكسل تصدير/استيراد/نموذج
+   ===================================================================== */
+const SANAD_GOVS = ['غزة', 'الشمال', 'الوسطى', 'خانيونس', 'رفح'];
+const SANAD_PERSON_TYPES = ['مدرّسة', 'مشرفة', 'طالبة', 'أخرى'];
+function sanadNormDigits(s) {
+  return String(s == null ? '' : s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+}
+function sanadCleanName(s) {
+  return String(s || '').replace(/[«»"“”]/g, '').replace(/\s+/g, ' ').trim().replace(/[،.؛:]+$/, '').trim();
+}
+const SANAD_MONTHS = {
+  'يناير': 1, 'فبراير': 2, 'مارس': 3, 'أبريل': 4, 'ابريل': 4, 'مايو': 5, 'يونيو': 6,
+  'يوليو': 7, 'أغسطس': 8, 'اغسطس': 8, 'سبتمبر': 9, 'أكتوبر': 10, 'اكتوبر': 10, 'نوفمبر': 11, 'ديسمبر': 12,
+  'كانون الثاني': 1, 'شباط': 2, 'آذار': 3, 'اذار': 3, 'نيسان': 4, 'أيار': 5, 'ايار': 5, 'حزيران': 6,
+  'تموز': 7, 'آب': 8, 'أيلول': 9, 'ايلول': 9, 'تشرين الأول': 10, 'تشرين الاول': 10,
+  'تشرين الثاني': 11, 'كانون الأول': 12, 'كانون الاول': 12
+};
+function sanadIsoDate(y, m, d) {
+  y = +y; m = +m; d = +d;
+  if (!y || m < 1 || m > 12 || d < 1 || d > 31) return '';
+  return y + '-' + String(m).padStart(2, '0') + '-' + String(d).padStart(2, '0');
+}
+function parseSanadDateText(text) {
+  const t = sanadNormDigits(text);
+  let m = /الموافق\s*(\d{1,2})\s*[\/\-]\s*([^\d\/\-]{2,20}?)\s*[\/\-]\s*(\d{4})\s*م/.exec(t);
+  if (m) {
+    const mon = SANAD_MONTHS[m[2].replace(/\s+/g, ' ').trim()];
+    if (mon) return sanadIsoDate(m[3], mon, m[1]);
+  }
+  m = /الموافق\s*(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/.exec(t);
+  if (m) return sanadIsoDate(m[3], m[2], m[1]);
+  m = /(\d{4})-(\d{1,2})-(\d{1,2})/.exec(t);
+  if (m) return sanadIsoDate(m[1], m[2], m[3]);
+  m = /(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})\s*م/.exec(t);
+  if (m) return sanadIsoDate(m[3], m[2], m[1]);
+  return '';
+}
+const SANAD_RIWAYA_PATTERNS = [
+  [/القراءات\s+(?:العشر|العشرية)/, 'القراءات العشر'],
+  [/الدوري[^.،]{0,40}الكسائي/, 'الدوري عن الكسائي'],
+  [/أبو\s+الحارث|ابو\s+الحارث/, 'أبو الحارث عن الكسائي'],
+  [/حفص[^.،]{0,50}عاصم|رواية\s+حفص/, 'حفص عن عاصم'],
+  [/شعبة[^.،]{0,50}عاصم|رواية\s+شعبة/, 'شعبة عن عاصم'],
+  [/ورش[^.،]{0,50}نافع|رواية\s+ورش/, 'ورش عن نافع'],
+  [/قالون[^.،]{0,50}نافع|رواية\s+قالون/, 'قالون عن نافع'],
+  [/الدوري[^.،]{0,50}(?:أبي\s+عمرو|ابو\s+عمرو|أبو\s+عمرو)|رواية\s+الدوري/, 'الدوري عن أبي عمرو'],
+  [/السوسي/, 'السوسي عن أبي عمرو'],
+  [/البزي/, 'البزي عن ابن كثير'],
+  [/قنبل/, 'قنبل عن ابن كثير'],
+  [/ابن\s+ذكوان/, 'ابن ذكوان عن ابن عامر'],
+  [/هشام[^.،]{0,50}ابن\s+عامر|رواية\s+هشام/, 'هشام عن ابن عامر'],
+  [/خلف[^.،]{0,50}حمزة|رواية\s+خلف/, 'خلف عن حمزة'],
+  [/خلاد/, 'خلاد عن حمزة']
+];
+function detectSanadRiwaya(text) {
+  const t = String(text || '');
+  /* نبحث أولاً حول عبارة «برواية» لأن السلسلة قد تذكر روايات أخرى */
+  const idx = t.indexOf('برواية');
+  const scopes = idx >= 0 ? [t.slice(Math.max(0, idx - 60), idx + 220), t] : [t];
+  for (const scope of scopes) {
+    for (const [re, val] of SANAD_RIWAYA_PATTERNS) if (re.test(scope)) return val;
+  }
+  return '';
+}
+/* قراءة نمطية لنص إجازة تقليدية دون ذكاء اصطناعي */
+function extractSanadRegex(text) {
+  const t = sanadNormDigits(String(text || '')).replace(/\r/g, '');
+  const flat = t.replace(/\s+/g, ' ');
+  let name = '', sheikh = '';
+  const namePats = [
+    /جاءت\s+إلي[َّ]?\s+(?:الأخت|الأخ|الطالبة|الطالب|المدرّ?سة|الشيخة)?\s*[«"“]([^»"”]{3,80})[»"”]/,
+    /جاء\s+إلي[َّ]?\s+(?:الأخ|الطالب)?\s*[«"“]([^»"”]{3,80})[»"”]/,
+    /أجزت\s+(?:الأخت|الأخ|الطالبة|الطالب)?\s*[«"“]([^»"”]{3,80})[»"”]/,
+    /أجزت\s+(?:الأخت|الأخ)\s+([^،.\n]{3,60}?)(?:\s+أن|\s+بأن|،|\.|$)/
+  ];
+  for (const re of namePats) { const m = re.exec(flat); if (m) { name = sanadCleanName(m[1]); break; } }
+  const sheikhPats = [
+    /(?:تقول|يقول)\s+[^«"“]{0,70}?[«"“]([^»"”]{3,80})[»"”]/,
+    /أنا\s+(?:العبدة|العبد|الفقيرة|الفقير)?[^«"“]{0,50}?[«"“]([^»"”]{3,80})[»"”]/
+  ];
+  for (const re of sheikhPats) { const m = re.exec(flat); if (m) { sheikh = sanadCleanName(m[1]); break; } }
+  if (!sheikh) {
+    const m = /(?:المجيزة|المجيز)\s*[:：]?\s*\n\s*([^\n،.]{3,60})/.exec(t);
+    if (m) sheikh = sanadCleanName(m[1]);
+  }
+  let chain = '';
+  const ci = flat.search(/أخبرتها أني|أخبرته أني|أخبرتها أنني|أخبرته أنني|تلقيت القرآن عن|تلقيته عن|وقد أخبرتني|وقد أخبرني|أخبرني أنها|أخبرني أنه/);
+  if (ci >= 0) chain = flat.slice(ci).trim().slice(0, 9000);
+  const riwaya = detectSanadRiwaya(flat);
+  const ijazaType = chain ? 'إجازة بالسند المتصل'
+    : (riwaya === 'القراءات العشر' ? 'إجازة بالقراءات' : 'إجازة بالسند المتصل');
+  let gov = '';
+  const gm = /محافظة\s+(غزة|الشمال|الوسطى|خانيونس|رفح)/.exec(flat);
+  if (gm) gov = gm[1];
+  return {
+    name: name, sheikh: sheikh, riwaya: riwaya, ijazaType: ijazaType,
+    date: parseSanadDateText(flat), gov: gov, chain: chain
+  };
+}
+function parseSanadAiJson(s) {
+  try {
+    let t = String(s || '').trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '').trim();
+    const a = t.indexOf('{'), b = t.lastIndexOf('}');
+    if (a < 0 || b <= a) return null;
+    const o = JSON.parse(t.slice(a, b + 1));
+    if (!o || typeof o !== 'object') return null;
+    const riwaya = String(o.riwaya || '').trim();
+    const ijazaType = String(o.ijazaType || '').trim();
+    const date = String(o.dateISO || o.date || '').trim();
+    const gov = String(o.gov || '').trim();
+    return {
+      name: sanadCleanName(o.name), sheikh: sanadCleanName(o.sheikh),
+      riwaya: SANAD_RIWAYAT.indexOf(riwaya) >= 0 ? riwaya : '',
+      ijazaType: SANAD_TYPES.indexOf(ijazaType) >= 0 ? ijazaType : '',
+      date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
+      gov: SANAD_GOVS.indexOf(gov) >= 0 ? gov : '',
+      chain: String(o.chain || '').trim()
+    };
+  } catch (e) { return null; }
+}
+async function extractSanadAi(text) {
+  const key = (typeof aiGenKey === 'function') ? aiGenKey()
+    : (function () { try { return localStorage.getItem('daquran_ai_key') || ''; } catch (e) { return ''; } })();
+  if (!key || typeof geminiAsk !== 'function') return null;
+  const prompt = 'استخرج بيانات إجازة قرآنية من النص التالي وأعد JSON فقط دون أي شرح ودون أسوار، بالمفاتيح: {"name":"","sheikh":"","riwaya":"","ijazaType":"","dateISO":"","gov":"","chain":""}.\n' +
+    'name = اسم المجازة أو المجاز (من تلقى الإجازة). sheikh = اسم المجيزة أو المجيز (من منح الإجازة). ' +
+    'riwaya يجب أن تكون واحدة حرفياً من: ' + SANAD_RIWAYAT.join('، ') + '. ' +
+    'ijazaType واحدة حرفياً من: ' + SANAD_TYPES.join('، ') + ' — اختر «إجازة بالسند المتصل» إذا وُجدت سلسلة سند كاملة في النص. ' +
+    'dateISO هو تاريخ الإجازة الميلادي بصيغة YYYY-MM-DD أو فارغ إن لم يوجد. gov المحافظة إن ذُكرت وإلا فارغ. ' +
+    'chain هو نص سلسلة السند كما ورد في النص (من تلقي المجيز عن شيخه حتى نهاية السلسلة) أو فارغ.\n\nالنص:\n' +
+    String(text || '').slice(0, 12000);
+  try {
+    const res = await geminiAsk(key, prompt);
+    if (!res || !res.ok || !res.text) return null;
+    return parseSanadAiJson(res.text);
+  } catch (e) { return null; }
+}
+function mergeSanadExtract(ai, rx) {
+  const m = { name: '', sheikh: '', riwaya: '', ijazaType: '', date: '', gov: '', sheikhSanad: '', personType: 'مدرّسة', center: '', notes: '' };
+  ['name', 'sheikh', 'riwaya', 'ijazaType', 'date', 'gov'].forEach(f => {
+    m[f] = (ai && ai[f]) || (rx && rx[f]) || '';
+  });
+  const ac = (ai && ai.chain) || '', rc = (rx && rx.chain) || '';
+  m.sheikhSanad = rc.length > ac.length ? rc : ac;
+  return m;
+}
+function decodeXmlEntities(s) {
+  return String(s || '')
+    .replace(/&#x([0-9a-fA-F]+);/g, (m, h) => String.fromCodePoint(parseInt(h, 16)))
+    .replace(/&#(\d+);/g, (m, d) => String.fromCodePoint(+d))
+    .replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'").replace(/&amp;/g, '&');
+}
+function docxXmlToText(xml) {
+  const s = String(xml || '')
+    .replace(/<w:tab[^>]*\/>/g, '\t')
+    .replace(/<w:br[^>]*\/>/g, '\n')
+    .replace(/<\/w:p>/g, '\n');
+  return s.split('\n').map(p => {
+    const parts = [];
+    const re = /<w:t(?:\s[^>]*)?>([\s\S]*?)<\/w:t>/g;
+    let m;
+    while ((m = re.exec(p))) parts.push(decodeXmlEntities(m[1]));
+    return parts.join('');
+  }).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+async function readDocxText(file) {
+  if (typeof JSZip === 'undefined') throw new Error('مكتبة قراءة ملفات Word غير متاحة (تحقق من الإنترنت)');
+  const zip = await JSZip.loadAsync(await file.arrayBuffer());
+  const entry = zip.file('word/document.xml');
+  if (!entry) throw new Error('ملف Word غير صالح');
+  return docxXmlToText(await entry.async('string'));
+}
+function sanadDuplicate(item, list) {
+  if (!item || !String(item.name || '').trim()) return false;
+  return (list || sanadList()).some(x =>
+    normName(x.name) === normName(item.name) &&
+    String(x.riwaya || '') === String(item.riwaya || '') &&
+    normName(x.sheikh) === normName(item.sheikh));
+}
+let _sanadImportItems = [];
+function sanadSelectHtml(id, options, value) {
+  const opts = options.slice();
+  if (value && opts.indexOf(value) < 0) opts.unshift(value);
+  return '<select id="' + id + '">' + opts.map(o =>
+    '<option value="' + esc(o) + '"' + (o === value ? ' selected' : '') + '>' + esc(o || 'غير محددة') + '</option>').join('') + '</select>';
+}
+function openSanadImportPreview(items) {
+  _sanadImportItems = items;
+  const box = $('sanadImportList');
+  box.innerHTML = items.map((it, i) => {
+    const dup = sanadDuplicate(it);
+    return '<div class="card" style="margin-bottom:12px; padding:14px">' +
+      '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; margin-bottom:10px">' +
+      '<b>📜 ' + esc(it._file || ('سجل ' + (i + 1))) + '</b>' +
+      (it._source ? '<span class="mut">(' + esc(it._source) + ')</span>' : '') +
+      '<label style="margin-inline-start:auto; display:flex; gap:6px; align-items:center; font-weight:700">' +
+      '<input type="checkbox" id="si_' + i + '_include"' + (dup ? '' : ' checked') + '> حفظ هذا السجل</label></div>' +
+      (dup ? '<div style="background:rgba(255,199,0,.15); border:1px solid var(--warning); border-radius:10px; padding:8px 12px; margin-bottom:10px">⚠️ تنبيه: توجد إجازة مسجلة بنفس الاسم والرواية والشيخ المُجيز — قد يكون هذا تكراراً.</div>' : '') +
+      '<div class="form-grid">' +
+      '<div class="field"><label>اسم المجازة *</label><input id="si_' + i + '_name" value="' + esc(it.name || '') + '"></div>' +
+      '<div class="field"><label>الصفة</label>' + sanadSelectHtml('si_' + i + '_personType', SANAD_PERSON_TYPES, it.personType || 'مدرّسة') + '</div>' +
+      '<div class="field"><label>الرواية *</label>' + sanadSelectHtml('si_' + i + '_riwaya', SANAD_RIWAYAT, it.riwaya || SANAD_RIWAYAT[0]) + '</div>' +
+      '<div class="field"><label>نوع الإجازة</label>' + sanadSelectHtml('si_' + i + '_ijazaType', SANAD_TYPES, it.ijazaType || 'إجازة بالسند المتصل') + '</div>' +
+      '<div class="field"><label>الشيخ/الشيخة المُجيز/ة</label><input id="si_' + i + '_sheikh" value="' + esc(it.sheikh || '') + '"></div>' +
+      '<div class="field"><label>تاريخ الإجازة</label><input id="si_' + i + '_date" type="date" value="' + esc(it.date || '') + '"></div>' +
+      '<div class="field"><label>المحافظة</label>' + sanadSelectHtml('si_' + i + '_gov', [''].concat(SANAD_GOVS), it.gov || '') + '</div>' +
+      '<div class="field"><label>المركز</label><input id="si_' + i + '_center" value="' + esc(it.center || '') + '"></div>' +
+      '</div>' +
+      '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:800">🔗 سلسلة السند' + (it.sheikhSanad ? ' (' + it.sheikhSanad.length + ' حرف)' : ' (فارغة)') + '</summary>' +
+      '<div class="field" style="margin-top:8px"><textarea id="si_' + i + '_sheikhSanad" rows="5">' + esc(it.sheikhSanad || '') + '</textarea></div></details>' +
+      '<div class="field"><label>ملاحظات</label><textarea id="si_' + i + '_notes" rows="2">' + esc(it.notes || '') + '</textarea></div>' +
+      '</div>';
+  }).join('');
+  $('sanadImportModal').classList.remove('hidden');
+}
+function closeSanadImport() { $('sanadImportModal').classList.add('hidden'); }
+async function saveSanadImport() {
+  if (!canEdit('sanad')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية تعديل الأسانيد');
+  const recs = [];
+  for (let i = 0; i < _sanadImportItems.length; i++) {
+    const inc = $('si_' + i + '_include');
+    if (!inc || !inc.checked) continue;
+    const d = { id: uid() };
+    SANAD_FIELDS.forEach(f => { const el = $('si_' + i + '_' + f); d[f] = el ? el.value.trim() : ''; });
+    if (!d.name) { markInvalid($('si_' + i + '_name'), 'اسم المجازة مطلوب'); focusInvalid($('si_' + i + '_name')); return; }
+    if (!d.riwaya) { markInvalid($('si_' + i + '_riwaya'), 'الرواية مطلوبة'); focusInvalid($('si_' + i + '_riwaya')); return; }
+    recs.push(d);
+  }
+  if (!recs.length) return toast('info', 'تنبيه', 'لم يتم اختيار أي سجل للحفظ');
+  state.sanad = recs.concat(sanadList());
+  saveSanad();
+  logActivity('استيراد أسانيد (' + recs.length + ')', recs.map(r => r.name).join('، ').slice(0, 200));
+  closeSanadImport();
+  if (typeof renderSanad === 'function') renderSanad();
+  toast('success', 'تم ✔️', 'تم حفظ ' + recs.length + ' إجازة في قسم السند');
+  const go = await confirmDialog({
+    title: 'تم حفظ ' + recs.length + ' إجازة ✔️',
+    text: 'هل تريدين فتح قسم «السند والإجازات» لمراجعتها؟',
+    icon: '📜', confirmText: 'فتح قسم السند', altText: 'البقاء هنا', hideCancel: true
+  });
+  if (go === true) showView('sanad');
+}
+async function importSanadDocs() {
+  if (!canEdit('sanad')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية تعديل الأسانيد');
+  const inp = $('impSanadDoc');
+  const files = Array.from((inp && inp.files) || []);
+  if (!files.length) return toast('info', 'تنبيه', 'اختر ملف إجازة Word أو نص أولاً');
+  showImportOverlay();
+  const items = [], errors = [];
+  for (const f of files) {
+    try {
+      const text = /\.docx$/i.test(f.name) ? await readDocxText(f) : await f.text();
+      if (!String(text || '').trim()) throw new Error('الملف فارغ');
+      const rx = extractSanadRegex(text);
+      const ai = await extractSanadAi(text);
+      const merged = mergeSanadExtract(ai, rx);
+      merged._file = f.name;
+      merged._source = ai ? 'تعبئة بالذكاء الاصطناعي' : 'تعبئة تلقائية';
+      items.push(merged);
+    } catch (e) { errors.push(f.name + ': ' + e.message); }
+  }
+  hideImportOverlay();
+  if (errors.length) toast('error', 'تعذّرت قراءة بعض الملفات', errors.join('؛ '));
+  if (items.length) openSanadImportPreview(items);
+}
+/* ---------- أسانيد إكسل: تصدير / نموذج / استيراد ---------- */
+const SANAD_EXPORT_HEADERS = [['name', 'المجازة'], ['personType', 'الصفة'], ['riwaya', 'الرواية'], ['ijazaType', 'نوع الإجازة'], ['sheikh', 'الشيخ المُجيز'], ['date', 'تاريخ الإجازة'], ['gov', 'المحافظة'], ['center', 'المركز'], ['sheikhSanad', 'سند الشيخ'], ['notes', 'ملاحظات']];
+function exportSanadExcel() {
+  if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة الإكسل غير متاحة (تحقق من الإنترنت)');
+  const list = sanadList();
+  const aoa = [SANAD_EXPORT_HEADERS.map(h => h[1])].concat(list.map(r => SANAD_EXPORT_HEADERS.map(h => r[h[0]] || '')));
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'الأسانيد');
+  XLSX.writeFile(wb, 'الأسانيد-' + todayStr() + '.xlsx');
+  logActivity('تصدير الأسانيد Excel', list.length + ' إجازة');
+  toast('success', 'تم ✔️', 'تم تصدير ' + list.length + ' إجازة');
+}
+function downloadSanadTemplate() {
+  if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة الإكسل غير متاحة (تحقق من الإنترنت)');
+  const aoa = [SANAD_EXPORT_HEADERS.map(h => h[1]),
+    ['مثال: فاطمة محمد أحمد خليل', 'مدرّسة', 'حفص عن عاصم', 'إجازة بالسند المتصل', 'مثال: الشيخة مريم علي حسن', '2026-09-13', 'غزة', 'مركز النور', 'تلقت عن شيختها فلانة، عن شيختها فلانة...', '']];
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'الأسانيد');
+  XLSX.writeFile(wb, 'نموذج-الأسانيد.xlsx');
+  toast('success', 'تم ✔️', 'تم تنزيل نموذج الأسانيد — عبّئيه ثم استورديه من هنا');
+}
+const SANAD_HEADER_MAP = [
+  ['name', ['المجازة', 'اسم المجازة', 'الاسم', 'name']],
+  ['personType', ['الصفة', 'personType']],
+  ['riwaya', ['الرواية', 'riwaya']],
+  ['ijazaType', ['نوع الإجازة', 'نوع الاجازة', 'ijazaType']],
+  ['sheikh', ['الشيخ المُجيز', 'الشيخ المجيز', 'الشيخة المجيزة', 'المجيز', 'المجيزة', 'sheikh']],
+  ['date', ['تاريخ الإجازة', 'تاريخ الاجازة', 'التاريخ', 'date']],
+  ['gov', ['المحافظة', 'gov']],
+  ['center', ['المركز', 'center']],
+  ['sheikhSanad', ['سند الشيخ', 'سلسلة السند', 'السند', 'sheikhSanad', 'chain']],
+  ['notes', ['ملاحظات', 'notes']]
+];
+function mapSanadColumns(headerRow) {
+  const norm = (headerRow || []).map(h => normHeader(h).toLowerCase());
+  const map = {}, used = new Set();
+  SANAD_HEADER_MAP.forEach(([field, variants]) => {
+    const vs = variants.map(v => normHeader(v).toLowerCase());
+    let idx = norm.findIndex((h, i) => !used.has(i) && vs.indexOf(h) >= 0);
+    if (idx < 0) idx = norm.findIndex((h, i) => !used.has(i) && h && vs.some(v => h.indexOf(v) >= 0));
+    if (idx >= 0) { map[field] = idx; used.add(idx); }
+  });
+  return map;
+}
+function normalizeSanadDate(v) {
+  if (v == null || v === '') return '';
+  if (v instanceof Date && !isNaN(v.getTime())) return v.toISOString().slice(0, 10);
+  if (typeof v === 'number' && v > 20000 && v < 80000) {
+    return new Date(Math.round((v - 25569) * 86400000)).toISOString().slice(0, 10);
+  }
+  const s = sanadNormDigits(String(v)).trim();
+  let m = /^(\d{4})-(\d{1,2})-(\d{1,2})/.exec(s);
+  if (m) return sanadIsoDate(m[1], m[2], m[3]);
+  m = /^(\d{1,2})[\/\-.](\d{1,2})[\/\-.](\d{4})/.exec(s);
+  if (m) return sanadIsoDate(m[3], m[2], m[1]);
+  return parseSanadDateText(s);
+}
+function parseSanadSheet(ws) {
+  const rows = XLSX.utils.sheet_to_json(ws, { header: 1, defval: '' });
+  let hIdx = -1, colMap = null;
+  for (let i = 0; i < Math.min(rows.length, 15); i++) {
+    const map = mapSanadColumns(rows[i]);
+    if (map.name != null && (map.riwaya != null || map.sheikh != null)) { hIdx = i; colMap = map; break; }
+  }
+  if (hIdx < 0) return [];
+  const out = [];
+  for (let i = hIdx + 1; i < rows.length; i++) {
+    const row = rows[i];
+    const get = f => colMap[f] != null ? row[colMap[f]] : '';
+    const name = sanadCleanName(get('name'));
+    if (!name || name.indexOf('مثال:') === 0) continue;
+    const personType = String(get('personType') || '').trim();
+    const ijazaType = String(get('ijazaType') || '').trim();
+    const gov = String(get('gov') || '').trim();
+    out.push({
+      name: name,
+      personType: SANAD_PERSON_TYPES.indexOf(personType) >= 0 ? personType : 'مدرّسة',
+      riwaya: String(get('riwaya') || '').trim() || SANAD_RIWAYAT[0],
+      ijazaType: SANAD_TYPES.indexOf(ijazaType) >= 0 ? ijazaType : 'إجازة بالسند المتصل',
+      sheikh: sanadCleanName(get('sheikh')),
+      date: normalizeSanadDate(get('date')),
+      gov: SANAD_GOVS.indexOf(gov) >= 0 ? gov : '',
+      center: String(get('center') || '').trim(),
+      sheikhSanad: String(get('sheikhSanad') || '').trim(),
+      notes: String(get('notes') || '').trim()
+    });
+  }
+  return out;
+}
+function importSanadExcel() {
+  if (!canEdit('sanad')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية تعديل الأسانيد');
+  const inp = $('impSanadExcel');
+  const f = inp && inp.files && inp.files[0];
+  if (!f) return toast('info', 'تنبيه', 'اختر ملف أسانيد إكسل أو CSV أولاً');
+  if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة قراءة الإكسل غير متاحة (تحقق من الإنترنت)');
+  showImportOverlay();
+  const reader = new FileReader();
+  reader.onload = e => {
+    try {
+      const wb = XLSX.read(e.target.result, { type: 'array', cellDates: true });
+      let items = [];
+      wb.SheetNames.forEach(sn => { items = items.concat(parseSanadSheet(wb.Sheets[sn])); });
+      hideImportOverlay();
+      if (!items.length) return toast('info', 'تنبيه', 'لم يتم العثور على أسانيد صالحة في الملف — تأكد من عناوين الأعمدة (نزّل النموذج)');
+      items.forEach(it => { it._file = f.name; it._source = 'ملف إكسل'; });
+      openSanadImportPreview(items);
+    } catch (err) { hideImportOverlay(); toast('error', 'خطأ', 'تعذرت قراءة الملف: ' + err.message); }
+  };
+  reader.onerror = () => { hideImportOverlay(); toast('error', 'خطأ', 'تعذرت قراءة الملف'); };
+  reader.readAsArrayBuffer(f);
 }
 </script>
 
