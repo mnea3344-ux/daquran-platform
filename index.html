@@ -13,10 +13,10 @@
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
-  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','aigen','data','settings'];
+  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','employees','assistant','aigen','data','settings'];
   if(views.indexOf(v)<0)v='dashboard';
   var granted=!!(s.perms&&s.perms[v]&&s.perms[v]!=='none');
-  var allowed=v==='settings'?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||(v==='aigen'&&!granted)))));
+  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||(v==='aigen'&&!granted)))));
   r.dataset.lastView=allowed?v:'dashboard';
 }catch(e){}})();
 </script>
@@ -76,6 +76,8 @@ html.instant-session[data-last-view="aigen"] #view-dashboard{display:none!import
 html.instant-session[data-last-view="aigen"] #view-aigen{display:block!important}
 html.instant-session[data-last-view="data"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="data"] #view-data{display:block!important}
+html.instant-session[data-last-view="employees"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="employees"] #view-employees{display:block!important}
 html.instant-session[data-last-view="settings"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="settings"] #view-settings{display:block!important}
 h1,h2,h3{font-family:'Cairo',Tahoma,sans-serif}
@@ -603,7 +605,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     <div class="sub">المنصة مقفلة على هذا الجهاز — افتحيها ببصمتك</div>
     <div id="lockError" class="login-error hidden"></div>
     <button class="btn btn-gold" id="lockFpBtn" style="width:100%; font-size:17px; padding:14px" onclick="unlockWithFingerprint()">🔓 فتح بالبصمة</button>
-    <p style="margin-top:16px"><a class="forgot" href="#" onclick="return lockUsePassword()">الدخول بكلمة المرور</a></p>
+    <p style="margin-top:16px"><a class="forgot" href="#" onclick="return lockUsePassword()">تسجيل الدخول بكلمة المرور</a></p>
   </div>
   <div class="login-foot">© وزارة الأوقاف والشؤون الدينية — دولة فلسطين</div>
 </div>
@@ -631,6 +633,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     <button data-view="students" onclick="showView('students')">🎓 الطالبات</button>
     <button data-view="registrations" onclick="showView('registrations')">📥 طلبات التسجيل<span class="reg-badge hidden">0</span></button>
     <div class="menu-label">الإدارة</div>
+    <button data-view="employees" onclick="showView('employees')">👥 الموظفات</button>
     <button data-view="assistant" onclick="showView('assistant')">🤖 المساعد الذكي</button>
     <button data-view="aigen" onclick="showView('aigen')">🤖 التوليد بالذكاء الاصطناعي</button>
     <button data-view="data" onclick="showView('data')">📥 استيراد وتصدير</button>
@@ -675,7 +678,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <section id="view-records" class="hidden">
     <div class="toolbar">
       <div class="grow"><input id="q" placeholder="🔍 بحث فوري: الاسم، الهوية، الجوال، المركز، المشرفة..." oninput="state.page=1;renderRecords()"></div>
-      <button class="btn btn-gold" id="addBtn" onclick="openAdd()">➕ إضافة عاملة</button>
+      <button class="btn btn-gold" id="addBtn" onclick="openAdd()">➕ إضافة</button>
     </div>
     <div class="toolbar">
       <div class="sel"><select id="fGov" onchange="state.page=1;renderRecords()"><option value="">كل المحافظات</option></select></div>
@@ -831,8 +834,10 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
         <button class="btn btn-ghost" onclick="toggleTheme()">تبديل الوضع الليلي / النهاري 🌗</button>
         <hr style="border-color:var(--line); margin:18px 0">
         <h3>🔐 الدخول بالبصمة</h3>
+        <p class="mut">البصمة تقفل المنصة على هذا الجهاز: بعد تفعيلها، زر «قفل بالبصمة الآن» يقفل فوراً، وزر تسجيل الخروج يقفل بالبصمة بدل الخروج الكامل. تحديث الصفحة يبقى عادياً كما هو — بلا بصمة وبلا تسجيل دخول.</p>
         <p class="mut">فعّلي الدخول ببصمتك على هذا الجهاز بدل كلمة المرور، دون الحاجة لكتابتها كل مرة. تعمل على نفس الجهاز والمتصفح فقط وتتطلب اتصالاً آمناً (HTTPS).</p>
         <button class="btn btn-ghost" id="webauthnBtn" onclick="enableFingerprint()">🔐 تفعيل الدخول بالبصمة على هذا الجهاز</button>
+        <button class="btn btn-gold hidden" id="lockNowBtn" onclick="lockNow()">🔒 قفل بالبصمة الآن</button>
         <p class="mut" id="webauthnHint" style="margin-top:8px"></p>
       </div>
       <div class="card">
@@ -870,6 +875,24 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <h3>🗄️ النسخ الاحتياطية</h3>
       <p class="mut">تُحفظ نسخة احتياطية تلقائية في السحابة مرة كل أسبوع عند فتح المنصة. يمكنك استعادة أي نسخة سابقة من هنا.</p>
       <div id="backupsList"></div>
+    </div>
+  </section>
+
+  <!-- ===== Employees & login log (admin only) ===== -->
+  <section id="view-employees" class="hidden">
+    <div class="card" style="margin-bottom:12px">
+      <h3>👥 الموظفات</h3>
+      <p class="mut" style="margin:0">حسابات الموظفات وتاريخ فتح كل حساب. إدارة الحسابات والصلاحيات من
+      <a href="#" onclick="showView('settings'); return false;">⚙️ الإعدادات</a>.</p>
+      <div id="employeesList" style="margin-top:10px"></div>
+    </div>
+    <div class="card">
+      <h3>🕐 سجل الدخول</h3>
+      <p class="mut" style="margin:0">كل مرة تدخل فيها موظفة إلى المنصة: التاريخ والساعة ومدة البقاء وآخر نشاط. الدخول اليدوي يُسجَّل دائماً، واستعادة الجلسة عند فتح المنصة تُسجَّل مرة واحدة لكل جلسة متصفح (التحديث لا يكرر القيد).</p>
+      <div class="tablebox" style="margin-top:10px"><table style="min-width:720px">
+        <thead><tr><th>الموظفة</th><th>تاريخ الدخول</th><th>ساعة الدخول</th><th>مدة البقاء</th><th>آخر نشاط</th></tr></thead>
+        <tbody id="loginLogBody"></tbody>
+      </table></div>
     </div>
   </section>
 
@@ -986,6 +1009,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <button data-view="teachers" onclick="showView('teachers')"><span class="ic">👩‍🏫</span>المدرّسات</button>
   <button data-view="students" onclick="showView('students')"><span class="ic">🎓</span>الطالبات</button>
   <button data-view="registrations" onclick="showView('registrations')"><span class="ic">📥</span>التسجيل<span class="reg-badge hidden">0</span></button>
+  <button data-view="employees" onclick="showView('employees')"><span class="ic">👥</span>الموظفات</button>
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
   <button data-view="aigen" onclick="showView('aigen')"><span class="ic">✨</span>التوليد</button>
   <button data-view="data" onclick="showView('data')"><span class="ic">📥</span>البيانات</button>
@@ -1372,10 +1396,12 @@ async function seedUsers() {
 }
 function ensureRecords() {
   let r = DB.loadRecords();
-  if (!r) { r = SAMPLE_RECORDS.slice(); LS.set('daquran_records', r); }
+  if (!Array.isArray(r)) { r = SAMPLE_RECORDS.slice(); LS.set('daquran_records', r); }
+  r = r.filter(x => x && typeof x === 'object');
   r.forEach(x => { if (!x._id) x._id = uid(); });
   return r;
 }
+function normObjArray(a) { return Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : []; }
 
 /* ---------- State & session ---------- */
 let state = { view: 'dashboard', page: 1, centerFilter: '' };
@@ -1412,7 +1438,7 @@ function defaultPerm(role, section) {
 function permOf(section) {
   const s = session(); if (!s) return 'none';
   if (s.role === 'admin') return 'edit';
-  if (section === 'settings') return 'none';
+  if (section === 'settings' || section === 'employees') return 'none';
   if (s.perms && s.perms[section]) return s.perms[section];
   return defaultPerm(s.role, section);
 }
@@ -1424,6 +1450,7 @@ function roleLabel(r) { return r === 'admin' ? 'مديرة النظام' : (r ==
 /* ---------- سجل تعديلات الموظفات ---------- */
 let activity = LS.get('daquran_activity', []);
 if (!Array.isArray(activity)) activity = [];
+activity = activity.filter(a => a && typeof a === 'object');
 function logActivity(action, detail) {
   try {
     if (typeof _applyingCloud !== 'undefined' && _applyingCloud) return; // لا تسجيل أثناء تطبيق بيانات السحابة/التحميل
@@ -1458,6 +1485,128 @@ function renderActivity() {
     '<span class="mut" style="margin-inline-start:auto">👤 ' + esc(a.user) + ' • 🕐 ' + fmtActivityTime(a.ts) + '</span></div>'
   ).join('') : '<p class="mut">لا توجد عمليات مسجلة بعد.</p>';
 }
+
+/* ---------- سجل دخول الموظفات (للمديرة) ---------- */
+state.loginLog = normObjArray(LS.get('daquran_login_log', []));
+let _currentLoginId = null, _loginHeartbeatStarted = false, _loginCloudPushedAt = 0;
+function fmtDuration(ms) {
+  const mins = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
+  if (mins < 1) return 'أقل من دقيقة';
+  const hrs = Math.floor(mins / 60), rem = mins % 60;
+  const hLbl = hrs === 1 ? 'ساعة' : (hrs === 2 ? 'ساعتان' : hrs + ' ساعات');
+  const mLbl = rem === 1 ? 'دقيقة' : (rem === 2 ? 'دقيقتان' : rem + ' دقيقة');
+  if (!hrs) return mLbl;
+  return rem ? hLbl + ' و' + mLbl : hLbl;
+}
+function persistLoginLog(pushCloud) {
+  try {
+    if (state.loginLog.length > 300) state.loginLog = state.loginLog.slice(0, 300);
+    LS.set('daquran_login_log', state.loginLog);
+    markLocalDirty();
+    if (pushCloud && typeof Cloud !== 'undefined' && Cloud.enabled) Cloud.push();
+  } catch (e) {}
+}
+function loginIdentity(s) { return (s && (s.uid || s.email || s.username)) || ''; }
+function recordLogin(manual) {
+  try {
+    if (typeof _applyingCloud !== 'undefined' && _applyingCloud) return null;
+    const s = session(); if (!s) return null;
+    const idn = loginIdentity(s); if (!idn) return null;
+    if (!manual) {
+      let flag = null, savedId = null;
+      try { flag = sessionStorage.getItem('daquran_login_logged'); savedId = sessionStorage.getItem('daquran_login_entry_id'); } catch (e) {}
+      if (flag === idn && savedId) {
+        _currentLoginId = savedId; // تحديث/استعادة بنفس جلسة المتصفح: لا قيد جديد
+        startLoginHeartbeat(); heartbeatLogin(false);
+        return state.loginLog.find(x => x.id === savedId) || null;
+      }
+    }
+    const now = Date.now();
+    const entry = {
+      id: 'lg' + now.toString(36) + Math.random().toString(36).slice(2, 7),
+      user: s.username || s.email || '—', email: s.email || '', uid: s.uid || '',
+      role: s.role || '', manual: !!manual, loginTs: now, lastSeenTs: now
+    };
+    state.loginLog.unshift(entry);
+    _currentLoginId = entry.id;
+    try {
+      sessionStorage.setItem('daquran_login_logged', idn);
+      sessionStorage.setItem('daquran_login_entry_id', entry.id);
+    } catch (e) {}
+    persistLoginLog(true);
+    _loginCloudPushedAt = now;
+    startLoginHeartbeat();
+    return entry;
+  } catch (e) { return null; }
+}
+function heartbeatLogin(force) {
+  try {
+    if (!_currentLoginId) return;
+    const entry = state.loginLog.find(x => x.id === _currentLoginId);
+    if (!entry) return;
+    const now = Date.now();
+    entry.lastSeenTs = now;
+    const cloudDue = force || (now - _loginCloudPushedAt >= 180000);
+    persistLoginLog(cloudDue);
+    if (cloudDue) _loginCloudPushedAt = now;
+  } catch (e) {}
+}
+function startLoginHeartbeat() {
+  if (_loginHeartbeatStarted) return;
+  _loginHeartbeatStarted = true;
+  try {
+    setInterval(() => heartbeatLogin(false), 180000);
+    document.addEventListener('visibilitychange', () => { if (document.hidden) heartbeatLogin(true); });
+    window.addEventListener('beforeunload', () => heartbeatLogin(true));
+  } catch (e) {}
+}
+function applyLoginLog(list) {
+  if (!Array.isArray(list)) return;
+  state.loginLog = normObjArray(list).slice(0, 300);
+  try { LS.set('daquran_login_log', state.loginLog); } catch (e) {}
+}
+async function renderEmployees() {
+  const box = $('employeesList'), body = $('loginLogBody');
+  if (!box || !body) return;
+  if (!isAdmin()) { box.innerHTML = '<p class="mut">قسم الموظفات متاح لمديرة النظام فقط.</p>'; body.innerHTML = ''; return; }
+  // سجل الدخول أولاً (محلي/متزامن) حتى يظهر فوراً
+  const now = Date.now();
+  const rows = state.loginLog.slice(0, 100);
+  body.innerHTML = rows.length ? rows.map(e => {
+    const login = new Date(Number(e.loginTs) || 0), seen = Number(e.lastSeenTs) || Number(e.loginTs) || 0;
+    const active = (now - seen) <= 5 * 60000;
+    return '<tr><td data-label="الموظفة"><b>' + esc(e.user || '—') + '</b>' +
+      (e.email ? '<div class="mut" dir="ltr" style="text-align:right">' + esc(e.email) + '</div>' : '') +
+      (active ? '<div style="color:#1F9D66; font-weight:700">نشطة الآن 🟢</div>' : '') + '</td>' +
+      '<td data-label="تاريخ الدخول">' + (isNaN(login.getTime()) ? '—' : login.toLocaleDateString('ar-EG')) + '</td>' +
+      '<td data-label="ساعة الدخول">' + (isNaN(login.getTime()) ? '—' : login.toLocaleTimeString('ar-EG', { hour: '2-digit', minute: '2-digit' })) + '</td>' +
+      '<td data-label="مدة البقاء">' + fmtDuration(seen - (Number(e.loginTs) || seen)) + '</td>' +
+      '<td data-label="آخر نشاط">' + fmtActivityTime(seen) + '</td></tr>';
+  }).join('') : '<tr><td colspan="5" style="text-align:center" class="mut">لا توجد قيود دخول بعد — ستُسجَّل من أول دخول قادم.</td></tr>';
+  // الحسابات: سحابية إن توفرت، وإلا محلية
+  let users = null;
+  if (typeof Cloud !== 'undefined' && Cloud.enabled && Cloud.db) {
+    box.innerHTML = '<p class="mut">جارٍ تحميل الحسابات…</p>';
+    try {
+      users = [];
+      const snap = await Cloud.db.collection('users').get();
+      snap.forEach(d => users.push(Object.assign({ uid: d.id }, d.data())));
+      _cloudUsersCache = users;
+    } catch (e) { users = null; }
+  }
+  if (!users) {
+    users = normObjArray(DB.loadUsers()).map(u => ({ name: u.username, email: '', role: u.role, disabled: false, createdAt: u.createdAt }));
+  }
+  users.sort((a, b) => ((a.role === 'admin' ? -1 : 0) - (b.role === 'admin' ? -1 : 0)) || ((Number(a.createdAt) || 0) - (Number(b.createdAt) || 0)));
+  box.innerHTML = users.length ? users.map(u =>
+    '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:9px 4px; border-bottom:1px dashed var(--line)">' +
+    '<b style="min-width:110px">👤 ' + esc(u.name || '—') + '</b>' +
+    (u.email ? '<span class="mut" dir="ltr">' + esc(u.email) + '</span>' : '') +
+    '<span class="mut">' + esc(roleLabel(u.role)) + '</span>' +
+    (u.disabled ? '<span style="color:var(--danger); font-weight:700">⛔ موقوف</span>' : '<span style="color:#1F9D66; font-weight:700">✔️ فعّال</span>') +
+    '<span class="mut" style="margin-inline-start:auto">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span></div>'
+  ).join('') : '<p class="mut">لا توجد حسابات بعد.</p>';
+}
 function setUserChip(name, role) {
   const nl = $('userNameLbl'), rl = $('userRoleLbl');
   if (nl) nl.textContent = name || '—';
@@ -1491,22 +1640,31 @@ async function doLogin() {
   if (!user || h !== user.passHash) { showLoginError('خطأ باسم المستخدم أو كلمة المرور'); markInvalid($('loginPass'), ''); return; }
   setSession({ username: user.username, role: user.role });
   enterApp();
+  recordLogin(true);
   if (user.mustChange) {
     toast('info', 'مرحباً بكِ 🌙', 'هذه كلمة مرور مؤقتة. لأمان حسابك غيّريها الآن من شاشة الإعدادات.');
     showView('settings');
   }
 }
 async function doLogout() {
+  if (fpEnrolledForSession() && webauthnSupported()) {
+    // بصمة مفعّلة: الخروج يقفل بالبصمة والجلسة تبقى؛ الخروج الكامل من شاشة القفل
+    lockNow();
+    toast('info', '🔒 مقفلة بالبصمة', 'افتحي ببصمتك، أو اختاري «تسجيل الدخول بكلمة المرور» للخروج الكامل');
+    return;
+  }
   const okOut = await confirmDialog({ title: 'تسجيل الخروج؟', text: 'سيتم إنهاء جلستك الحالية على هذا الجهاز.', icon: '⏻', confirmText: 'تسجيل الخروج' });
   if (!okOut) return;
+  heartbeatLogin(true);
+  try { sessionStorage.removeItem('daquran_login_logged'); sessionStorage.removeItem('daquran_login_entry_id'); } catch (e) {}
   setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
-const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','assistant','aigen','data','settings'];
+const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','registrations','employees','assistant','aigen','data','settings'];
 function restoreLastView() {
   let v = 'dashboard';
   try { v = localStorage.getItem('daquran_last_view') || 'dashboard'; } catch (e) {}
   if (!LAST_VIEWS.includes(v)) v = 'dashboard';
-  if (v === 'settings' ? !isAdmin() : !canView(v)) v = 'dashboard';
+  if ((v === 'settings' || v === 'employees') ? !isAdmin() : !canView(v)) v = 'dashboard';
   showView(v, { restore: true });
 }
 function exitToLogin() {
@@ -1516,36 +1674,45 @@ function exitToLogin() {
   const app = $('appView'); if (app) app.classList.add('hidden');
   const login = $('loginView'); if (login) login.classList.remove('hidden');
 }
+/* خطوة تهيئة/عرض معزولة: فشل أي قسم لا يعطّل التنقل لباقي الأقسام أبداً */
+function safeStep(name, fn) {
+  try { return fn(); } catch (e) { console.warn('step failed:', name, e); return undefined; }
+}
 function enterApp() {
   const s = session();
   if (!s) return;
   const who = s.uid || s.username || '';
   const first = !_entered || _enteredUid !== who;
-  hideSessionLoading(); hideLockScreen();
-  document.documentElement.classList.remove('instant-session', 'instant-lock');
+  hideSessionLoading();
+  // قفل بصمة يدوي ظاهر = لا تفتحه المصالحة الخلفية؛ الفتح بالبصمة فقط
+  const lockVisible = _lockUid && !$('lockView').classList.contains('hidden');
+  if (!lockVisible) hideLockScreen();
+  document.documentElement.classList.remove('instant-session');
+  if (!lockVisible) document.documentElement.classList.remove('instant-lock');
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
   setUserChip(s.username, s.role);
   $('addBtn').style.display = canEdit('records') ? '' : 'none';
   document.querySelectorAll('#mainNav button, #bottomNav button').forEach(b => {
     const v = b.dataset.view;
-    b.style.display = (v === 'settings' ? isAdmin() : canView(v)) ? '' : 'none';
+    b.style.display = ((v === 'settings' || v === 'employees') ? isAdmin() : canView(v)) ? '' : 'none';
   });
   records = ensureRecords();
-  buildFilterOptions();
+  safeStep('buildFilterOptions', buildFilterOptions);
   if (first) {
     _entered = true; _enteredUid = who; _enteredCloudEnabled = Cloud.enabled;
-    renderAll(); renderUsers(); fillSettings(); refreshWebauthnUI(); initGlobalSearch();
-    initRegistrations();
-    restoreLastView();
+    safeStep('renderAll', renderAll); safeStep('renderUsers', renderUsers);
+    safeStep('fillSettings', fillSettings); safeStep('refreshWebauthnUI', refreshWebauthnUI);
+    safeStep('initGlobalSearch', initGlobalSearch); safeStep('initRegistrations', initRegistrations);
+    safeStep('restoreLastView', restoreLastView);
   } else {
     // مصالحة خلفية بعد الدخول الفوري: تحديث البيانات والقسم الحالي فقط، بلا إعادة تهيئة ولا تغيير القسم
-    renderAll(); renderViewData(state.view || 'dashboard');
+    safeStep('renderAll', renderAll); safeStep('renderViewData', () => renderViewData(state.view || 'dashboard'));
     if (_enteredCloudEnabled !== Cloud.enabled) {
       _enteredCloudEnabled = Cloud.enabled;
-      renderUsers(); fillSettings(); refreshWebauthnUI();
+      safeStep('renderUsers', renderUsers); safeStep('fillSettings', fillSettings); safeStep('refreshWebauthnUI', refreshWebauthnUI);
     }
-    initRegistrations();
+    safeStep('initRegistrations', initRegistrations);
   }
 }
 async function changePassword() {
@@ -1638,7 +1805,7 @@ function hideLockScreen() {
 }
 async function unlockWithFingerprint(auto) {
   if (_lockBusy || !_lockUid) return;
-  const credId = fpCredIdFor(_lockUid);
+  const credId = fpCredIdFor(_lockUid) || localStorage.getItem('daquran_webauthn_' + _lockUid);
   if (!credId) { showLockError('لا توجد بصمة مفعّلة لهذا الحساب على هذا الجهاز.'); return; }
   if (!webauthnSupported()) { showLockError('هذا المتصفح لا يدعم البصمة — ادخلي بكلمة المرور.'); return; }
   _lockBusy = true;
@@ -1656,13 +1823,27 @@ async function unlockWithFingerprint(auto) {
     hideLockScreen();
     enterApp();
   } catch (e) {
-    if (!auto) showLockError('لم يتم التحقق من البصمة. حاولي مرة أخرى أو ادخلي بكلمة المرور.');
+    if (!auto) showLockError('لم يتم التحقق من البصمة' + (e && e.name ? ' (' + e.name + ')' : '') + '. حاولي مرة أخرى أو ادخلي بكلمة المرور.');
   } finally {
     _lockBusy = false;
     if (btn) btn.disabled = false;
   }
 }
+function fpEnrolledForSession() {
+  const s = session(); if (!s) return false;
+  if (s.uid && fpCredIdFor(s.uid)) return true;
+  return !!(s.username && localStorage.getItem('daquran_webauthn_' + s.username));
+}
+function lockNow() {
+  const s = session(); if (!s) return;
+  if (!fpEnrolledForSession()) { toast('warning', 'البصمة غير مفعّلة', 'فعّلي البصمة على هذا الجهاز أولاً من زر التفعيل'); return; }
+  if (!webauthnSupported()) { toast('warning', 'غير مدعوم', 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة'); return; }
+  // قفل فوري يدوي فقط — التحديث/إعادة الفتح يبقيان بلا قفل كما طلب المستخدم
+  showLockScreen(s.username || s.email, s.uid || s.username);
+}
 function lockUsePassword() {
+  heartbeatLogin(true);
+  try { sessionStorage.removeItem('daquran_login_logged'); sessionStorage.removeItem('daquran_login_entry_id'); } catch (e) {}
   exitToLogin();
   setSession(null); clearProfileCache();
   if (typeof Cloud !== 'undefined' && Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {});
@@ -1676,9 +1857,7 @@ function refreshWebauthnUI() {
   const box = $('fpLoginBox');
   if (box) box.classList.toggle('hidden', !has || cloud); // زر البصمة بشاشة الدخول للوضع المحلي فقط؛ السحابي يستخدم شاشة القفل
   const s = session();
-  const enrolled = cloud
-    ? !!(s && s.uid && fpCredIdFor(s.uid))
-    : !!(s && localStorage.getItem('daquran_webauthn_' + s.username));
+  const enrolled = fpEnrolledForSession();
   const hint = $('webauthnHint');
   if (hint) {
     if (!webauthnSupported()) hint.textContent = 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة.';
@@ -1689,6 +1868,8 @@ function refreshWebauthnUI() {
     btn.disabled = !webauthnSupported();
     btn.textContent = enrolled ? '🔐 إعادة تفعيل البصمة على هذا الجهاز' : '🔐 تفعيل الدخول بالبصمة على هذا الجهاز';
   }
+  const lockBtn = $('lockNowBtn');
+  if (lockBtn) lockBtn.classList.toggle('hidden', !enrolled || !webauthnSupported());
 }
 async function enableFingerprint() {
   if (!webauthnSupported()) { toast('warning', 'غير مدعوم', 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة'); return; }
@@ -1703,22 +1884,28 @@ async function enableFingerprint() {
           ? { id: new TextEncoder().encode(s.uid), name: s.email || s.username, displayName: s.username }
           : { id: new TextEncoder().encode(s.username), name: s.username, displayName: s.username },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: { userVerification: 'required', residentKey: 'preferred' },
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
         timeout: 60000
       }
     });
     if (!cred) throw new Error('cancelled');
-    if (cloud) {
+    if (s.uid) {
       localStorage.setItem('daquran_webauthn_uid_' + s.uid, bufToB64(cred.rawId));
       localStorage.setItem('daquran_webauthn_last_uid', s.uid);
-    } else {
+    }
+    if (s.username) {
       localStorage.setItem('daquran_webauthn_' + s.username, bufToB64(cred.rawId));
       localStorage.setItem('daquran_webauthn_last', s.username);
     }
-    toast('success', 'تم ✔️', 'تم تفعيل الدخول بالبصمة على هذا الجهاز');
+    toast('success', 'تم ✔️', 'تم تفعيل البصمة على هذا الجهاز — زر «قفل بالبصمة الآن» وتسجيل الخروج يقفلان بها');
     refreshWebauthnUI();
   } catch (e) {
-    toast('error', 'لم تتم العملية', 'تم إلغاء تفعيل البصمة أو حدث خطأ. تأكدي من اتصال آمن (HTTPS) وأن الجهاز يدعم البصمة.');
+    const reason = e && e.name === 'NotAllowedError' ? 'تم إلغاء العملية أو انتهت مهلتها — حاولي مجدداً وضعي إصبعك على مستشعر البصمة'
+      : e && e.name === 'InvalidStateError' ? 'البصمة مسجلة أصلاً لهذا الحساب على هذا الجهاز'
+      : e && e.name === 'SecurityError' ? 'البصمة تحتاج اتصالاً آمناً (HTTPS) ونفس دومين المنصة'
+      : e && e.name === 'NotSupportedError' ? 'هذا الجهاز/المتصفح لا يدعم بصمة المنصة'
+      : 'حدث خطأ أثناء تفعيل البصمة' + (e && e.name ? ' (' + e.name + ')' : '');
+    toast('error', 'لم تتم العملية', reason);
   }
 }
 async function loginWithFingerprint() {
@@ -1743,6 +1930,7 @@ async function loginWithFingerprint() {
     if (!user) { showLoginError('المستخدم المرتبط بهذه البصمة لم يعد موجوداً'); return; }
     setSession({ username: user.username, role: user.role });
     enterApp();
+    recordLogin(true);
     if (user.mustChange) {
       toast('info', 'مرحباً بكِ 🌙', 'هذه كلمة مرور مؤقتة. لأمان حسابك غيّريها الآن من شاشة الإعدادات.');
       showView('settings');
@@ -1753,24 +1941,26 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'registrations', 'assistant', 'aigen', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
 function renderViewData(v) {
-  if (v === 'records') renderRecords();
-  if (v === 'centers') renderCenters();
-  if (v === 'dashboard') renderDashboard();
-  if (v === 'govs' || v === 'gov') renderGovs();
-  if (v === 'courses') renderCourses();
-  if (v === 'teachers') renderTeachers();
-  if (v === 'students') renderStudents();
-  if (v === 'registrations') renderRegistrations();
-  if (v === 'stats') renderStats();
-  if (v === 'aigen') renderAiGen();
-  if (v === 'settings') { renderActivity(); renderBackups(); }
+  const jobs = {
+    records: renderRecords, centers: renderCenters, dashboard: renderDashboard,
+    govs: renderGovs, gov: renderGovs, courses: renderCourses, teachers: renderTeachers,
+    students: renderStudents, registrations: renderRegistrations, stats: renderStats,
+    aigen: renderAiGen, employees: renderEmployees,
+    settings: () => { safeStep('renderActivity', renderActivity); safeStep('renderBackups', renderBackups); safeStep('renderUsers', renderUsers); }
+  };
+  const fn = jobs[v];
+  if (!fn) return;
+  try { fn(); } catch (e) {
+    console.warn('render failed:', v, e);
+    toast('error', 'تعذّر عرض القسم', 'حدث خطأ أثناء عرض هذا القسم، لكن باقي الأقسام تعمل. حدّثي الصفحة وحاولي مجدداً.');
+  }
 }
 function showView(v, opts) {
-  if (v === 'settings' && !isAdmin()) { toast('error', 'غير مصرح ⛔', 'الإعدادات متاحة لمديرة النظام فقط'); return; }
+  if ((v === 'settings' || v === 'employees') && !isAdmin()) { toast('error', 'غير مصرح ⛔', 'هذا القسم متاح لمديرة النظام فقط'); return; }
   const sec = v === 'gov' ? 'govs' : v;
-  if (v !== 'settings' && !canView(sec)) { toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الدخول إلى هذا القسم'); return; }
+  if (v !== 'settings' && v !== 'employees' && !canView(sec)) { toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الدخول إلى هذا القسم'); return; }
   state.view = sec;
   try { if (LAST_VIEWS.includes(sec)) localStorage.setItem('daquran_last_view', sec); } catch (e) {}
   VIEWS.forEach(x => { const el = $('view-' + x); if (el) el.classList.toggle('hidden', x !== v); });
@@ -1779,12 +1969,12 @@ function showView(v, opts) {
   if (opts && opts.restore) window.scrollTo(0, 0);
   else window.scrollTo({ top: 0, behavior: 'smooth' });
 }
-function renderAll() { renderDashboard(); renderRecords(); renderCenters(); buildDatalists(); }
+function renderAll() { safeStep('renderDashboard', renderDashboard); safeStep('renderRecords', renderRecords); safeStep('renderCenters', renderCenters); safeStep('buildDatalists', buildDatalists); }
 
 /* ---------- Dashboard ---------- */
 function stats() {
   const total = records.length;
-  const centers = new Set(records.map(r => (r.center || '').trim()).filter(Boolean)).size;
+  const centers = new Set(records.map(r => String((r && r.center) || '').trim()).filter(Boolean)).size;
   const students = records.reduce((a, r) => a + num(r.students), 0);
   const waj = records.filter(r => r.mode === 'وجاهي').length;
   const elk = records.filter(r => r.mode === 'الكتروني').length;
@@ -1792,7 +1982,7 @@ function stats() {
 }
 function groupCount(key) {
   const m = {};
-  records.forEach(r => { const k = (r[key] || 'غير محدد').trim() || 'غير محدد'; m[k] = (m[k] || 0) + 1; });
+  records.forEach(r => { const k = String((r && r[key]) || 'غير محدد').trim() || 'غير محدد'; m[k] = (m[k] || 0) + 1; });
   return Object.entries(m).sort((a, b) => b[1] - a[1]);
 }
 function barsHtml(entries, total) {
@@ -1803,7 +1993,7 @@ function barsHtml(entries, total) {
 function centerAgg() {
   const m = {};
   records.forEach(r => {
-    const c = (r.center || 'بدون مركز').trim() || 'بدون مركز';
+    const c = String((r && r.center) || 'بدون مركز').trim() || 'بدون مركز';
     if (!m[c]) m[c] = { center: c, addr: r.centerAddr || '', supervisor: r.supervisor || '', staff: 0, students: 0, modes: {}, govs: {} };
     m[c].staff++; m[c].students += num(r.students);
     if (!m[c].addr && r.centerAddr) m[c].addr = r.centerAddr;
@@ -1920,7 +2110,7 @@ function renderStats() {
 
 <script>
 /* ---------- Records: filters ---------- */
-function uniqVals(key) { return Array.from(new Set(records.map(r => (r[key] || '').trim()).filter(Boolean))).sort(); }
+function uniqVals(key) { return Array.from(new Set(records.map(r => String((r && r[key]) || '').trim()).filter(Boolean))).sort(); }
 function fillSelect(id, vals, keep) {
   const el = $(id); const cur = keep ? el.value : '';
   const first = el.querySelector('option').outerHTML;
@@ -2072,9 +2262,9 @@ function openCenter(name) {
 /* =====================================================================
    الكيانات الإضافية: الدورات، المدرّسات، الطالبات + مركز المحافظات
    ===================================================================== */
-let courses = LS.get('daquran_courses', []);
-let teachers = LS.get('daquran_teachers', []);
-let students = LS.get('daquran_students', []);
+let courses = normObjArray(LS.get('daquran_courses', []));
+let teachers = normObjArray(LS.get('daquran_teachers', []));
+let students = normObjArray(LS.get('daquran_students', []));
 function saveCourses() { LS.set('daquran_courses', courses); markLocalDirty(); Cloud.push(); }
 function saveTeachers() { LS.set('daquran_teachers', teachers); markLocalDirty(); Cloud.push(); }
 function saveStudents() { LS.set('daquran_students', students); markLocalDirty(); Cloud.push(); }
@@ -2084,9 +2274,9 @@ function courseTitle(id) { const c = courses.find(x => x.id === id); return c ? 
 function govAgg() {
   const m = {};
   records.forEach(r => {
-    const g = (r.gov || 'غير محدد').trim() || 'غير محدد';
+    const g = String((r && r.gov) || 'غير محدد').trim() || 'غير محدد';
     if (!m[g]) m[g] = { gov: g, staff: 0, centers: new Set(), students: 0, waj: 0, elk: 0 };
-    m[g].staff++; if (r.center) m[g].centers.add(r.center.trim());
+    m[g].staff++; if (r.center) m[g].centers.add(String(r.center).trim());
     m[g].students += num(r.students);
     if (r.mode === 'الكتروني') m[g].elk++; else m[g].waj++;
   });
@@ -2799,7 +2989,7 @@ function printReport() {
   window.print();
 }
 function exportBackup() {
-  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
+  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
   download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(data, null, 1), 'application/json');
 }
 function importBackup() {
@@ -2811,7 +3001,9 @@ function importBackup() {
     if (!okRes) return;
     const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
     records = data.records; courses = data.courses || []; teachers = data.teachers || []; students = data.students || [];
-    if (Array.isArray(data.activity)) { activity = data.activity.slice(0, 500); LS.set('daquran_activity', activity); }
+    if (Array.isArray(data.activity)) { activity = normObjArray(data.activity).slice(0, 500); LS.set('daquran_activity', activity); }
+    if (Array.isArray(data.loginLog)) applyLoginLog(data.loginLog);
+    records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
     if (Array.isArray(data.users) && data.users.length) DB.saveUsers(data.users);
     DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents();
     syncPersonIndex('مشرفة', oldRecords, records);
@@ -3231,7 +3423,7 @@ function renderAiGen() {
   if (gs) {
     const cur = gs.value;
     const base = ['غزة', 'الوسطى', 'الشمال', 'خانيونس', 'رفح'];
-    const extra = Array.from(new Set(records.map(r => (r.gov || '').trim()).filter(g => g && base.indexOf(g) === -1)));
+    const extra = Array.from(new Set(records.map(r => String((r && r.gov) || '').trim()).filter(g => g && base.indexOf(g) === -1)));
     gs.innerHTML = base.concat(extra).map(g => '<option>' + esc(g) + '</option>').join('');
     if (cur) gs.value = cur;
   }
@@ -3251,13 +3443,13 @@ function genReportTypeChange() {
   if (w) w.classList.toggle('hidden', v !== 'gov');
 }
 function certNames(source, courseId, manualText) {
-  if (source === 'teachers') return teachers.map(t => (t.name || '').trim()).filter(Boolean);
+  if (source === 'teachers') return teachers.map(t => String((t && t.name) || '').trim()).filter(Boolean);
   if (source === 'manual') return String(manualText || '').split('\n').map(s => s.trim()).filter(Boolean);
-  return students.filter(s => String(s.courseId) === String(courseId)).map(s => (s.name || '').trim()).filter(Boolean);
+  return students.filter(s => String(s.courseId) === String(courseId)).map(s => String((s && s.name) || '').trim()).filter(Boolean);
 }
 function govAggText(gov) {
   const recs = records.filter(r => r.gov === gov);
-  const centers = new Set(recs.map(r => (r.center || '').trim()).filter(Boolean)).size;
+  const centers = new Set(recs.map(r => String((r && r.center) || '').trim()).filter(Boolean)).size;
   const studs = recs.reduce((a, r) => a + num(r.students), 0);
   const tch = teachers.filter(t => t.gov === gov).length;
   const std = students.filter(s => s.gov === gov).length;
@@ -3478,7 +3670,7 @@ async function maybeAutoBackup() {
     const id = 'backup-' + new Date(now).toISOString().slice(0, 10);
     await Cloud.db.collection('daquran').doc(id).set({
       records: records, courses: courses, teachers: teachers, students: students,
-      activity: activity, updatedAt: now, kind: 'auto'
+      activity: activity, loginLog: state.loginLog, updatedAt: now, kind: 'auto'
     });
     const ids = (Array.isArray(meta.ids) ? meta.ids : []).filter(x => x !== id);
     ids.push(id);
@@ -3516,7 +3708,9 @@ async function restoreCloudBackup(id) {
     if (!Array.isArray(d.records)) return toast('error', 'خطأ', 'النسخة الاحتياطية غير صالحة');
     const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
     records = d.records; courses = d.courses || []; teachers = d.teachers || []; students = d.students || [];
-    if (Array.isArray(d.activity)) { activity = d.activity.slice(0, 500); LS.set('daquran_activity', activity); }
+    if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
+    if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
+    records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
     logActivity('استعادة نسخة احتياطية', id);
     DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents();
     syncPersonIndex('مشرفة', oldRecords, records);
@@ -3659,6 +3853,7 @@ const Cloud = {
       if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
       this.watchProfile(user);
       this.enterOrLock(user, cache.name || user.email);
+      recordLogin(!!_justLoggedIn); _justLoggedIn = false;
       maybeAutoBackup();
       return;
     }
@@ -3677,6 +3872,7 @@ const Cloud = {
     if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
     this.watchProfile(user);
     this.enterOrLock(user, u.name || user.email);
+    recordLogin(!!_justLoggedIn); _justLoggedIn = false;
     maybeAutoBackup();
   },
   _profileUnsub: null, _forceSigningOut: false,
@@ -3767,7 +3963,9 @@ const Cloud = {
           if (Array.isArray(d.courses)) { courses = d.courses; saveCourses(); }
           if (Array.isArray(d.teachers)) { teachers = d.teachers; saveTeachers(); }
           if (Array.isArray(d.students)) { students = d.students; saveStudents(); }
-          if (Array.isArray(d.activity)) { activity = d.activity.slice(0, 500); LS.set('daquran_activity', activity); }
+          if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
+          if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
+          records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
         } finally { this._suppress = false; _applyingCloud = false; }
         syncPersonIndex('مشرفة', oldRecords, records);
         syncPersonIndex('مدرّسة', oldTeachers, teachers);
@@ -3785,7 +3983,7 @@ const Cloud = {
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => {
       const ts = Date.now();
-      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, updatedAt: ts })
+      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, updatedAt: ts })
         .then(() => { try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {} })
         .catch(e => console.warn('cloud push failed', e));
     }, 600);
@@ -4095,6 +4293,7 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
     instant = true;
     hideSessionLoading();
     enterApp();
+    recordLogin(false); // استعادة جلسة: قيد واحد لكل جلسة متصفح، التحديث لا يكرره
   }
   refreshWebauthnUI();
   await seedUsers();
