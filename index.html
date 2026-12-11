@@ -382,6 +382,36 @@ section[id^="view-"]{animation:viewIn .3s ease both}
 .sanad-node{background:var(--input-bg); border:1px solid var(--border); border-radius:12px; padding:10px 14px; text-align:center; line-height:1.8}
 .sanad-node b{font-size:16.5px}
 .sanad-arrow{text-align:center; color:var(--muted); font-size:13px; padding:3px 0; line-height:1.7}
+/* 🌳 شجرة السند البصرية */
+.stree-tools{display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin-bottom:10px}
+.stree-wrap{overflow:auto; max-height:62vh; padding:14px 8px; border:1px solid var(--border); border-radius:16px; background:linear-gradient(180deg,rgba(0,158,247,.05),rgba(201,162,39,.06))}
+.stree{display:flex; flex-direction:column; align-items:center; min-width:min-content; margin:0 auto; padding:2px 10px}
+.stree-node{width:min(430px,86vw); box-sizing:border-box; text-align:center; border-radius:16px; padding:11px 16px; line-height:1.75; background:var(--card); border:2px solid var(--border); box-shadow:var(--shadow); overflow-wrap:break-word}
+.stree-node b{font-size:1.06em}
+.stree-node .st-sub{font-size:.82em; color:var(--muted)}
+.stree-node .st-role{display:inline-block; font-size:.72em; font-weight:800; border-radius:99px; padding:1px 10px; margin-bottom:3px; background:var(--input-bg); color:var(--muted)}
+.stree-node.st-mujaza{border-color:#009EF7; background:linear-gradient(135deg,rgba(0,158,247,.14),rgba(114,57,234,.10))}
+.stree-node.st-mujaza .st-role{background:#009EF7; color:#fff}
+.stree-node.st-mujiza{border-color:#7239EA}
+.stree-node.st-mujiza .st-role{background:#7239EA; color:#fff}
+.stree-node.st-root{border-color:#C9A227; background:linear-gradient(135deg,#FFF8E1,#F7E7B4); color:#5c4a08}
+.stree-node.st-root .st-role{background:#C9A227; color:#fff}
+.stree-node.st-root .st-sub{color:#7a6414}
+.stree-node.st-missing{border-style:dashed; border-color:var(--danger)}
+.stree-link{display:flex; flex-direction:column; align-items:center; color:var(--muted); font-size:.78em; line-height:1.5}
+.stree-link::before,.stree-link::after{content:""; width:3px; height:13px; border-radius:3px; background:linear-gradient(180deg,#009EF7,#C9A227)}
+.stree-link span{padding:0 8px}
+.stree-group{padding:10px 4px; border-bottom:1px dashed var(--line)}
+.stree-group:last-child{border-bottom:none}
+.sanad-missing-row{display:flex; gap:8px; flex-wrap:wrap; align-items:center; padding:8px 4px; border-bottom:1px dashed var(--line); cursor:pointer; border-radius:8px}
+.sanad-missing-row:hover{background:var(--hover)}
+.sanad-missing-row:last-child{border-bottom:none}
+@media print{
+  #printArea .stree-wrap{overflow:visible; max-height:none; border:none; background:#fff}
+  #printArea .stree-node{background:#fff; color:#181C32; box-shadow:none; page-break-inside:avoid; break-inside:avoid}
+  #printArea .stree-node.st-root{background:#FFF8E1}
+  #printArea .stree-link::before,#printArea .stree-link::after{background:#C9A227}
+}
 .cert.sanad-cert{padding:30px 28px}
 .cert.sanad-cert .c-details{font-size:16px; line-height:2.1; max-width:100%; margin:6px auto; overflow-wrap:break-word}
 .poster{background:#fff; color:#181C32; border-radius:14px; overflow:hidden; border:1px solid var(--border); box-shadow:var(--shadow)}
@@ -820,6 +850,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="stats" id="statCards2"></div>
     <div class="card hidden" id="tasksDashCard" style="margin-bottom:14px; cursor:pointer" onclick="showView('tasks')" title="فتح نظام المهام"></div>
     <div class="card hidden" id="expiryCard" style="margin-bottom:14px; border-color:var(--warning); cursor:pointer" onclick="showView('courses')" title="فتح الدورات"></div>
+    <div class="card hidden" id="sanadDashCard" style="margin-bottom:14px; border-color:var(--danger); cursor:pointer" onclick="openSanadIncomplete()" title="فتح الإجازات ناقصة البيانات"></div>
     <div class="grid2">
       <div class="card"><h3>📍 التوزيع حسب المحافظة</h3><div id="chartGov"></div></div>
       <div class="card"><h3>📑 التوزيع حسب نوع العقد</h3><div id="chartContract"></div></div>
@@ -1220,7 +1251,15 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="card"><h3>📖 المجازات حسب الرواية</h3><div id="sanadByRiwaya"></div></div>
       <div class="card"><h3>🗺️ المجازات حسب المحافظة</h3><div id="sanadByGov"></div></div>
     </div>
+    <div class="card hidden" id="sanadIncompleteCard" style="margin-top:12px; border-color:var(--danger)"></div>
+    <div class="card" style="margin-top:12px"><h3>🌳 من أجازت من — مجمّعة حسب المُجيزة</h3>
+      <p class="mut" style="margin-top:-4px">اضغطي اسم أي مجازة لعرض شجرة سندها كاملة حتى رسول الله ﷺ.</p>
+      <div id="sanadByMujiza"></div></div>
     <div class="toolbar" style="margin-top:14px">
+      <div class="grow"><input id="sanadTreeQ" list="dlSanadNames" placeholder="🌳 ابحثي باسم مجازة أو مُجيزة لعرض شجرة سندها..." onkeydown="if(event.key==='Enter')openSanadTreeSearch()"></div>
+      <button class="btn btn-ghost" onclick="openSanadTreeSearch()">🌳 عرض الشجرة</button>
+    </div>
+    <div class="toolbar">
       <div class="grow"><input id="sanadQ" placeholder="🔍 بحث: اسم المجازة، الشيخ المُجيز، الرواية..." oninput="renderSanad()"></div>
       <button class="btn btn-gold" id="sanadAddBtn" onclick="openSanad()">➕ إضافة إجازة</button>
     </div>
@@ -1228,6 +1267,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="sel"><select id="sanadFRiwaya" onchange="renderSanad()"><option value="">كل الروايات</option></select></div>
       <div class="sel"><select id="sanadFGov" onchange="renderSanad()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
+      <div class="sel"><select id="sanadFComplete" onchange="renderSanad()"><option value="">كل الإجازات</option><option value="incomplete">⚠ ناقصة البيانات فقط</option><option value="complete">✅ مكتملة البيانات</option></select></div>
     </div>
     <div class="mut" id="sanadCount" style="margin-bottom:10px"></div>
     <div id="sanadEmpty"></div>
@@ -1600,11 +1640,12 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
 
 <!-- ================= SANAD CHAIN MODAL ================= -->
 <div id="sanadChainModal" class="modal hidden" onclick="if(event.target===this)closeSanadChain()">
-  <div class="modal-box" style="max-width:580px">
-    <h3 id="sanadChainTitle">🔗 سلسلة السند</h3>
+  <div class="modal-box" style="max-width:680px">
+    <h3 id="sanadChainTitle">🌳 شجرة السند</h3>
     <div id="sanadChainBody"></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px">
-      <button class="btn btn-gold" id="sanadChainCertBtn">🏆 طباعة الشهادة</button>
+      <button class="btn btn-gold" id="sanadTreePrintBtn">🖨️ طباعة الشجرة</button>
+      <button class="btn btn-ghost" id="sanadChainCertBtn">🏆 طباعة الشهادة</button>
       <button class="btn btn-ghost" id="sanadChainWordBtn">⬇️ تنزيل Word</button>
       <button class="btn btn-ghost" onclick="closeSanadChain()">إغلاق</button>
     </div>
@@ -2865,6 +2906,7 @@ function renderDashboard() {
   const top = centerAgg().filter(c => c.center !== 'بدون مركز').sort((a, b) => b.students - a.students).slice(0, 5);
   renderExpiryCard();
   if (typeof renderTasksDashCard === 'function') renderTasksDashCard();
+  if (typeof renderSanadDashCard === 'function') renderSanadDashCard();
   $('topCenters').innerHTML = top.length ? top.map((c, i) => '<li><span>' + (i + 1) + '. ' + esc(c.center) + '</span><b>' + c.students + ' طالبة</b></li>').join('') : '<li class="mut">لا توجد بيانات بعد</li>';
 }
 /* ---------- تنبيه انتهاء الدورات ---------- */
@@ -3667,12 +3709,47 @@ function sanadGroup(key) {
   sanadList().forEach(x => { const k = String((x && x[key]) || 'غير محدد').trim() || 'غير محدد'; m[k] = (m[k] || 0) + 1; });
   return Object.entries(m).sort((a, b) => b[1] - a[1]);
 }
+/* ⚠ اكتمال بيانات الإجازة: ما ينقص كل سجل */
+const SANAD_REQUIRED = [['date', 'تاريخ الإجازة'], ['sheikh', 'المُجيز/ة'], ['riwaya', 'الرواية'],
+  ['ijazaType', 'نوع الإجازة'], ['gov', 'المحافظة'], ['center', 'المركز'], ['sheikhSanad', 'سلسلة السند']];
+function sanadMissingFields(x) {
+  if (!x) return SANAD_REQUIRED.map(f => f[1]);
+  return SANAD_REQUIRED.filter(f => !String(x[f[0]] || '').trim()).map(f => f[1]);
+}
+function sanadIncompleteList() { return sanadList().filter(x => sanadMissingFields(x).length > 0); }
+function openSanadIncomplete() {
+  showView('sanad');
+  const sel = $('sanadFComplete'); if (sel) sel.value = 'incomplete';
+  renderSanad();
+  const card = $('sanadIncompleteCard');
+  if (card && card.scrollIntoView) try { card.scrollIntoView({ behavior: 'smooth', block: 'start' }); } catch (e) {}
+}
+function renderSanadDashCard() {
+  const card = $('sanadDashCard'); if (!card) return;
+  if (!canView('sanad')) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+  const inc = sanadIncompleteList().length;
+  const noPhone = (typeof records !== 'undefined' && Array.isArray(records)) ? records.filter(r => !String(r.phone || '').trim()).length : 0;
+  const tNoPhone = (typeof teachers !== 'undefined' && Array.isArray(teachers)) ? teachers.filter(r => !String(r.phone || '').trim()).length : 0;
+  const sNoId = (typeof students !== 'undefined' && Array.isArray(students)) ? students.filter(r => !String(r.idNo || '').trim()).length : 0;
+  if (!inc && !noPhone && !tNoPhone && !sNoId) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+  card.classList.remove('hidden');
+  card.innerHTML = '<h3 style="margin:0 0 6px">⚠ بيانات ناقصة تحتاج استكمال</h3>' +
+    '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">' +
+    modPill('📜 إجازات ناقصة البيانات: ' + inc, inc ? 'p-red' : 'p-green') +
+    (noPhone ? modPill('📱 سجلات بلا جوال: ' + noPhone, 'p-gold') : '') +
+    (tNoPhone ? modPill('👩‍🏫 مدرّسات بلا جوال: ' + tNoPhone, 'p-gold') : '') +
+    (sNoId ? modPill('🎓 طالبات بلا هوية: ' + sNoId, 'p-gold') : '') +
+    '<span class="mut" style="margin-inline-start:auto">اضغطي لاستكمال الإجازات الناقصة ⬅</span></div>';
+}
 function filteredSanad() {
   const q = (($('sanadQ') && $('sanadQ').value) || '').trim().toLowerCase();
   const fr = $('sanadFRiwaya') ? $('sanadFRiwaya').value : '';
   const fg = $('sanadFGov') ? $('sanadFGov').value : '';
   const ft = $('sanadFType') ? $('sanadFType').value : '';
+  const fc = $('sanadFComplete') ? $('sanadFComplete').value : '';
   return sanadList().filter(x => {
+    if (fc === 'incomplete' && !sanadMissingFields(x).length) return false;
+    if (fc === 'complete' && sanadMissingFields(x).length) return false;
     if (fr && x.riwaya !== fr) return false;
     if (fg && x.gov !== fg) return false;
     if (ft && sanadTypeLabel(x.ijazaType) !== ft) return false;
@@ -3700,6 +3777,8 @@ function renderSanad() {
     $('sanadByGov').innerHTML = list.length ? barsHtml(sanadGroup('gov'), st.total) : emptyBars;
     const addBtn = $('sanadAddBtn');
     if (addBtn) addBtn.style.display = canEdit('sanad') ? '' : 'none';
+    renderSanadIncompleteCard();
+    renderSanadByMujiza();
     const rows = filteredSanad();
     $('sanadCount').textContent = 'عدد الإجازات: ' + rows.length + (rows.length !== st.total ? ' من أصل ' + st.total : '');
     $('sanadEmpty').innerHTML = !st.total
@@ -3711,7 +3790,8 @@ function renderSanad() {
     const edit = canEdit('sanad');
     $('sanadBody').innerHTML = rows.map(x =>
       '<tr' + (edit ? ' onclick="openSanad(\'' + escJs(x.id) + '\')"' : '') + '>' +
-      '<td data-label="المجازة"><b>' + esc(x.name) + '</b>' + (x.personType ? '<div class="mut">' + esc(x.personType) + '</div>' : '') + '</td>' +
+      '<td data-label="المجازة"><b>' + esc(x.name) + '</b>' + (x.personType ? '<div class="mut">' + esc(x.personType) + '</div>' : '') +
+      (sanadMissingFields(x).length ? '<div><span class="pill p-red">⚠ ناقص: ' + esc(sanadMissingFields(x).join('، ')) + '</span></div>' : '') + '</td>' +
       '<td data-label="الرواية">' + esc(x.riwaya) + '</td>' +
       '<td data-label="نوع الإجازة">' + esc(sanadTypeLabel(x.ijazaType)) + '</td>' +
       '<td data-label="الشيخ المُجيز">' + esc(x.sheikh || '—') + '</td>' +
@@ -3719,7 +3799,7 @@ function renderSanad() {
       '<td data-label="المحافظة">' + esc(x.gov || '—') + '</td>' +
       '<td data-label="المركز">' + esc(x.center || '—') + '</td>' +
       '<td data-label="إجراءات" style="white-space:nowrap">' +
-      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openSanadChain(\'' + escJs(x.id) + '\')">🔗 السند</button> ' +
+      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openSanadChain(\'' + escJs(x.id) + '\')">🌳 الشجرة</button> ' +
       '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();printSanadCert(\'' + escJs(x.id) + '\')">🏆 شهادة</button>' +
       (edit ? ' <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openSanad(\'' + escJs(x.id) + '\')">✏️</button>' : '') +
       '</td></tr>').join('') ||
@@ -3766,7 +3846,7 @@ function saveSanadForm() {
   else { d.id = uid(); state.sanad.unshift(d); }
   saveSanad();
   logActivity(id ? 'تعديل إجازة سند' : 'إضافة إجازة سند', d.name + ' — ' + d.riwaya);
-  closeSanadModal(); renderSanad();
+  closeSanadModal(); renderSanad(); renderSanadDashCard();
   toast('success', 'تم ✔️', 'تم حفظ الإجازة');
 }
 async function deleteSanad() {
@@ -3778,7 +3858,7 @@ async function deleteSanad() {
   state.sanad = sanadList().filter(x => x.id !== id);
   saveSanad();
   logActivity('حذف إجازة سند', old ? old.name : '');
-  closeSanadModal(); renderSanad();
+  closeSanadModal(); renderSanad(); renderSanadDashCard();
   toast('success', 'تم', 'تم الحذف');
 }
 /* سلسلة السند: المجازة ← الشيخ المُجيز ← شيخه... بمطابقة الأسماء، آمنة ضد الحلقات */
@@ -3803,31 +3883,184 @@ function sanadStudentsOf(name) {
   if (!n) return [];
   return sanadList().filter(x => normName(x.sheikh) === n && normName(x.name) !== n);
 }
+/* 🌳 شجرة السند البصرية + تحليل نص سلسلة السند */
+function sanadCleanChainSeg(seg) {
+  let t = String(seg || '').replace(/\s+/g, ' ').trim();
+  t = t.replace(/^(?:و)?(?:حدثنا|أخبرنا|أنبأنا|حدثني|أخبرني|سمعت من|قرأت على|أخذت عن|تلقيت عن|روايةً عن|عن)\s+/u, '');
+  t = t.replace(/^(?:شيخه|شيخها|شيخي|شيخنا|شيختها|شيخته)\s+/u, '');
+  t = t.replace(/^(?:الشيخ|الشيخة|الإمام|الحافظ|المقرئ|المقرئة)\s+/u, '');
+  t = t.replace(/[\s،,؛;:.。\-–—←→]+$/u, '').replace(/^[\s،,؛;:.。\-–—←→]+/u, '').trim();
+  return t;
+}
+function parseSanadChainText(text) {
+  const raw = String(text || '').replace(/\r/g, '').trim();
+  if (!raw) return [];
+  let parts = null;
+  const trySplit = arr => {
+    const cleaned = arr.map(sanadCleanChainSeg).filter(x => x.length >= 2);
+    return cleaned.length >= 2 ? cleaned : null;
+  };
+  // ١) الأسهم
+  if (/←|->|→|⟵|⟶/.test(raw)) parts = trySplit(raw.split(/\s*(?:←|->|→|⟵|⟶)\s*/));
+  // ٢) صيغ الرواية: حدثنا / أخبرنا / قرأت على...
+  if (!parts && /(?:حدثنا|أخبرنا|أنبأنا|حدثني|أخبرني|سمعت من|قرأت على)/.test(raw)) {
+    parts = trySplit(raw.split(/(?=(?:^|\s)(?:و)?(?:حدثنا|أخبرنا|أنبأنا|حدثني|أخبرني|سمعت من|قرأت على)\s)/u)
+      .flatMap(seg => seg.split(/\s+عن\s+/u)));
+  }
+  // ٣) «عن» فاصلة بين كل راوٍ والذي بعده
+  if (!parts && /\sعن\s/.test(raw)) parts = trySplit(raw.split(/\s+عن\s+/u));
+  // ٤) فواصل وأسطر
+  if (!parts && /[،,؛;\n]/.test(raw)) parts = trySplit(raw.split(/[،,؛;\n]+/u));
+  if (!parts) {
+    const one = sanadCleanChainSeg(raw);
+    return one ? [one] : [];
+  }
+  // إزالة التكرار المتتالي
+  const out = [];
+  parts.forEach(x => { if (!out.length || normName(out[out.length - 1]) !== normName(x)) out.push(x); });
+  return out;
+}
+const SANAD_PROPHET_RE = /رسول الله|النبي\s|سيدنا محمد|محمد\s*ﷺ|صلى الله عليه وسلم/;
+function sanadTreeNodes(rec) {
+  const built = buildSanadChain(rec);
+  const nodes = [];
+  built.chain.forEach((x, i) => {
+    nodes.push({
+      name: x.name, kind: i === 0 ? 'mujaza' : 'mujiza',
+      role: i === 0 ? 'المجازة' : 'المُجيزة',
+      sub: [x.riwaya, sanadTypeLabel(x.ijazaType), x.date ? fmtSanadDate(x.date) : ''].filter(Boolean).join(' • ')
+    });
+  });
+  if (built.terminalSheikh) nodes.push({ name: built.terminalSheikh, kind: 'mujiza', role: 'المُجيز/ة', sub: '' });
+  const chainText = built.sheikhSanad || String(rec.sheikhSanad || '').trim();
+  const parsed = parseSanadChainText(chainText);
+  const seen = new Set(nodes.map(n => normName(n.name)));
+  let prophetMentioned = false;
+  parsed.forEach(seg => {
+    if (SANAD_PROPHET_RE.test(seg) && seg.length <= 60) { prophetMentioned = true; return; }
+    if (seen.has(normName(seg))) return;
+    seen.add(normName(seg));
+    nodes.push({ name: seg, kind: 'chain', role: 'من سلسلة السند', sub: '' });
+    if (SANAD_PROPHET_RE.test(seg)) prophetMentioned = true;
+  });
+  if (chainText || built.terminalSheikh || built.chain.length > 1) {
+    nodes.push({ name: 'رسول الله ﷺ', kind: 'root', role: 'أصل السند',
+      sub: prophetMentioned ? 'نهاية السلسلة كما وردت في نص السند' : 'يتصل به السند — لم يُذكر صراحة في النص المسجل' });
+  } else {
+    nodes.push({ name: '⚠ سلسلة السند غير مسجلة', kind: 'missing', role: 'بيانات ناقصة',
+      sub: 'أضيفي المُجيز/ة ونص سندها من تعديل الإجازة لاكتمال الشجرة' });
+  }
+  return nodes;
+}
+function sanadTreeHtml(rec, zoom) {
+  const nodes = sanadTreeNodes(rec);
+  const link = '<div class="stree-link"><span>روايةً عن</span></div>';
+  return '<div class="stree-wrap"><div class="stree" style="font-size:' + (zoom || 100) + '%">' +
+    nodes.map((n, i) => (i ? link : '') +
+      '<div class="stree-node st-' + n.kind + '"><span class="st-role">' + esc(n.role) + '</span><br><b>' + esc(n.name) + '</b>' +
+      (n.sub ? '<div class="st-sub">' + esc(n.sub) + '</div>' : '') + '</div>').join('') +
+    '</div></div>';
+}
+let _sanadTreeZoom = 100, _sanadTreeId = '';
+function setSanadTreeZoom(delta) {
+  _sanadTreeZoom = Math.max(65, Math.min(150, _sanadTreeZoom + delta));
+  const rec = sanadList().find(x => x.id === _sanadTreeId);
+  const box = $('sanadTreeBox');
+  if (rec && box) box.innerHTML = sanadTreeHtml(rec, _sanadTreeZoom);
+  const lbl = $('sanadTreeZoomLbl'); if (lbl) lbl.textContent = _sanadTreeZoom + '%';
+}
 function openSanadChain(id) {
   const rec = sanadList().find(x => x.id === id);
   if (!rec) return;
-  const built = buildSanadChain(rec);
-  const node = (title, sub) => '<div class="sanad-node"><b>' + esc(title) + '</b>' + (sub ? '<div class="mut">' + esc(sub) + '</div>' : '') + '</div>';
-  const arrow = lbl => '<div class="sanad-arrow">⬇ ' + esc(lbl) + '</div>';
-  let html = '<div class="sanad-chain">';
-  built.chain.forEach((x, i) => {
-    if (i > 0) html += arrow('روايةً عن');
-    html += node(x.name, [x.riwaya, sanadTypeLabel(x.ijazaType), x.date ? fmtSanadDate(x.date) : ''].filter(Boolean).join(' • '));
-  });
-  if (built.terminalSheikh) html += arrow('روايةً عن') + node(built.terminalSheikh, 'الشيخ/الشيخة المُجيز/ة');
-  html += '</div>';
-  if (built.sheikhSanad) html += '<div class="card" style="margin-top:12px"><h3>📜 سند الشيخ/الشيخة</h3><p style="margin:0; line-height:2; white-space:pre-wrap">' + esc(built.sheikhSanad) + '</p></div>';
+  _sanadTreeId = rec.id; _sanadTreeZoom = 100;
+  const missing = sanadMissingFields(rec);
+  let html = '<div class="stree-tools">' +
+    '<span class="pill p-purple">📖 ' + esc(rec.riwaya || 'رواية غير محددة') + '</span>' +
+    (rec.ijazaType ? '<span class="pill p-blue">' + esc(sanadTypeLabel(rec.ijazaType)) + '</span>' : '') +
+    (missing.length ? '<span class="pill p-red">⚠ ناقص: ' + esc(missing.join('، ')) + '</span>' : '<span class="pill p-green">✅ بيانات مكتملة</span>') +
+    '<span style="margin-inline-start:auto; display:inline-flex; gap:6px; align-items:center">' +
+    '<button class="btn btn-ghost btn-sm" onclick="setSanadTreeZoom(-10)" title="تصغير">➖</button>' +
+    '<b id="sanadTreeZoomLbl">100%</b>' +
+    '<button class="btn btn-ghost btn-sm" onclick="setSanadTreeZoom(10)" title="تكبير">➕</button></span></div>' +
+    '<div id="sanadTreeBox">' + sanadTreeHtml(rec, 100) + '</div>';
   const students = sanadStudentsOf(rec.name);
   html += '<div style="margin-top:14px"><b>👩‍🎓 من أجازتهم (' + students.length + '):</b>' +
     (students.length
       ? '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:8px">' + students.map(x =>
           '<button class="btn btn-ghost btn-sm" onclick="openSanadChain(\'' + escJs(x.id) + '\')">' + esc(x.name) + ' — ' + esc(x.riwaya) + '</button>').join('') + '</div>'
       : '<p class="mut" style="margin:6px 0 0">لا توجد مجازات مسجلة أخذن عنها بعد.</p>') + '</div>';
-  $('sanadChainTitle').textContent = '🔗 سلسلة سند — ' + rec.name;
+  $('sanadChainTitle').textContent = '🌳 شجرة سند — ' + rec.name;
   $('sanadChainBody').innerHTML = html;
+  $('sanadTreePrintBtn').onclick = () => printSanadTree(rec.id);
   $('sanadChainCertBtn').onclick = () => printSanadCert(rec.id);
   $('sanadChainWordBtn').onclick = () => wordSanadCert(rec.id);
   $('sanadChainModal').classList.remove('hidden');
+}
+function openSanadTree(id) { openSanadChain(id); }
+function openSanadTreeSearch() {
+  const q = (($('sanadTreeQ') && $('sanadTreeQ').value) || '').trim();
+  if (!q) return toast('warning', 'ابحثي أولاً', 'اكتبي اسم المجازة أو المُجيزة لعرض شجرة سندها');
+  const nq = normName(q);
+  const rec = sanadList().find(x => normName(x.name) === nq) ||
+    sanadList().find(x => normName(x.sheikh) === nq) ||
+    sanadList().find(x => normName(x.name).includes(nq) || normName(x.sheikh).includes(nq));
+  if (!rec) return toast('error', 'غير موجودة', 'لا توجد إجازة مسجلة بهذا الاسم');
+  openSanadChain(rec.id);
+}
+function sanadTreePrintHtml(rec) {
+  const logo = (typeof genLogoHtml === 'function') ? genLogoHtml(70) : '';
+  return '<div class="gen-doc">' +
+    '<div class="gen-head">' + logo +
+    '<div class="mh1">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>' +
+    '<div class="mh2">إدارة قسم القراءات</div></div>' +
+    '<h2 class="gen-title">🌳 شجرة سند — ' + esc(rec.name) + '</h2>' +
+    '<div class="gen-meta"><span>الرواية: <b>' + esc(rec.riwaya || '—') + '</b></span>' +
+    '<span>' + esc(sanadTypeLabel(rec.ijazaType) || '') + '</span>' +
+    '<span>تاريخ الإجازة: ' + esc(fmtSanadDate(rec.date)) + '</span></div>' +
+    sanadTreeHtml(rec, 100) +
+    '<div class="gen-sign"><div>رئيس قسم القراءات: منى الزهار</div><div>التوقيع: ....................</div></div></div>';
+}
+function printSanadTree(id) {
+  const rec = sanadList().find(x => x.id === id);
+  if (!rec) return;
+  $('printArea').innerHTML = sanadTreePrintHtml(rec);
+  logActivity('طباعة شجرة سند', rec.name + ' — ' + rec.riwaya);
+  if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
+}
+/* 🌳 تجميع: من أجازت من — حسب المُجيزة */
+function renderSanadByMujiza() {
+  const box = $('sanadByMujiza'); if (!box) return;
+  const groups = {};
+  sanadList().forEach(x => {
+    const k = String(x.sheikh || '').trim() || '⚠ بلا مُجيز/ة مسجل/ة';
+    if (!groups[k]) groups[k] = [];
+    groups[k].push(x);
+  });
+  const entries = Object.entries(groups).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ar'));
+  box.innerHTML = entries.length ? entries.map(([sheikh, list]) =>
+    '<div class="stree-group"><div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">' +
+    '<b>🧕 ' + esc(sheikh) + '</b><span class="pill p-purple">أجازت ' + list.length + '</span></div>' +
+    '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:7px">' +
+    list.map(x => '<button class="btn btn-ghost btn-sm" onclick="openSanadChain(\'' + escJs(x.id) + '\')">🌳 ' +
+      esc(x.name) + (x.riwaya ? ' — ' + esc(x.riwaya) : '') + '</button>').join('') +
+    '</div></div>').join('')
+    : '<p class="mut">لا توجد إجازات مسجلة بعد.</p>';
+}
+/* ⚠ بطاقة الإجازات ناقصة البيانات داخل قسم السند */
+function renderSanadIncompleteCard() {
+  const card = $('sanadIncompleteCard'); if (!card) return;
+  const inc = sanadIncompleteList();
+  if (!inc.length) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+  card.classList.remove('hidden');
+  const shown = inc.slice(0, 20);
+  card.innerHTML = '<h3 style="margin:0 0 4px">⚠ إجازات ناقصة البيانات <span class="pill p-red">' + inc.length + '</span></h3>' +
+    '<p class="mut" style="margin:0 0 6px">اضغطي أي إجازة لفتحها واستكمال بياناتها.</p>' +
+    shown.map(x => '<div class="sanad-missing-row" onclick="' +
+      (canEdit('sanad') ? 'openSanad(\'' + escJs(x.id) + '\')' : 'openSanadChain(\'' + escJs(x.id) + '\')') + '">' +
+      '<b>📜 ' + esc(x.name || 'بدون اسم') + '</b>' +
+      (x.riwaya ? '<span class="mut">' + esc(x.riwaya) + '</span>' : '') +
+      '<span class="pill p-red" style="margin-inline-start:auto">ناقص: ' + esc(sanadMissingFields(x).join('، ')) + '</span></div>').join('') +
+    (inc.length > shown.length ? '<p class="mut" style="margin:8px 0 0">و' + (inc.length - shown.length) + ' إجازة أخرى — استخدمي فلتر «⚠ ناقصة البيانات فقط» لعرض الكل.</p>' : '');
 }
 function closeSanadChain() { $('sanadChainModal').classList.add('hidden'); }
 
