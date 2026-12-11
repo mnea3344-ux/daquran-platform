@@ -2270,6 +2270,26 @@ function resetLoginLockout() {
   try { localStorage.removeItem('daquran_login_lockout'); } catch (e) {}
   refreshLoginLockout();
 }
+/* رابط فك حظر المديرة: #unlock=<رمز> — لا يُحفظ في الكود إلا بصمة SHA-256
+   للرمز، فلا يمكن استخراجه من الصفحة. الرمز الخاطئ يُتجاهل بصمت. */
+const UNLOCK_CODE_HASH = '040cdd14e981c6072a22990a00b1eb9d612409965c9ad77ed4f811a3be6ce5d3';
+async function handleUnlockLink() {
+  try {
+    const hash = location.hash || '';
+    if (!/^#unlock=/.test(hash)) return false;
+    try { history.replaceState(null, '', location.pathname + location.search); } catch (e) {}
+    const m = /^#unlock=([0-9a-fA-F]{32})$/.exec(hash);
+    if (!m || !(window.crypto && crypto.subtle && crypto.subtle.digest)) return false;
+    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(m[1].toLowerCase()));
+    const hex = Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+    if (hex !== UNLOCK_CODE_HASH) return false;
+    try { localStorage.removeItem('daquran_login_lockout'); } catch (e) {}
+    refreshLoginLockout();
+    showLoginError('');
+    toast('success', 'تم فك حظر الدخول بنجاح');
+    return true;
+  } catch (e) { return false; }
+}
 function recordLoginFailure(identifier) {
   const st = lockoutState();
   st.fails = (Number(st.fails) || 0) + 1;
@@ -7118,6 +7138,7 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
 /* ---------- Init ---------- */
 (async function init() {
   applyTheme();
+  await handleUnlockLink();
   refreshLoginLockout();
   try {
     const lm = sessionStorage.getItem('daquran_login_msg');
