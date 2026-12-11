@@ -1025,6 +1025,13 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     </div>
     <div class="card" style="margin-top:12px" id="sanadIoCard">
       <h3>📜 الأسانيد</h3>
+    <div class="card" style="margin:12px 0; border:2px dashed var(--primary,#009EF7)">
+      <h3>📥 استيراد أسماء الأسانيد من ملف</h3>
+      <p class="mut" style="margin-top:-4px">ارفعي ملف إكسل أو Word (.xlsx / .xls / .csv / .docx / .doc) — حتى عدة ملفات معاً — وستتعرّف المنصة على الأسماء والبيانات تلقائياً (اسم القارئة، المقرئة، الرواية/نوع السند، التواريخ، المحافظة، الدرجة...) وتدخل <b>كل اسم في سجل مستقل لحاله</b>، مع معاينة ومراجعة قبل الحفظ وتنبيه عند التكرار.</p>
+      <div class="field"><label>ملفات الأسانيد (إكسل / Word)</label><input type="file" id="impSanadFiles" accept=".xlsx,.xls,.csv,.docx,.doc,.txt" multiple></div>
+      <button class="btn btn-gold" onclick="withLoading(this, importSanadFiles)">📥 قراءة الملفات وإدخال الأسماء</button>
+    </div>
+
       <p class="mut">استوردي ملف إجازة Word (.docx) أو نص (.txt) — حتى عدة ملفات معاً — وستُقرأ بيانات المجازة والشيخ/الشيخة المُجيز/ة والرواية والتاريخ وسلسلة السند تلقائياً (بالذكاء الاصطناعي إن كان المفتاح محفوظاً)، ثم تراجعينها وتعدّلينها قبل الحفظ في قسم «السند والإجازات». ويمكنك أيضاً استيراد الأسانيد وتصديرها بإكسل.</p>
       <div class="field"><label>ملفات إجازة Word / نص (.docx / .txt)</label><input type="file" id="impSanadDoc" accept=".docx,.txt" multiple></div>
       <button class="btn btn-gold" onclick="withLoading(this, importSanadDocs)">📜 قراءة الإجازات وتعبئتها</button>
@@ -1296,12 +1303,6 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
   <section id="view-sanad" class="hidden">
     <div class="card" style="margin-bottom:12px"><h3>📜 السند والإجازات</h3>
     <p class="mut" style="margin:0">توثيق إجازات القراءات بالسند: المجازة، الرواية، نوع الإجازة، والشيخ/الشيخة المُجيز/ة — مع سلسلة السند وشهادة إجازة جاهزة للطباعة.</p></div>
-    <div class="card" style="margin-bottom:12px; border:2px dashed var(--primary,#009EF7)">
-      <h3>📥 استيراد أسماء الأسانيد من ملف</h3>
-      <p class="mut" style="margin-top:-4px">ارفعي ملف إكسل أو Word (.xlsx / .xls / .csv / .docx / .doc) — حتى عدة ملفات معاً — وستتعرّف المنصة على الأسماء والبيانات تلقائياً (اسم القارئة، المقرئة، الرواية/نوع السند، التواريخ، المحافظة، الدرجة...) وتدخل <b>كل اسم في سجل مستقل لحاله</b>، مع معاينة ومراجعة قبل الحفظ وتنبيه عند التكرار.</p>
-      <div class="field"><label>ملفات الأسانيد (إكسل / Word)</label><input type="file" id="impSanadFiles" accept=".xlsx,.xls,.csv,.docx,.doc,.txt" multiple></div>
-      <button class="btn btn-gold" onclick="withLoading(this, importSanadFiles)">📥 قراءة الملفات وإدخال الأسماء</button>
-    </div>
     <div class="stats" id="sanadCards"></div>
     <div class="grid2">
       <div class="card"><h3>📖 المجازات حسب الرواية</h3><div id="sanadByRiwaya"></div></div>
