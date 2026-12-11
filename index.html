@@ -7553,10 +7553,37 @@ async function cloudSyncAll() {
         saveSyncMeta(meta);
       } catch (e) { console.warn('sync col failed', col.key, e); }
     }
+    try { await publishSupervisors(); } catch (e) {}
     if (typeof renderAll === 'function') renderAll();
     ['renderSanad','renderSanadDashCard','renderCourses','renderTeachers','renderStudents','renderCertificates','renderMail','renderMeetings','renderTasks','renderArchive'].forEach(fn => { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
     try { localStorage.removeItem('daquran_local_dirty'); localStorage.removeItem('daquran_sanad_dirty'); } catch (e) {}
   } finally { _syncBusy = false; }
+}
+
+async function publishSupervisors() {
+  const _s = session();
+  if (!_s || (_s.role !== 'admin' && _s.role !== 'editor')) return;
+  const map = {};
+  (records || []).forEach(r => {
+    const sup = String((r && r.supervisor) || '').trim();
+    if (sup && !map[sup]) map[sup] = { name: sup, gov: String(r.gov || ''), center: String(r.center || '') };
+    const nm = String((r && r.name) || '').trim();
+    if (nm && /مشرف/.test(String(r.contract || '')) && !map[nm]) map[nm] = { name: nm, gov: String(r.gov || ''), center: String(r.center || '') };
+  });
+  const list = Object.values(map).sort((a, b) => a.name.localeCompare(b.name, 'ar')).slice(0, 300);
+  if (!list.length) return;
+  const hash = syncHash(JSON.stringify(list));
+  if (localStorage.getItem('daquran_sup_hash') === hash) return;
+  const user = Cloud.auth && Cloud.auth.currentUser;
+  if (!user) return;
+  const token = await user.getIdToken();
+  const cfg = Cloud.cfg();
+  const res = await fetch('https://firestore.googleapis.com/v1/projects/' + cfg.projectId + '/databases/(default)/documents/publicCourses/list?updateMask.fieldPaths=supervisors', {
+    method: 'PATCH',
+    headers: { 'Authorization': 'Bearer ' + token, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ fields: { supervisors: fsRestValue(list) } })
+  });
+  if (res.ok) try { localStorage.setItem('daquran_sup_hash', hash); } catch (e) {}
 }
 setInterval(cloudSyncAll, 10000);
 window.addEventListener('online', cloudSyncAll);
@@ -7651,7 +7678,10 @@ function renderRegistrations() {
   $('regCount').textContent = 'إجمالي الطلبات: ' + registrations.length + (newCount ? ' — منها ' + newCount + ' جديد' : '');
   const aab = $('acceptAllBtn');
   if (aab) aab.classList.toggle('hidden', !(newCount > 0 && canEdit('registrations')));
-  $('regList').innerHTML = registrations.map(r => {
+  const _groups = {};
+  registrations.forEach(r => { const k = String(r.supervisor || '').trim() || 'بدون مشرفة محددة'; (_groups[k] = _groups[k] || []).push(r); });
+  const _groupEntries = Object.entries(_groups).sort((a, b) => b[1].filter(r => (r.status || 'جديد') === 'جديد').length - a[1].filter(r => (r.status || 'جديد') === 'جديد').length || b[1].length - a[1].length);
+  const _cardHtml = r => {
     const st = r.status || 'جديد';
     const isNew = st === 'جديد';
     const fid = esc(r._fid);
@@ -7686,7 +7716,17 @@ function renderRegistrations() {
       (st === 'مقبولة' && r.phone ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waAcceptLink(r.studentName, r.phone)) + '">💬 واتساب</a>' : '') +
       '<button class="btn btn-danger btn-sm" onclick="deleteRegistration(this, \'' + escJs(fid) + '\')">🗑 حذف</button>' +
       '</div></div>';
-  }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
+  };
+  $('regList').innerHTML = _groupEntries.map(([sup, list]) => {
+    const nNew = list.filter(r => (r.status || 'جديد') === 'جديد').length;
+    const gov = (list.find(r => r.gov) || {}).gov || '';
+    const center = (list.find(r => r.center) || {}).center || '';
+    return '<details class="card" style="margin-bottom:12px"' + (nNew ? ' open' : '') + '><summary style="cursor:pointer"><h3 style="display:inline">🧕 خانة المشرفة: ' + esc(sup) + '</h3> ' +
+      '<span class="pill p-purple">' + list.length + ' طلب</span>' +
+      (nNew ? ' <span class="pill p-red">' + nNew + ' جديد</span>' : '') +
+      (gov ? ' <span class="mut">' + esc(gov) + (center ? ' — ' + esc(center) : '') + '</span>' : '') +
+      '</summary><div style="margin-top:10px">' + list.map(_cardHtml).join('') + '</div></details>';
+  }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل مع المشرفات وستظهر طلباتهن هنا فور إرسالها، كل طلب بخانة مشرفته.</p></div>';
 }
 /* قبول طلب واحد: نفس التوجيه ومنع التكرار للقبول الفردي وقبول الكل.
    يرجع 'accepted' أو 'duplicate'، ويرمي عند فشل تحديث حالة الطلب. */

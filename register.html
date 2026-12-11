@@ -188,7 +188,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="r_supervisor">اسم المشرفة <span class="req">*</span></label>
-      <input id="r_supervisor" type="text" placeholder="اسمكِ الكريم" maxlength="120">
+      <select id="r_supervisor"><option value="">— اختاري المشرفة —</option></select><input id="r_supervisor_manual" type="text" placeholder="اكتبي اسم المشرفة" maxlength="120" style="display:none; margin-top:8px">
     </div>
     <div class="field">
       <label for="r_notes">ملاحظات</label>
@@ -278,7 +278,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="tc_supervisor">اسم المشرفة <span class="req">*</span></label>
-      <input id="tc_supervisor" type="text" placeholder="اسم المشرفة" maxlength="120">
+      <select id="tc_supervisor"><option value="">— اختاري المشرفة —</option></select><input id="tc_supervisor_manual" type="text" placeholder="اكتبي اسم المشرفة" maxlength="120" style="display:none; margin-top:8px">
     </div>
     <button type="submit" class="btn btn-primary" id="teacherSubmit">📨 إرسال التسجيل</button>
   </form>
@@ -461,8 +461,8 @@ async function isAlreadyRegistered(type, name, phone, idNo) {
     const idTrim = String(idNo || '').trim();
     if (idTrim) ids.push(await sha256(type + 'id:' + idTrim));
     for (const id of ids) {
-      const doc = await db.collection('personIndex').doc(id).get();
-      if (doc.exists) return true;
+      const doc = await fsGetDoc('personIndex/' + id);
+      if (doc) return true;
     }
     return false;
   } catch (e) { return false; } // قواعد الفهرس غير منشورة بعد: نكمل الإرسال كالسابق
@@ -483,6 +483,92 @@ function switchTab(type) {
   showError(''); showError('', 'teacherError'); showError('', 'supervisorError');
 }
 
+
+/* ===== اتصال مباشر سريع (بدون تعليق) + قائمة المشرفات من المنصة ===== */
+function fsVal(v) {
+  if (v === null || v === undefined) return { nullValue: null };
+  if (typeof v === 'boolean') return { booleanValue: v };
+  if (typeof v === 'number') return Number.isInteger(v) ? { integerValue: String(v) } : { doubleValue: v };
+  if (typeof v === 'string') return { stringValue: v };
+  if (Array.isArray(v)) return { arrayValue: { values: v.map(fsVal) } };
+  const f = {}; Object.keys(v).forEach(k => { if (v[k] !== undefined) f[k] = fsVal(v[k]); });
+  return { mapValue: { fields: f } };
+}
+function fsParse(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('nullValue' in v) return null;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('stringValue' in v) return v.stringValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return ((v.arrayValue && v.arrayValue.values) || []).map(fsParse);
+  if ('mapValue' in v) { const o = {}; const f = (v.mapValue && v.mapValue.fields) || {}; Object.keys(f).forEach(k => { o[k] = fsParse(f[k]); }); return o; }
+  return null;
+}
+const FS_BASE = 'https://firestore.googleapis.com/v1/projects/' + FIREBASE_CONFIG.projectId + '/databases/(default)/documents';
+async function fsFetch(url, opts) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), 20000);
+  try { return await fetch(url, Object.assign({}, opts || {}, { signal: ctl.signal })); }
+  finally { clearTimeout(t); }
+}
+async function fsGetDoc(path) {
+  const res = await fsFetch(FS_BASE + '/' + path);
+  if (!res.ok) return null;
+  const j = await res.json();
+  const out = {}; Object.keys(j.fields || {}).forEach(k => { out[k] = fsParse(j.fields[k]); });
+  return out;
+}
+async function fsCreateRegistration(payload, refCode) {
+  const fields = {};
+  Object.keys(payload).forEach(k => { if (k !== 'createdAt' && payload[k] !== undefined) fields[k] = fsVal(payload[k]); });
+  const body = { writes: [
+    { update: { name: 'projects/' + FIREBASE_CONFIG.projectId + '/databases/(default)/documents/registrations/' + refCode, fields: fields },
+      updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }],
+      currentDocument: { exists: false } },
+    { update: { name: 'projects/' + FIREBASE_CONFIG.projectId + '/databases/(default)/documents/registrationStatus/' + refCode,
+        fields: { status: fsVal('جديد'), center: fsVal(payload.center || '') } },
+      updateTransforms: [{ fieldPath: 'createdAt', setToServerValue: 'REQUEST_TIME' }] }
+  ]};
+  const res = await fsFetch(FS_BASE + ':commit', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  if (!res.ok) {
+    let msg = 'HTTP ' + res.status;
+    try { const j = await res.json(); if (j && j.error && j.error.message) msg += ': ' + j.error.message; } catch (e) {}
+    const err = new Error(msg); if (res.status === 403) err.code = 'permission-denied'; throw err;
+  }
+}
+let SUPERVISORS = [];
+async function loadSupervisors() {
+  try {
+    const doc = await fsGetDoc('publicCourses/list');
+    SUPERVISORS = (doc && Array.isArray(doc.supervisors)) ? doc.supervisors.filter(x => x && x.name) : [];
+  } catch (e) { SUPERVISORS = []; }
+  [['r_supervisor', 'r_gov', 'r_center'], ['tc_supervisor', 'tc_region', 'tc_coursePlace']].forEach(([selId, govId, centerId]) => {
+    const sel = $(selId); if (!sel) return;
+    const manual = $(selId + '_manual');
+    sel.innerHTML = '<option value="">— اختاري المشرفة —</option>' +
+      SUPERVISORS.map((x, i) => '<option value="' + i + '">' + x.name.replace(/</g, '&lt;') + (x.gov ? ' — ' + x.gov.replace(/</g, '&lt;') : '') + '</option>').join('') +
+      '<option value="__manual">مشرفة أخرى (كتابة يدوية)</option>';
+    sel.addEventListener('change', () => {
+      if (sel.value === '__manual') { if (manual) { manual.style.display = ''; manual.focus(); } return; }
+      if (manual) manual.style.display = 'none';
+      const sup = SUPERVISORS[Number(sel.value)];
+      if (!sup) return;
+      const govEl = $(govId), centerEl = $(centerId);
+      if (govEl && sup.gov) govEl.value = sup.gov;
+      if (centerEl && sup.center) centerEl.value = sup.center;
+    });
+  });
+}
+function supervisorValue(selId) {
+  const sel = $(selId);
+  if (!sel) return '';
+  if (sel.value === '__manual') { const m = $(selId + '_manual'); return m ? m.value.trim() : ''; }
+  const sup = SUPERVISORS[Number(sel.value)];
+  return sup ? sup.name : '';
+}
+
 /* ---------- التهيئة ---------- */
 let db = null;
 (function init() {
@@ -494,6 +580,7 @@ let db = null;
     firebase.initializeApp(FIREBASE_CONFIG);
     db = firebase.firestore();
     $('regTabs').classList.remove('hidden');
+    loadSupervisors();
     $('regForm').classList.remove('hidden');
   } catch (e) {
     console.warn('Firebase init failed:', e);
@@ -544,25 +631,17 @@ $('regForm').addEventListener('submit', async ev => {
   }
   const refCode = makeRefCode();
   try {
-    await db.collection('registrations').add({
+    await fsCreateRegistration({
       refCode: refCode,
       studentName: $('r_studentName').value.trim(),
       idNo: $('r_idNo').value.trim(),
       phone: $('r_phone').value.trim(),
       gov: $('r_gov').value,
       center: $('r_center').value.trim(),
-      supervisor: $('r_supervisor').value.trim(),
+      supervisor: supervisorValue('r_supervisor'),
       notes: $('r_notes').value.trim(),
-      status: 'جديد',
-      createdAt: firebase.firestore.FieldValue.serverTimestamp()
-    });
-    try {
-      await db.collection('registrationStatus').doc(refCode).set({
-        status: 'جديد',
-        center: $('r_center').value.trim(),
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    } catch (e2) { console.warn('status doc failed:', e2); }
+      status: 'جديد'
+    }, refCode);
     lastSubmittedType = 'طالبة';
     $('successMsg').innerHTML = 'شكراً لكِ 🌙<br>وصل تسجيل الطالبة إلى إدارة قسم القراءات وسيتم اعتماده قريباً بإذن الله.';
     $('regAgain').textContent = '➕ تسجيل طالبة أخرى';
@@ -622,14 +701,7 @@ async function submitPerson(ev, cfg) {
   const refCode = makeRefCode();
   const payload = cfg.buildPayload(refCode);
   try {
-    await db.collection('registrations').add(payload);
-    try {
-      await db.collection('registrationStatus').doc(refCode).set({
-        status: 'جديد',
-        center: payload.center || '',
-        createdAt: firebase.firestore.FieldValue.serverTimestamp()
-      });
-    } catch (e2) { console.warn('status doc failed:', e2); }
+    await fsCreateRegistration(payload, refCode);
     lastSubmittedType = cfg.type;
     $('successMsg').innerHTML = 'شكراً لكِ 🌙<br>وصل تسجيل ' + (cfg.type === 'مدرّسة' ? 'المدرّسة' : 'المشرفة') + ' إلى إدارة قسم القراءات وسيتم اعتماده قريباً بإذن الله.';
     $('regAgain').textContent = cfg.type === 'مدرّسة' ? '➕ تسجيل مدرّسة أخرى' : '➕ تسجيل مشرفة أخرى';
@@ -662,7 +734,7 @@ $('teacherForm').addEventListener('submit', ev => submitPerson(ev, {
     phone: $('tc_phone').value.trim(),
     gov: $('tc_region').value,
     center: $('tc_coursePlace').value.trim(),
-    supervisor: $('tc_supervisor').value.trim(),
+    supervisor: supervisorValue('tc_supervisor'),
     notes: '',
     status: 'جديد',
     refCode: refCode,
@@ -756,11 +828,10 @@ $('regAgain').addEventListener('click', () => {
     if (typeof db === 'undefined' || !db) { show('inq-err', 'الاستعلام غير متاح حالياً. حاولي لاحقاً.'); return; }
     btn.disabled = true; btn.textContent = 'جارٍ البحث...';
     try {
-      var doc = await db.collection('registrationStatus').doc(v).get();
-      if (!doc.exists) { show('inq-wait', 'لا يوجد طلب بهذا الرقم المرجعي. تأكدي من الرقم كما ظهر لكِ بعد التسجيل.'); return; }
-      var r = doc.data();
+      var r = await fsGetDoc('registrationStatus/' + v);
+      if (!r) { show('inq-wait', 'لا يوجد طلب بهذا الرقم المرجعي. تأكدي من الرقم كما ظهر لكِ بعد التسجيل.'); return; }
       var st = r.status || 'جديد';
-      var when = r.createdAt && r.createdAt.toDate ? r.createdAt.toDate().toLocaleDateString('ar-EG') : '';
+      var when = r.createdAt ? new Date(r.createdAt).toLocaleDateString('ar-EG') : '';
       var head, cls;
       if (st === 'جديد') { head = '⏳ الطلب قيد المراجعة — لم يُعتمد بعد'; cls = 'inq-wait'; }
       else if (st.indexOf('مقبول') > -1 || st.indexOf('معتمد') > -1) { head = '✅ تم اعتماد الطلب'; cls = 'inq-ok'; }
