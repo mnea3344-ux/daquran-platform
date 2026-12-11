@@ -1304,14 +1304,15 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="card" style="margin-bottom:12px"><h3>📜 السند والإجازات</h3>
     <p class="mut" style="margin:0">توثيق إجازات القراءات بالسند: المجازة، الرواية، نوع الإجازة، والشيخ/الشيخة المُجيز/ة — مع سلسلة السند وشهادة إجازة جاهزة للطباعة.</p></div>
     <div class="stats" id="sanadCards"></div>
+    <div class="grid2" id="sanadStatusBoxes" style="margin-top:12px"></div>
     <div class="grid2">
-      <div class="card"><h3>📖 المجازات حسب الرواية</h3><div id="sanadByRiwaya"></div></div>
-      <div class="card"><h3>🗺️ المجازات حسب المحافظة</h3><div id="sanadByGov"></div></div>
+      <div class="card"><details><summary style="cursor:pointer"><h3 style="display:inline">📖 المجازات حسب الرواية</h3> <span class="mut">اضغطي للفتح</span></summary><div id="sanadByRiwaya" style="margin-top:8px"></div></details></div>
+      <div class="card"><details><summary style="cursor:pointer"><h3 style="display:inline">🗺️ المجازات حسب المحافظة</h3> <span class="mut">اضغطي للفتح</span></summary><div id="sanadByGov" style="margin-top:8px"></div></details></div>
     </div>
     <div class="card hidden" id="sanadIncompleteCard" style="margin-top:12px; border-color:var(--danger)"></div>
-    <div class="card" style="margin-top:12px"><h3>🌳 من أجازت من — مجمّعة حسب المُجيزة</h3>
+    <div class="card" style="margin-top:12px"><details><summary style="cursor:pointer"><h3 style="display:inline">🌳 من أجازت من — مجمّعة حسب المُجيزة</h3> <span class="mut">اضغطي للفتح</span></summary>
       <p class="mut" style="margin-top:-4px">اضغطي اسم أي مجازة لعرض شجرة سندها كاملة حتى رسول الله ﷺ.</p>
-      <div id="sanadByMujiza"></div></div>
+      <div id="sanadByMujiza" style="margin-top:8px"></div></details></div>
     <div class="toolbar" style="margin-top:14px">
       <div class="grow"><input id="sanadTreeQ" list="dlSanadNames" placeholder="🌳 ابحثي باسم مجازة أو مُجيزة لعرض شجرة سندها..." onkeydown="if(event.key==='Enter')openSanadTreeSearch()"></div>
       <button class="btn btn-ghost" onclick="openSanadTreeSearch()">🌳 عرض الشجرة</button>
@@ -1324,6 +1325,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="sel"><select id="sanadFRiwaya" onchange="renderSanad()"><option value="">كل الروايات</option></select></div>
       <div class="sel"><select id="sanadFGov" onchange="renderSanad()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
+      <div class="sel"><select id="sanadFStatus" onchange="renderSanad()"><option value="">الكل: مجازات وقيد الإقراء</option><option value="مجازة">✅ المجازات — امتحنوا وخلصوا</option><option value="قيد الإقراء">📖 قيد الإقراء — لسه بيدرسوا</option></select></div>
       <div class="sel"><select id="sanadFComplete" onchange="renderSanad()"><option value="">كل الإجازات</option><option value="incomplete">⚠ ناقصة البيانات فقط</option><option value="complete">✅ مكتملة البيانات</option></select></div>
     </div>
     <div class="mut" id="sanadCount" style="margin-bottom:10px"></div>
@@ -1678,6 +1680,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="form-grid">
       <div class="field"><label>اسم المجازة *</label><input id="sn_name" list="dlSanadNames" placeholder="الاسم الرباعي للمجازة"></div>
       <div class="field"><label>الصفة</label><select id="sn_personType"><option>مدرّسة</option><option>مشرفة</option><option>طالبة</option><option>أخرى</option></select></div>
+      <div class="field"><label>الحالة</label><select id="sn_status"><option>مجازة</option><option>قيد الإقراء</option></select></div>
       <div class="field"><label>الرواية *</label><select id="sn_riwaya"><option>حفص عن عاصم</option><option>شعبة عن عاصم</option><option>ورش عن نافع</option><option>قالون عن نافع</option><option>الدوري عن أبي عمرو</option><option>السوسي عن أبي عمرو</option><option>البزي عن ابن كثير</option><option>قنبل عن ابن كثير</option><option>هشام عن ابن عامر</option><option>ابن ذكوان عن ابن عامر</option><option>خلف عن حمزة</option><option>خلاد عن حمزة</option><option>أبو الحارث عن الكسائي</option><option>الدوري عن الكسائي</option><option>القراءات العشر</option><option>أخرى</option></select></div>
       <div class="field"><label>نوع الإجازة</label><select id="sn_ijazaType"><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
       <div class="field"><label>الشيخ/الشيخة المُجيز/ة</label><input id="sn_sheikh" list="dlSanadNames" placeholder="اسم من أجازها"></div>
@@ -3783,7 +3786,8 @@ function closeMapCenter() { const m = $('mapCenterModal'); if (m) m.classList.ad
 const SANAD_RIWAYAT = ['حفص عن عاصم', 'شعبة عن عاصم', 'ورش عن نافع', 'قالون عن نافع', 'الدوري عن أبي عمرو', 'السوسي عن أبي عمرو', 'البزي عن ابن كثير', 'قنبل عن ابن كثير', 'هشام عن ابن عامر', 'ابن ذكوان عن ابن عامر', 'خلف عن حمزة', 'خلاد عن حمزة', 'أبو الحارث عن الكسائي', 'الدوري عن الكسائي', 'القراءات العشر', 'أخرى'];
 const SANAD_TYPES = ['إجازة بالتلاوة', 'إجازة بالقراءة والإقراء', 'إجازة بالقراءات', 'إجازة بالسند المتصل'];
 function sanadTypeLabel(t) { t = String(t || '').trim(); return t === 'إجازة بالحفظ' ? 'إجازة بالتلاوة' : t; }
-const SANAD_FIELDS = ['name', 'personType', 'riwaya', 'ijazaType', 'sheikh', 'sheikhSanad', 'date', 'gov', 'center', 'notes'];
+const SANAD_FIELDS = ['name', 'personType', 'status', 'riwaya', 'ijazaType', 'sheikh', 'sheikhSanad', 'date', 'gov', 'center', 'notes'];
+function sanadStatus(x) { const t = String((x && x.status) || '').trim(); if (t === 'مجازة' || t === 'قيد الإقراء') return t; const n = String((x && x.notes) || ''); if (/الدرجة|تاريخ الميلاد/.test(n)) return 'مجازة'; if (/بداية الإقراء/.test(n)) return 'قيد الإقراء'; return (x && x.date) ? 'مجازة' : 'قيد الإقراء'; }
 function sanadList() { return (state && Array.isArray(state.sanad)) ? state.sanad : []; }
 function saveSanad() { try { LS.set('daquran_sanad', state.sanad); } catch (e) {} markLocalDirty(); try { localStorage.setItem('daquran_sanad_dirty', String(Date.now())); } catch (e) {} if (typeof Cloud !== 'undefined' && Cloud.pushSanad) Cloud.pushSanad(); }
 function applySanad(list) {
@@ -3849,9 +3853,11 @@ function filteredSanad() {
   const fg = $('sanadFGov') ? $('sanadFGov').value : '';
   const ft = $('sanadFType') ? $('sanadFType').value : '';
   const fc = $('sanadFComplete') ? $('sanadFComplete').value : '';
+  const fs = $('sanadFStatus') ? $('sanadFStatus').value : '';
   return sanadList().filter(x => {
     if (fc === 'incomplete' && !sanadMissingFields(x).length) return false;
     if (fc === 'complete' && sanadMissingFields(x).length) return false;
+    if (fs && sanadStatus(x) !== fs) return false;
     if (fr && x.riwaya !== fr) return false;
     if (fg && x.gov !== fg) return false;
     if (ft && sanadTypeLabel(x.ijazaType) !== ft) return false;
@@ -3879,6 +3885,12 @@ function renderSanad() {
     $('sanadByGov').innerHTML = list.length ? barsHtml(sanadGroup('gov'), st.total) : emptyBars;
     const addBtn = $('sanadAddBtn');
     if (addBtn) addBtn.style.display = canEdit('sanad') ? '' : 'none';
+    const _done = list.filter(x => sanadStatus(x) === 'مجازة').length;
+    const _prog = list.length - _done;
+    const _sb = $('sanadStatusBoxes');
+    if (_sb) _sb.innerHTML =
+      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="document.getElementById(\'sanadFStatus\').value=\'مجازة\';renderSanad()"><h3 style="margin:0">✅ المجازات — امتحنوا وخلصوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>' +
+      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="document.getElementById(\'sanadFStatus\').value=\'قيد الإقراء\';renderSanad()"><h3 style="margin:0">📖 قيد الإقراء — لسه بيدرسوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>';
     renderSanadIncompleteCard();
     renderSanadByMujiza();
     const rows = filteredSanad();
@@ -3892,7 +3904,7 @@ function renderSanad() {
     const edit = canEdit('sanad');
     $('sanadBody').innerHTML = rows.map(x =>
       '<tr' + (edit ? ' onclick="openSanad(\'' + escJs(x.id) + '\')"' : '') + '>' +
-      '<td data-label="المجازة"><b>' + esc(x.name) + '</b>' + (x.personType ? '<div class="mut">' + esc(x.personType) + '</div>' : '') +
+      '<td data-label="المجازة"><b>' + esc(x.name) + '</b> ' + (sanadStatus(x) === 'مجازة' ? '<span class="pill p-green">✅ مجازة</span>' : '<span class="pill p-purple">📖 قيد الإقراء</span>') + (x.personType ? '<div class="mut">' + esc(x.personType) + '</div>' : '') +
       (sanadMissingFields(x).length ? '<div><span class="pill p-red">⚠ ناقص: ' + esc(sanadMissingFields(x).join('، ')) + '</span></div>' : '') + '</td>' +
       '<td data-label="الرواية">' + esc(x.riwaya) + '</td>' +
       '<td data-label="نوع الإجازة">' + esc(sanadTypeLabel(x.ijazaType)) + '</td>' +
@@ -3924,7 +3936,7 @@ function openSanad(id) {
   $('sn_id').value = t ? t.id : '';
   SANAD_FIELDS.forEach(f => {
     const el = $('sn_' + f); if (!el) return;
-    el.value = t ? (f === 'ijazaType' ? sanadTypeLabel(t[f]) : (t[f] || '')) : (f === 'gov' ? 'غزة' : (f === 'riwaya' ? SANAD_RIWAYAT[0] : (f === 'ijazaType' ? SANAD_TYPES[3] : (f === 'personType' ? 'مدرّسة' : ''))));
+    el.value = t ? (f === 'ijazaType' ? sanadTypeLabel(t[f]) : (f === 'status' ? sanadStatus(t) : (t[f] || ''))) : (f === 'gov' ? 'غزة' : (f === 'status' ? 'مجازة' : (f === 'riwaya' ? SANAD_RIWAYAT[0] : (f === 'ijazaType' ? SANAD_TYPES[3] : (f === 'personType' ? 'مدرّسة' : '')))));
     el.disabled = !canEdit('sanad');
   });
   // قيمة رواية/نوع غير موجودة بالقائمة (بيانات قديمة) تُحفظ كخيار إضافي
@@ -4140,12 +4152,12 @@ function renderSanadByMujiza() {
   });
   const entries = Object.entries(groups).sort((a, b) => b[1].length - a[1].length || a[0].localeCompare(b[0], 'ar'));
   box.innerHTML = entries.length ? entries.map(([sheikh, list]) =>
-    '<div class="stree-group"><div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">' +
-    '<b>🧕 ' + esc(sheikh) + '</b><span class="pill p-purple">أجازت ' + list.length + '</span></div>' +
+    '<details class="stree-group"><summary style="cursor:pointer; display:flex; gap:8px; flex-wrap:wrap; align-items:center">' +
+    '<b>🧕 ' + esc(sheikh) + '</b><span class="pill p-purple">أجازت ' + list.length + '</span><span class="mut">اضغطي للفتح</span></summary>' +
     '<div style="display:flex; gap:6px; flex-wrap:wrap; margin-top:7px">' +
     list.map(x => '<button class="btn btn-ghost btn-sm" onclick="openSanadChain(\'' + escJs(x.id) + '\')">🌳 ' +
       esc(x.name) + (x.riwaya ? ' — ' + esc(x.riwaya) : '') + '</button>').join('') +
-    '</div></div>').join('')
+    '</div></details>').join('')
     : '<p class="mut">لا توجد إجازات مسجلة بعد.</p>';
 }
 /* ⚠ بطاقة الإجازات ناقصة البيانات داخل قسم السند */
@@ -4155,14 +4167,14 @@ function renderSanadIncompleteCard() {
   if (!inc.length) { card.classList.add('hidden'); card.innerHTML = ''; return; }
   card.classList.remove('hidden');
   const shown = inc.slice(0, 20);
-  card.innerHTML = '<h3 style="margin:0 0 4px">⚠ إجازات ناقصة البيانات <span class="pill p-red">' + inc.length + '</span></h3>' +
-    '<p class="mut" style="margin:0 0 6px">اضغطي أي إجازة لفتحها واستكمال بياناتها.</p>' +
+  card.innerHTML = '<details><summary style="cursor:pointer"><h3 style="margin:0; display:inline">⚠ إجازات ناقصة البيانات <span class="pill p-red">' + inc.length + '</span></h3> <span class="mut">اضغطي للفتح</span></summary>' +
+    '<p class="mut" style="margin:6px 0">اضغطي أي إجازة لفتحها واستكمال بياناتها.</p>' +
     shown.map(x => '<div class="sanad-missing-row" onclick="' +
       (canEdit('sanad') ? 'openSanad(\'' + escJs(x.id) + '\')' : 'openSanadChain(\'' + escJs(x.id) + '\')') + '">' +
       '<b>📜 ' + esc(x.name || 'بدون اسم') + '</b>' +
       (x.riwaya ? '<span class="mut">' + esc(x.riwaya) + '</span>' : '') +
       '<span class="pill p-red" style="margin-inline-start:auto">ناقص: ' + esc(sanadMissingFields(x).join('، ')) + '</span></div>').join('') +
-    (inc.length > shown.length ? '<p class="mut" style="margin:8px 0 0">و' + (inc.length - shown.length) + ' إجازة أخرى — استخدمي فلتر «⚠ ناقصة البيانات فقط» لعرض الكل.</p>' : '');
+    (inc.length > shown.length ? '<p class="mut" style="margin:8px 0 0">و' + (inc.length - shown.length) + ' إجازة أخرى — استخدمي فلتر «⚠ ناقصة البيانات فقط» لعرض الكل.</p>' : '') + '</details>';
 }
 function closeSanadChain() { $('sanadChainModal').classList.add('hidden'); }
 
@@ -5830,6 +5842,7 @@ function openSanadImportPreview(items) {
       '<div class="form-grid">' +
       '<div class="field"><label>اسم المجازة *</label><input id="si_' + i + '_name" value="' + esc(it.name || '') + '"></div>' +
       '<div class="field"><label>الصفة</label>' + sanadSelectHtml('si_' + i + '_personType', SANAD_PERSON_TYPES, it.personType || 'مدرّسة') + '</div>' +
+      '<div class="field"><label>الحالة</label>' + sanadSelectHtml('si_' + i + '_status', ['مجازة', 'قيد الإقراء'], it.status || 'مجازة') + '</div>' +
       '<div class="field"><label>الرواية *</label>' + sanadSelectHtml('si_' + i + '_riwaya', SANAD_RIWAYAT, it.riwaya || SANAD_RIWAYAT[0]) + '</div>' +
       '<div class="field"><label>نوع الإجازة</label>' + sanadSelectHtml('si_' + i + '_ijazaType', SANAD_TYPES, it.ijazaType || 'إجازة بالسند المتصل') + '</div>' +
       '<div class="field"><label>الشيخ/الشيخة المُجيز/ة</label><input id="si_' + i + '_sheikh" value="' + esc(it.sheikh || '') + '"></div>' +
@@ -6038,6 +6051,7 @@ function parseSanadRows(rows) {
       else ijazaType = 'إجازة بالسند المتصل';
     }
     out.push({
+      status: (String(get('grade') || '').trim() || String(get('birthDate') || '').trim()) ? 'مجازة' : ((startRaw !== '' && startRaw != null && String(startRaw).trim()) ? 'قيد الإقراء' : (date ? 'مجازة' : 'قيد الإقراء')),
       name: name,
       personType: SANAD_PERSON_TYPES.indexOf(personType) >= 0 ? personType : 'مدرّسة',
       riwaya: rw.riwaya,
