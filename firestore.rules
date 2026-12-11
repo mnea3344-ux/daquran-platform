@@ -130,6 +130,21 @@ service cloud.firestore {
       allow delete: if isAdmin();
     }
 
+    // الدورات العامة المنشورة (صفحة courses.html): قراءة عامة لوثيقة القائمة فقط،
+    // بلا أي بيانات شخصية أو أرقام جوال — النشر للمديرة والمحرّرات، والحذف للمديرة
+    match /publicCourses/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if canWrite()
+        && request.resource.data.keys().hasOnly(['courses', 'updatedAt'])
+        && request.resource.data.keys().hasAll(['courses', 'updatedAt'])
+        && request.resource.data.courses is list
+        && request.resource.data.courses.size() <= 500
+        && request.resource.data.updatedAt is number
+        && request.resource.data.updatedAt > 0;
+      allow delete: if isAdmin();
+    }
+
     // تنبيهات أمنية (حظر محاولات دخول فاشلة): إنشاء عام مقيّد جداً حتى يصل
     // التنبيه قبل تسجيل الدخول، والقراءة/التعديل/الحذف للمديرة فقط
     match /securityAlerts/{id} {

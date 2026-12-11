@@ -14,10 +14,10 @@
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
-  var views=['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','registrations','employees','assistant','aigen','data','settings'];
+  var views=['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','employees','assistant','aigen','data','settings'];
   if(views.indexOf(v)<0)v='dashboard';
   var granted=!!(s.perms&&s.perms[v]&&s.perms[v]!=='none');
-  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||((v==='aigen'||v==='sanad'||v==='certs'||v==='mail'||v==='meetings'||v==='tasks'||v==='archive')&&!granted)))));
+  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||((v==='aigen'||v==='sanad'||v==='certs'||v==='mail'||v==='meetings'||v==='tasks'||v==='archive'||v==='messages')&&!granted)))));
   r.dataset.lastView=allowed?v:'dashboard';
 }catch(e){}})();
 </script>
@@ -99,6 +99,8 @@ html.instant-session[data-last-view="tasks"] #view-dashboard{display:none!import
 html.instant-session[data-last-view="tasks"] #view-tasks{display:block!important}
 html.instant-session[data-last-view="archive"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="archive"] #view-archive{display:block!important}
+html.instant-session[data-last-view="messages"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="messages"] #view-messages{display:block!important}
 h1,h2,h3{font-family:'Cairo',Tahoma,sans-serif}
 hr{border:0; border-top:1px solid var(--line)}
 .mut{color:var(--muted); font-size:12.5px}
@@ -783,6 +785,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <button data-view="meetings" onclick="showView('meetings')"><span class="nav-ic c-teal">🤝</span>إدارة الاجتماعات</button>
     <button data-view="tasks" onclick="showView('tasks')"><span class="nav-ic c-green">✅</span>نظام المهام</button>
     <button data-view="archive" onclick="showView('archive')"><span class="nav-ic c-orange">🗄️</span>الأرشيف الإلكتروني</button>
+    <button data-view="messages" onclick="showView('messages')"><span class="nav-ic c-green">💬</span>تنبيهات واتساب</button>
     <button data-view="registrations" onclick="showView('registrations')"><span class="nav-ic c-red">📥</span>طلبات التسجيل<span class="reg-badge hidden">0</span></button>
     <div class="menu-label">الإدارة</div>
     <button data-view="employees" onclick="showView('employees')"><span class="nav-ic c-purple">👥</span>الموظفات<span id="secAlertsBadge" class="hidden" style="background:#F1416C;color:#fff;border-radius:99px;padding:0 8px;font-size:12px;font-weight:900;margin-inline-start:6px"></span></button>
@@ -1114,6 +1117,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
   <section id="view-courses" class="hidden">
     <div class="toolbar">
       <div class="grow"><input id="courseQ" placeholder="🔍 بحث: عنوان الدورة، المركز، المدرّسة..." oninput="renderCourses()"></div>
+      <button class="btn btn-ghost" id="publishCoursesBtn" onclick="publishPublicCourses(this)">🌐 نشر الدورات العامة</button>
       <button class="btn btn-gold" onclick="openCourse()">➕ إضافة دورة</button>
     </div>
     <div class="toolbar">
@@ -1152,6 +1156,44 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <thead><tr><th>الاسم</th><th>الهوية</th><th>الجوال</th><th>المركز</th><th>المحافظة</th><th>الدورة المسجلة</th><th>مستوى الدورة</th><th>ملاحظات</th></tr></thead>
       <tbody id="studentBody"></tbody>
     </table></div>
+  </section>
+
+
+  <!-- ===== WhatsApp alerts ===== -->
+  <section id="view-messages" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>💬 تنبيهات واتساب جماعية</h3>
+    <p class="mut" style="margin:0">اختاري الجمهور والقالب، عدّلي نص الرسالة، ثم افتحي محادثات واتساب واحدة تلو الأخرى. المتغيرات المتاحة: <b>{الاسم}</b> <b>{الدورة}</b> <b>{المركز}</b> — تُستبدل تلقائياً لكل مستلمة.</p></div>
+    <div class="mod-warn">ℹ️ واتساب لا يسمح إرسالاً جماعياً تلقائياً من المنصة: تُفتح المحادثات واحدة تلو الأخرى والرسالة جاهزة فيها، وترسلينها بنفسك من واتساب. علامة «أُرسلت» هنا تعني أن المحادثة فُتحت من المنصة.</div>
+    <div class="grid2">
+      <div class="card"><h3>👥 الجمهور والقالب</h3>
+        <div class="field"><label>الجمهور</label><select id="waAudience" onchange="renderMessages()">
+          <option value="course">طالبات دورة محددة</option>
+          <option value="center">طالبات مركز محدد</option>
+          <option value="gov">طالبات محافظة محددة</option>
+          <option value="students">كل الطالبات</option>
+          <option value="teachers">كل المدرّسات</option>
+          <option value="supervisors">المشرفات (من السجلات)</option>
+        </select></div>
+        <div class="field" id="waCourseWrap"><label>الدورة</label><select id="waCourse" onchange="renderMessages()"></select></div>
+        <div class="field hidden" id="waCenterWrap"><label>المركز</label><select id="waCenter" onchange="renderMessages()"></select></div>
+        <div class="field hidden" id="waGovWrap"><label>المحافظة</label><select id="waGov" onchange="renderMessages()"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+        <div class="field"><label>قالب الرسالة</label><select id="waTemplate" onchange="waApplyTemplate()">
+          <option value="postpone">تأجيل دورة</option>
+          <option value="start">بداية دورة</option>
+          <option value="certs">شهادات جاهزة</option>
+          <option value="reminder">تذكير موعد</option>
+          <option value="custom">مخصص</option>
+        </select></div>
+        <div class="field"><label>نص الرسالة</label><textarea id="waText" rows="5" oninput="renderMessages()"></textarea></div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap">
+          <button class="btn btn-gold" id="waNextBtn" onclick="waOpenNext()">📲 فتح الكل تباعاً</button>
+          <button class="btn btn-ghost" onclick="waCopyMessage()">📋 نسخ الرسالة</button>
+          <button class="btn btn-ghost" onclick="waResetSent()">↺ تصفير علامات الإرسال</button>
+        </div>
+        <p class="mut" id="waProgress" style="margin:10px 0 0"></p>
+      </div>
+      <div class="card"><h3>📋 المستلمات</h3><div id="waList"></div></div>
+    </div>
   </section>
 
   <section id="view-registrations" class="hidden">
@@ -1370,6 +1412,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
   <button data-view="meetings" onclick="showView('meetings')"><span class="ic">🤝</span>الاجتماعات</button>
   <button data-view="tasks" onclick="showView('tasks')"><span class="ic">✅</span>المهام</button>
   <button data-view="archive" onclick="showView('archive')"><span class="ic">🗄️</span>الأرشيف</button>
+  <button data-view="messages" onclick="showView('messages')"><span class="ic">💬</span>واتساب</button>
   <button data-view="registrations" onclick="showView('registrations')"><span class="ic">📥</span>التسجيل<span class="reg-badge hidden">0</span></button>
   <button data-view="employees" onclick="showView('employees')"><span class="ic">👥</span>الموظفات<span id="secAlertsBadgeM" class="hidden" style="background:#F1416C;color:#fff;border-radius:99px;padding:0 7px;font-size:11px;font-weight:900"></span></button>
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
@@ -2000,14 +2043,14 @@ function setSession(u) {
     try { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); } catch (e2) {}
   }
 }
-const SECTIONS = ['dashboard','records','govs','stats','centers','map','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','registrations','assistant','aigen','data'];
-const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', map:'خريطة المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', portal:'بوابة الطالبات', sanad:'السند والإجازات', certs:'مركز الشهادات', mail:'إدارة المراسلات', meetings:'إدارة الاجتماعات', tasks:'نظام المهام', archive:'الأرشيف الإلكتروني', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
+const SECTIONS = ['dashboard','records','govs','stats','centers','map','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','assistant','aigen','data'];
+const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', map:'خريطة المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', portal:'بوابة الطالبات', sanad:'السند والإجازات', certs:'مركز الشهادات', mail:'إدارة المراسلات', meetings:'إدارة الاجتماعات', tasks:'نظام المهام', archive:'الأرشيف الإلكتروني', messages:'تنبيهات واتساب', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
 function defaultPerm(role, section) {
   if (role === 'admin') return 'edit';
   if (section === 'stats' || section === 'map') return 'view'; // الإحصائيات والخريطة متاحة لكل الأدوار افتراضياً
   if (section === 'portal' && role === 'viewer') return 'view'; // بوابة الطالبات: مشاهدة للمشاهدة، وتعديل للمديرة/المحرّرة
   if (role === 'editor') return (section === 'data' || section === 'assistant') ? 'view' : 'edit';
-  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen' || section === 'sanad' || section === 'certs' || section === 'mail' || section === 'meetings' || section === 'tasks' || section === 'archive') ? 'none' : 'view';
+  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen' || section === 'sanad' || section === 'certs' || section === 'mail' || section === 'meetings' || section === 'tasks' || section === 'archive' || section === 'messages') ? 'none' : 'view';
   return 'none';
 }
 function permOf(section) {
@@ -2451,7 +2494,7 @@ async function doLogout() {
   try { sessionStorage.removeItem('daquran_login_logged'); sessionStorage.removeItem('daquran_login_entry_id'); } catch (e) {}
   setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
-const LAST_VIEWS = ['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','registrations','employees','assistant','aigen','data','settings'];
+const LAST_VIEWS = ['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','employees','assistant','aigen','data','settings'];
 function restoreLastView() {
   let v = 'dashboard';
   try { v = localStorage.getItem('daquran_last_view') || 'dashboard'; } catch (e) {}
@@ -2735,12 +2778,12 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'map', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'portal', 'sanad', 'certs', 'mail', 'meetings', 'tasks', 'archive', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'map', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'portal', 'sanad', 'certs', 'mail', 'meetings', 'tasks', 'archive', 'messages', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
 function renderViewData(v) {
   const jobs = {
     records: renderRecords, centers: renderCenters, dashboard: renderDashboard,
     govs: renderGovs, gov: renderGovs, courses: renderCourses, teachers: renderTeachers,
-    students: renderStudents, portal: renderPortal, map: renderMap, sanad: renderSanad, certs: renderCerts, mail: renderMail, meetings: renderMeetings, tasks: renderTasks, archive: renderArchive, registrations: renderRegistrations, stats: renderStats,
+    students: renderStudents, portal: renderPortal, map: renderMap, sanad: renderSanad, certs: renderCerts, mail: renderMail, meetings: renderMeetings, tasks: renderTasks, archive: renderArchive, messages: renderMessages, registrations: renderRegistrations, stats: renderStats,
     aigen: renderAiGen, employees: renderEmployees,
     settings: () => { safeStep('renderActivity', renderActivity); safeStep('renderBackups', renderBackups); safeStep('renderUsers', renderUsers); }
   };
@@ -3135,6 +3178,7 @@ function buildCourseFilters() {
 }
 function renderCourses() {
   if (!$('coursesGrid')) return;
+  const _pb = $('publishCoursesBtn'); if (_pb) _pb.classList.toggle('hidden', !canEdit('courses'));
   buildCourseFilters();
   const q = ($('courseQ').value || '').trim().toLowerCase();
   const st = $('courseFStatus').value, gv = $('courseFGov').value;
@@ -4101,6 +4145,162 @@ function wordSanadCert(id) {
   download((typeof genFileName === 'function') ? genFileName(title) : title + '.doc', '﻿' + body, 'application/msword;charset=utf-8');
   logActivity('تنزيل شهادة إجازة Word', rec.name + ' — ' + rec.riwaya);
   toast('success', 'تم التنزيل ⬇️', title);
+}
+
+/* =====================================================================
+   💬 تنبيهات واتساب جماعية + 🌐 نشر الدورات العامة
+   ===================================================================== */
+const WA_TEMPLATES = {
+  postpone: 'السلام عليكم {الاسم}، نعلمكِ بتأجيل لقاء دورة «{الدورة}» في {المركز} إلى موعد آخر سنعلنه قريباً بإذن الله. شاكرين تفهّمكِ — إدارة قسم القراءات.',
+  start: 'السلام عليكم {الاسم}، يسعدنا إعلامكِ ببدء دورة «{الدورة}» في {المركز}. نرجو الحضور في الموعد المحدد، وأهلاً وسهلاً بكِ — إدارة قسم القراءات.',
+  certs: 'السلام عليكم {الاسم}، شهادتكِ عن دورة «{الدورة}» أصبحت جاهزة للاستلام من {المركز}. مبارك لكِ — إدارة قسم القراءات.',
+  reminder: 'السلام عليكم {الاسم}، تذكير بموعد لقاء دورة «{الدورة}» في {المركز}. نرجو الالتزام بالحضور في الوقت المحدد — إدارة قسم القراءات.',
+  custom: 'السلام عليكم {الاسم}، '
+};
+function waValidPhone(p) {
+  const d = String(p || '').replace(/\D/g, '');
+  return /^05\d{8}$/.test(d) || /^9705\d{8}$/.test(d) || /^9725\d{8}$/.test(d);
+}
+function waRecipients() {
+  const aud = ($('waAudience') && $('waAudience').value) || 'course';
+  const courseId = $('waCourse') ? $('waCourse').value : '';
+  const center = $('waCenter') ? $('waCenter').value : '';
+  const gov = $('waGov') ? $('waGov').value : '';
+  const courseName = courseTitle(courseId) || '';
+  let list = [];
+  if (aud === 'teachers') {
+    list = teachers.map(t => ({ name: t.name || '', phone: t.phone || '', course: t.courseType || '', center: t.center || t.coursePlace || '' }));
+  } else if (aud === 'supervisors') {
+    list = records.filter(r => String(r.contract || '').includes('مشرفة'))
+      .map(r => ({ name: r.name || '', phone: r.phone || '', course: '', center: r.center || '' }));
+  } else {
+    let pool = students;
+    if (aud === 'course') pool = students.filter(x => x.courseId === courseId);
+    else if (aud === 'center') pool = students.filter(x => (x.center || '') === center);
+    else if (aud === 'gov') pool = students.filter(x => (x.gov || '') === gov);
+    list = pool.map(x => ({ name: x.name || '', phone: x.phone || '', course: courseTitle(x.courseId) || courseName, center: x.center || '' }));
+  }
+  const seen = new Set();
+  return list.filter(r => {
+    const k = normPhone(r.phone) || normName(r.name);
+    if (!k || seen.has(k)) return false;
+    seen.add(k); return true;
+  }).map(r => Object.assign({}, r, { valid: waValidPhone(r.phone) }));
+}
+function waFillMessage(tpl, r) {
+  return String(tpl || '')
+    .replace(/\{الاسم\}/g, r.name || '')
+    .replace(/\{الدورة\}/g, r.course || 'الدورة')
+    .replace(/\{المركز\}/g, r.center || 'المركز');
+}
+function waMsgHash(str) {
+  let h = 0; const t = String(str || '');
+  for (let i = 0; i < t.length; i++) h = ((h << 5) - h + t.charCodeAt(i)) | 0;
+  return 'h' + (h >>> 0).toString(36);
+}
+function waSentMap() { const m = LS.get('daquran_wa_sent', {}); return (m && typeof m === 'object') ? m : {}; }
+function waSentKey(r) { return normPhone(r.phone) + '|' + waMsgHash(($('waText') ? $('waText').value : '') + '|' + r.name); }
+function waMarkSent(r) { const m = waSentMap(); m[waSentKey(r)] = Date.now(); LS.set('daquran_wa_sent', m); }
+function waIsSent(r) { return !!waSentMap()[waSentKey(r)]; }
+function waLinkFor(r) {
+  const base = waLink(r.phone); if (!base) return '';
+  return base + '?text=' + encodeURIComponent(waFillMessage($('waText') ? $('waText').value : '', r));
+}
+function waApplyTemplate() {
+  const t = $('waTemplate').value;
+  if (WA_TEMPLATES[t] != null) $('waText').value = WA_TEMPLATES[t];
+  renderMessages();
+}
+function renderMessages() {
+  if (!$('waList')) return;
+  if (!$('waText').value) $('waText').value = WA_TEMPLATES.postpone;
+  const aud = $('waAudience').value;
+  $('waCourseWrap').classList.toggle('hidden', aud !== 'course');
+  $('waCenterWrap').classList.toggle('hidden', aud !== 'center');
+  $('waGovWrap').classList.toggle('hidden', aud !== 'gov');
+  const curCourse = $('waCourse').value;
+  $('waCourse').innerHTML = courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === curCourse ? ' selected' : '') + '>' + esc(c.title) + ' — ' + esc(courseStatus(c)) + '</option>').join('') || '<option value="">— لا توجد دورات —</option>';
+  const centers = Array.from(new Set(students.map(x => String(x.center || '').trim()).filter(Boolean))).sort();
+  const curCenter = $('waCenter').value;
+  $('waCenter').innerHTML = centers.map(c => '<option' + (c === curCenter ? ' selected' : '') + '>' + esc(c) + '</option>').join('') || '<option value="">— لا توجد مراكز —</option>';
+  const list = waRecipients();
+  const valid = list.filter(r => r.valid);
+  const sent = valid.filter(r => waIsSent(r)).length;
+  $('waProgress').textContent = 'المستلمات: ' + list.length + ' — أرقام صالحة: ' + valid.length + ' — فُتحت محادثاتهن: ' + sent + ' / ' + valid.length + (list.length - valid.length ? ' — أرقام غير صالحة: ' + (list.length - valid.length) : '');
+  const next = valid.find(r => !waIsSent(r));
+  $('waNextBtn').textContent = !valid.length ? '📲 لا مستلمات بأرقام صالحة' : (next ? '📲 فتح الكل تباعاً (' + (sent + 1) + ' من ' + valid.length + ')' : '✔️ فُتحت كل المحادثات');
+  $('waNextBtn').disabled = !next;
+  $('waList').innerHTML = list.length ? list.map((r, i) => {
+    const done = r.valid && waIsSent(r);
+    return '<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 4px;border-bottom:1px dashed var(--line);flex-wrap:wrap">' +
+      '<span>' + (done ? '✅ ' : '') + '<b>' + esc(r.name || '—') + '</b> <span class="mut" dir="ltr">' + esc(r.phone || 'بدون رقم') + '</span>' +
+      (r.center ? ' <span class="mut">• ' + esc(r.center) + '</span>' : '') +
+      (r.valid ? '' : ' <span class="pill" style="background:#FFF5F8;color:#D9214E">رقم غير صالح</span>') + '</span>' +
+      (r.valid ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waLinkFor(r)) + '" onclick="waMarkSentByIndex(' + i + ')">💬 واتساب</a>' : '') +
+      '</div>';
+  }).join('') : '<p class="mut">لا توجد مستلمات لهذا الجمهور بعد.</p>';
+}
+function waMarkSentByIndex(i) {
+  const r = waRecipients()[i]; if (!r) return;
+  waMarkSent(r);
+  setTimeout(renderMessages, 300);
+}
+function waOpenNext() {
+  const next = waRecipients().find(r => r.valid && !waIsSent(r));
+  if (!next) { toast('info', 'انتهى', 'فُتحت محادثات كل المستلمات ذوات الأرقام الصالحة.'); return; }
+  const url = waLinkFor(next);
+  waMarkSent(next);
+  window.open(url, '_blank', 'noopener');
+  logActivity('تنبيه واتساب', next.name);
+  renderMessages();
+}
+async function waCopyMessage() {
+  const text = $('waText').value || '';
+  try { await navigator.clipboard.writeText(text); toast('success', 'تم النسخ 📋', 'نُسخ نص الرسالة كما هو (بالمتغيرات).'); }
+  catch (e) { $('waText').select(); document.execCommand('copy'); toast('success', 'تم النسخ 📋', 'نُسخ نص الرسالة.'); }
+}
+function waResetSent() {
+  try { localStorage.removeItem('daquran_wa_sent'); } catch (e) {}
+  renderMessages();
+  toast('info', 'تم التصفير', 'حُذفت علامات فتح المحادثات من هذا الجهاز.');
+}
+
+/* ---------- 🌐 نشر الدورات العامة (صفحة courses.html) ---------- */
+function publicCoursesPayload() {
+  return courses
+    .filter(c => ['جديدة', 'قائمة'].includes(courseStatus(c)))
+    .map(c => {
+      const enrolled = students.filter(s => s.courseId === c.id).length;
+      const cap = num(c.capacity);
+      return {
+        name: String(c.title || '').slice(0, 120),
+        type: String(c.dept || '').slice(0, 60),
+        gov: String(c.gov || '').slice(0, 40),
+        center: String(c.center || '').slice(0, 120),
+        teacher: String(c.teacher || '').slice(0, 120),
+        schedule: String(c.schedule || '').slice(0, 120),
+        mode: String(c.mode || '').slice(0, 20),
+        startDate: String(c.startDate || '').slice(0, 10),
+        seats: cap > 0 ? Math.max(0, cap - enrolled) : null
+      };
+    })
+    .filter(c => c.name);
+}
+async function publishPublicCourses(btn) {
+  if (!canEdit('courses')) return toast('error', 'غير مصرح', 'نشر الدورات العامة للمديرة والمحرّرات فقط');
+  if (!Cloud.enabled || !Cloud.db) return toast('error', 'السحابة غير مفعّلة', 'فعّلي التخزين السحابي أولاً حتى تصل الدورات إلى الصفحة العامة.');
+  const list = publicCoursesPayload();
+  const okPub = await confirmDialog({
+    icon: '🌐', title: 'نشر الدورات العامة؟',
+    text: 'سيُنشر ' + list.length + ' من الدورات (الجديدة والقائمة) على صفحة الدورات العامة courses.html: الاسم، النوع، المحافظة، المركز، المدرّسة، الموعد، النمط، تاريخ البداية والمقاعد المتبقية فقط — بدون أي أرقام جوال أو بيانات شخصية. الدورات الخريجة لن تظهر.',
+    confirmText: 'نعم، انشري'
+  });
+  if (!okPub) return;
+  await withLoading(btn, async () => {
+    await Cloud.db.collection('publicCourses').doc('list').set({ courses: list, updatedAt: Date.now() });
+    logActivity('نشر الدورات العامة', list.length + ' دورة');
+    toast('success', 'تم النشر 🌐', 'نُشرت ' + list.length + ' دورة على صفحة الدورات العامة.');
+  });
 }
 
 </script>

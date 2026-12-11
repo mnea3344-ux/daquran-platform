@@ -138,6 +138,12 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     <p class="sub" style="margin-bottom:0">صفحة التسجيل قيد الإعداد من إدارة قسم القراءات.<br>يرجى المحاولة لاحقاً، أو التواصل مع إدارة القسم. جزاكِ الله خيراً.</p>
   </div>
 
+  <div id="courseBanner" class="card center hidden" style="border:2px solid var(--gold); margin-top:18px">
+    <div style="font-size:30px">📚</div>
+    <h2 id="courseBannerTitle" style="margin:4px 0"></h2>
+    <p class="sub" id="courseBannerSub" style="margin-bottom:0"></p>
+  </div>
+
   <!-- أقسام التسجيل -->
   <div id="regTabs" class="tabs fade hidden">
     <button type="button" class="tab-btn active" id="tabStudent" onclick="switchTab('طالبة')">🎓 طالبات</button>
@@ -768,6 +774,40 @@ $('regAgain').addEventListener('click', () => {
       btn.disabled = false; btn.textContent = 'استعلام';
     }
   });
+})();
+</script>
+<script>
+/* ---------- تعبئة مسبقة من صفحة الدورات العامة (?course=&center=&gov=) ---------- */
+(function () {
+  try {
+    var params = new URLSearchParams(location.search);
+    var course = String(params.get('course') || '').trim().slice(0, 120);
+    if (!course) return;
+    var center = String(params.get('center') || '').trim().slice(0, 120);
+    var gov = String(params.get('gov') || '').trim().slice(0, 40);
+    var banner = document.getElementById('courseBanner');
+    if (banner) {
+      document.getElementById('courseBannerTitle').textContent = 'التسجيل في دورة: ' + course;
+      document.getElementById('courseBannerSub').textContent =
+        (center ? 'المركز: ' + center : '') + (gov ? ' — محافظة ' + gov : '') +
+        ' · عبّئي بياناتكِ بالأسفل وسيصل طلبكِ إلى إدارة قسم القراءات.';
+      banner.classList.remove('hidden');
+    }
+    var centerEl = document.getElementById('r_center');
+    if (centerEl && center) centerEl.value = center;
+    var govEl = document.getElementById('r_gov');
+    if (govEl && gov && Array.from(govEl.options).some(function (o) { return o.value === gov || o.textContent.trim() === gov; })) govEl.value = gov;
+    var notesEl = document.getElementById('r_notes');
+    if (notesEl) {
+      var line = 'التسجيل في دورة: ' + course + (center ? ' — ' + center : '');
+      var cur = notesEl.value.trim();
+      notesEl.value = (cur && cur.indexOf(line) < 0 ? line + '\n' + cur : (cur || line)).slice(0, 500);
+    }
+    ['r_center', 'r_gov', 'r_notes'].forEach(function (id) {
+      var el = document.getElementById(id);
+      if (el) { el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); }
+    });
+  } catch (e) {}
 })();
 </script>
 </body>

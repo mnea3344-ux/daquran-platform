@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B6FA8">
+<title>الدورات المفتوحة — إدارة قسم القراءات</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo',Tahoma,sans-serif;color:#15324A;min-height:100vh;padding:22px 14px 40px;background:radial-gradient(900px 520px at 85% -10%,rgba(0,158,247,.22),transparent 60%),radial-gradient(760px 520px at 0 110%,rgba(114,57,234,.14),transparent 55%),#EEF4F7}
+.wrap{width:100%;max-width:980px;margin:0 auto}
+.head{text-align:center;margin-bottom:18px}
+.emblem{width:76px;height:76px;margin:0 auto 10px;border:2px solid #C9A227;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(135deg,#FFF8DD,#EAF5FC)}
+.ministry{font-weight:900;font-size:17px}
+.dept{color:#6B8296;font-size:13.5px;font-weight:700}
+h1{font-size:27px;margin:12px 0 4px;color:#0B6FA8}
+.sub{color:#6B8296;font-weight:700;margin:0}
+.toolbar{display:flex;gap:10px;flex-wrap:wrap;margin:18px 0 14px}
+.toolbar input,.toolbar select{font-family:inherit;font-size:15px;padding:11px 14px;border:1px solid #D7E3EC;border-radius:12px;background:#fff;color:#15324A}
+.toolbar input{flex:1 1 220px}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:14px}
+.course{background:#fff;border:1px solid #E1EBF2;border-radius:18px;padding:18px;box-shadow:0 10px 28px rgba(24,60,90,.08);display:flex;flex-direction:column;gap:6px}
+.course h3{margin:0 0 4px;font-size:18px;color:#0B6FA8}
+.badges{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:4px}
+.badge{background:#E1F3FE;color:#0B6FA8;border-radius:99px;padding:2px 11px;font-size:12.5px;font-weight:800}
+.badge.gold{background:#FFF4DE;color:#92600A}
+.badge.green{background:#E4F8EE;color:#087A4B}
+.badge.red{background:#FFF5F8;color:#D9214E}
+.row{display:flex;justify-content:space-between;gap:14px;font-size:14px;padding:3px 0}
+.row span{color:#6B8296;font-weight:700}
+.row b{text-align:left}
+.btn{display:block;text-align:center;margin-top:auto;padding-top:12px}
+.btn a{display:inline-block;background:linear-gradient(90deg,#0B6FA8,#009EF7);color:#fff;text-decoration:none;font-weight:900;border-radius:12px;padding:11px 26px}
+.state{background:#fff;border:1px solid #E1EBF2;border-radius:18px;padding:30px 20px;text-align:center;font-weight:800;color:#6B8296;line-height:2}
+.foot{color:#8AA0B2;font-size:12.5px;margin-top:24px;text-align:center}
+.updated{color:#8AA0B2;font-size:12.5px;text-align:center;margin-top:6px}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <div class="head">
+    <div class="emblem" aria-hidden="true">📚</div>
+    <div class="ministry">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>
+    <div class="dept">إدارة قسم القراءات</div>
+    <h1>الدورات المفتوحة للتسجيل</h1>
+    <p class="sub">دورات القراءات والتجويد والإسناد في مراكزنا بمحافظات قطاع غزة</p>
+    <div class="updated" id="updatedAt"></div>
+  </div>
+  <div class="toolbar">
+    <input id="q" type="search" placeholder="🔍 ابحثي باسم الدورة أو المركز أو المدرّسة..." oninput="renderCourses()">
+    <select id="fGov" onchange="renderCourses()"><option value="">كل المحافظات</option></select>
+    <select id="fType" onchange="renderCourses()"><option value="">كل الأنواع</option></select>
+  </div>
+  <div id="list"><div class="state">⏳ جارٍ تحميل الدورات…</div></div>
+  <div class="foot">© وزارة الأوقاف والشؤون الدينية — دولة فلسطين · إدارة قسم القراءات</div>
+</main>
+<script>
+var FIREBASE_PROJECT = "mona-7df16";
+var FIREBASE_API_KEY = "AIzaSyCpHCXUQHs0rfRtfv8RjfajEpXNfVGopXI";
+var ALL_COURSES = [];
+function esc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function fsVal(f) {
+  if (!f) return null;
+  if (f.stringValue != null) return f.stringValue;
+  if (f.integerValue != null) return Number(f.integerValue);
+  if (f.doubleValue != null) return Number(f.doubleValue);
+  if (f.booleanValue != null) return f.booleanValue;
+  if (f.nullValue !== undefined) return null;
+  if (f.arrayValue) return (f.arrayValue.values || []).map(fsVal);
+  if (f.mapValue) {
+    var out = {}, fields = f.mapValue.fields || {};
+    Object.keys(fields).forEach(function (k) { out[k] = fsVal(fields[k]); });
+    return out;
+  }
+  return null;
+}
+function registerUrl(c) {
+  var q = '?course=' + encodeURIComponent(c.name || '');
+  if (c.center) q += '&center=' + encodeURIComponent(c.center);
+  if (c.gov) q += '&gov=' + encodeURIComponent(c.gov);
+  return 'register.html' + q;
+}
+function courseCardHtml(c) {
+  var seats = (c.seats == null || c.seats === '') ? null : Number(c.seats);
+  var rows = '';
+  function row(label, val) { return val ? '<div class="row"><span>' + label + '</span><b>' + esc(val) + '</b></div>' : ''; }
+  rows += row('🕌 المركز', c.center);
+  rows += row('👩‍🏫 المدرّسة', c.teacher);
+  rows += row('🕐 الموعد', c.schedule);
+  rows += row('📅 تاريخ البداية', c.startDate);
+  return '<article class="course"><h3>📚 ' + esc(c.name) + '</h3>' +
+    '<div class="badges">' +
+      (c.type ? '<span class="badge">' + esc(c.type) + '</span>' : '') +
+      (c.gov ? '<span class="badge gold">محافظة ' + esc(c.gov) + '</span>' : '') +
+      (c.mode ? '<span class="badge green">' + esc(c.mode) + '</span>' : '') +
+      (seats != null ? (seats > 0
+        ? '<span class="badge green">المقاعد المتبقية: ' + seats + '</span>'
+        : '<span class="badge red">اكتمل العدد</span>') : '') +
+    '</div>' + rows +
+    '<div class="btn"><a href="' + esc(registerUrl(c)) + '">🎓 سجّلي الآن</a></div></article>';
+}
+function fillFilter(id, vals) {
+  var el = document.getElementById(id), cur = el.value;
+  var first = el.options[0] ? el.options[0].textContent : '';
+  el.innerHTML = '<option value="">' + esc(first) + '</option>' +
+    vals.map(function (v) { return '<option' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>'; }).join('');
+}
+function renderCourses() {
+  var q = (document.getElementById('q').value || '').trim().toLowerCase();
+  var gov = document.getElementById('fGov').value;
+  var type = document.getElementById('fType').value;
+  var list = ALL_COURSES.filter(function (c) {
+    if (gov && c.gov !== gov) return false;
+    if (type && c.type !== type) return false;
+    if (q && ((c.name || '') + ' ' + (c.center || '') + ' ' + (c.teacher || '')).toLowerCase().indexOf(q) < 0) return false;
+    return true;
+  });
+  document.getElementById('list').innerHTML = list.length
+    ? '<div class="grid">' + list.map(courseCardHtml).join('') + '</div>'
+    : '<div class="state">لا توجد دورات مطابقة حالياً.<br>تابعينا لاحقاً، تُنشر الدورات الجديدة هنا أولاً بأول بإذن الله 🌿</div>';
+}
+async function loadCourses() {
+  var box = document.getElementById('list');
+  try {
+    var url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(FIREBASE_PROJECT) +
+      '/databases/(default)/documents/publicCourses/list?key=' + encodeURIComponent(FIREBASE_API_KEY);
+    var resp = await fetch(url);
+    if (resp.status === 404) { ALL_COURSES = []; renderCourses(); return; }
+    if (!resp.ok) throw new Error('HTTP ' + resp.status);
+    var doc = await resp.json();
+    var fields = (doc && doc.fields) || {};
+    var courses = fsVal(fields.courses);
+    ALL_COURSES = Array.isArray(courses) ? courses.filter(function (c) { return c && c.name; }) : [];
+    var updatedAt = fsVal(fields.updatedAt);
+    if (updatedAt) {
+      document.getElementById('updatedAt').textContent =
+        'آخر تحديث: ' + new Date(Number(updatedAt)).toLocaleDateString('ar-EG', { year: 'numeric', month: 'long', day: 'numeric' });
+    }
+    fillFilter('fGov', Array.from(new Set(ALL_COURSES.map(function (c) { return c.gov; }).filter(Boolean))).sort());
+    fillFilter('fType', Array.from(new Set(ALL_COURSES.map(function (c) { return c.type; }).filter(Boolean))).sort());
+    renderCourses();
+  } catch (e) {
+    box.innerHTML = '<div class="state">⚠️ تعذّر تحميل الدورات الآن (مشكلة اتصال).<br>حاولي تحديث الصفحة بعد قليل.</div>';
+  }
+}
+loadCourses();
+</script>
+</body>
+</html>
