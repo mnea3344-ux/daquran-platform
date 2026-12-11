@@ -7043,6 +7043,7 @@ const Cloud = {
       this.app = firebase.initializeApp(this.cfg());
       this.auth = firebase.auth();
       this.db = firebase.firestore();
+      try { this.db.settings({ experimentalForceLongPolling: true }); } catch (e) {} // شبكات ضعيفة/مقيدة: اتصال ثابت بدل التعليق
       this.enabled = true;
       try { await this.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
       this.auth.onAuthStateChanged(user => {
@@ -7354,7 +7355,8 @@ async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا مزامنة', 'الاتصال السحابي غير مفعّل على هذا الجهاز — سجّلي الدخول بحساب المنصة');
   const _s = session();
   if (_s && _s.role !== 'admin' && _s.role !== 'editor') return toast('error', 'لا مزامنة', 'هذا الحساب (' + _s.role + ') لا يملك صلاحية رفع البيانات — لازم حساب مديرة/محررة');
-  const ok = await Cloud.pushNow();
+  let ok = await Cloud.pushNow();
+  if (!ok) ok = await Cloud.pushNow();
   if (!ok) return toast('error', 'فشل الرفع ❌', 'سبب الخطأ: ' + (Cloud._lastError || 'غير معروف') + ' — ابعثي صورة لهذه الرسالة');
   await Cloud.pull();
   toast('success', 'تمت المزامنة ✔️', 'البيانات وصلت عالموقع — الأسانيد على هذا الجهاز: ' + sanadList().length);
