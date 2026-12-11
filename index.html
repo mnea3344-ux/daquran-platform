@@ -14,10 +14,10 @@
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
-  var views=['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','employees','assistant','aigen','data','settings'];
+  var views=['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','employees','assistant','aigen','data','reports','settings'];
   if(views.indexOf(v)<0)v='dashboard';
   var granted=!!(s.perms&&s.perms[v]&&s.perms[v]!=='none');
-  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||((v==='aigen'||v==='sanad'||v==='certs'||v==='mail'||v==='meetings'||v==='tasks'||v==='archive'||v==='messages')&&!granted)))));
+  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||((v==='aigen'||v==='sanad'||v==='certs'||v==='mail'||v==='meetings'||v==='tasks'||v==='archive'||v==='messages'||v==='reports')&&!granted)))));
   r.dataset.lastView=allowed?v:'dashboard';
 }catch(e){}})();
 </script>
@@ -100,6 +100,8 @@ html.instant-session[data-last-view="tasks"] #view-tasks{display:block!important
 html.instant-session[data-last-view="archive"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="archive"] #view-archive{display:block!important}
 html.instant-session[data-last-view="messages"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="reports"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="reports"] #view-reports{display:block!important}
 html.instant-session[data-last-view="messages"] #view-messages{display:block!important}
 h1,h2,h3{font-family:'Cairo',Tahoma,sans-serif}
 hr{border:0; border-top:1px solid var(--line)}
@@ -484,7 +486,10 @@ section[id^="view-"]{animation:viewIn .3s ease both}
   #printArea th{background:#F5F8FA !important; color:#000; border:1px solid #999; padding:6px}
   #printArea td{border:1px solid #999; padding:6px; color:#000}
   #printArea .p-foot{margin-top:14px; font-size:13px; display:flex; justify-content:space-between}
-  @page{size:A4 portrait; margin:10mm}
+  @page{size:A4 portrait; margin:12mm 10mm 16mm; @bottom-center{content:'صفحة ' counter(page) ' من ' counter(pages); font-family:'Cairo',Tahoma,sans-serif; font-size:11px; color:#555}}
+  #printArea thead{display:table-header-group}
+  #printArea tr{page-break-inside:avoid; break-inside:avoid}
+  #printArea .stamp-box{width:130px; height:86px; border:2px dashed #999; border-radius:10px; display:flex; align-items:center; justify-content:center; color:#888; font-size:13px}
   #printArea .gen-doc,#printArea .cert,#printArea .poster{box-shadow:none}
   .gen-page{page-break-after:always; break-after:page}
   .gen-page:last-child{page-break-after:auto; break-after:auto}
@@ -822,6 +827,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <button data-view="assistant" onclick="showView('assistant')"><span class="nav-ic c-teal">🤖</span>المساعد الذكي</button>
     <button data-view="aigen" onclick="showView('aigen')"><span class="nav-ic c-purple">🤖</span>التوليد بالذكاء الاصطناعي</button>
     <button data-view="data" onclick="showView('data')"><span class="nav-ic c-orange">📥</span>استيراد وتصدير</button>
+    <button data-view="reports" onclick="showView('reports')"><span class="nav-ic c-blue">🖨️</span>كشوف رسمية</button>
     <button data-view="settings" onclick="showView('settings')"><span class="nav-ic c-blue">⚙️</span>الإعدادات</button>
   </nav>
 </aside>
@@ -855,6 +861,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="card"><h3>📍 التوزيع حسب المحافظة</h3><div id="chartGov"></div></div>
       <div class="card"><h3>📑 التوزيع حسب نوع العقد</h3><div id="chartContract"></div></div>
     </div>
+    <div class="card" style="margin-top:12px"><h3>📈 مؤشرات شهرية — آخر ٦ أشهر</h3><div id="monthlyIndicators"></div></div>
     <div class="grid2" style="margin-top:12px">
       <div class="card"><h3>🏆 أكبر 5 مراكز بعدد الطالبات</h3><ul class="top5" id="topCenters"></ul></div>
       <div class="card"><h3>🗺️ التوزيع حسب المنطقة والنمط</h3><div id="chartRegion"></div><div id="chartMode" style="margin-top:10px"></div></div>
@@ -1000,10 +1007,20 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
           <button class="btn btn-ghost" onclick="withLoading(this, exportCsv)">تصدير CSV</button>
           <button class="btn btn-ghost" onclick="printReport()">🖨️ طباعة كشف</button>
           <button class="btn btn-ghost" onclick="withLoading(this, exportBackup)">💾 نسخة احتياطية كاملة</button>
+          <button class="btn btn-ghost" onclick="openCustomExport()">📊 تصدير Excel مخصص</button>
         </div>
         <hr style="border-color:var(--line); margin:18px 0">
         <h3>☁️ التخزين</h3>
         <p class="mut" id="storageNote">وضع التخزين الحالي: <b>محلي على هذا الجهاز</b> (localStorage). البيانات لا تغادر الجهاز إلا إذا فعّلتِ الربط السحابي من الإعدادات.</p>
+      </div>
+    </div>
+    <div class="card" style="margin-top:12px">
+      <h3>💾 نسخة احتياطية إضافية (بجانب قاعدة البيانات)</h3>
+      <p class="mut">نسخة خارجية فورية من كل بيانات المنصة تحفظينها عندك (جوالك / Google Drive / واتساب) احتياطاً بجانب النسخة الأسبوعية في قاعدة البيانات السحابية — تلك تبقى كما هي ولا تتأثر. ملاحظة بصراحة: الحفظ المباشر التلقائي على Drive يحتاج ربط حساب Google، أما التنزيل أو المشاركة من هنا فيحققان نسخة خارجية فورية بضغطة واحدة.</p>
+      <div id="extraBackupInfo" style="margin:8px 0"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn btn-gold" onclick="extraBackupDownload()">⬇️ تنزيل نسخة إضافية الآن</button>
+        <button class="btn btn-ghost" onclick="extraBackupShare()">📤 مشاركة النسخة (Drive / واتساب)</button>
       </div>
     </div>
     <div class="card" style="margin-top:12px" id="sanadIoCard">
@@ -1019,6 +1036,31 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
         <button class="btn btn-ghost" onclick="downloadSanadTemplate()">⬇️ تنزيل نموذج Excel</button>
       </div>
     </div>
+  </section>
+
+  <!-- ===== Official reports ===== -->
+  <section id="view-reports" class="hidden">
+    <div class="card" style="margin-bottom:12px">
+      <h3>🖨️ كشوف رسمية جاهزة</h3>
+      <p class="mut" style="margin:0">اختاري نوع الكشف والفلاتر، ثم اطبعيه بتصميم رسمي بشعار الوزارة وتوقيع رئيس قسم القراءات، أو نزّليه Word.</p>
+      <div class="form-grid" style="margin-top:12px">
+        <div class="field"><label>نوع الكشف</label><select id="repType" onchange="renderReports()">
+          <option value="records-gov">عاملات حسب المحافظة</option>
+          <option value="records-contract">عاملات حسب نوع العقد</option>
+          <option value="teachers">مدرّسات</option>
+          <option value="course-students">طالبات دورة</option>
+          <option value="centers-gov">مراكز محافظة</option>
+        </select></div>
+        <div class="field"><label>المحافظة</label><select id="repGov" onchange="renderReports()"><option value="">كل المحافظات</option></select></div>
+        <div class="field"><label>نوع العقد</label><select id="repContract" onchange="renderReports()"><option value="">كل العقود</option></select></div>
+        <div class="field"><label>الدورة</label><select id="repCourse" onchange="renderReports()"><option value="">كل الدورات</option></select></div>
+      </div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn btn-gold" onclick="printOfficialReport()">🖨️ طباعة الكشف / PDF</button>
+        <button class="btn btn-ghost" onclick="wordOfficialReport()">⬇️ تنزيل Word</button>
+      </div>
+    </div>
+    <div class="card"><h3>👁️ معاينة الكشف</h3><div id="repPreview"></div></div>
   </section>
 
   <!-- ===== Settings ===== -->
@@ -1076,6 +1118,14 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <h3>🗄️ النسخ الاحتياطية</h3>
       <p class="mut">تُحفظ نسخة احتياطية تلقائية في السحابة مرة كل أسبوع عند فتح المنصة. يمكنك استعادة أي نسخة سابقة من هنا.</p>
       <div id="backupsList"></div>
+      <hr style="border-color:var(--line); margin:18px 0">
+      <h3>💾 نسخة احتياطية إضافية (خارجية)</h3>
+      <p class="mut">نسخة بجانب قاعدة البيانات تحفظينها عندك احتياطاً. الحفظ المباشر التلقائي على Drive يحتاج ربط حساب Google، والمشاركة/التنزيل من هنا يحققان نسخة خارجية فورية.</p>
+      <div id="extraBackupInfoSettings" style="margin:8px 0"></div>
+      <div style="display:flex; gap:8px; flex-wrap:wrap">
+        <button class="btn btn-gold" onclick="extraBackupDownload()">⬇️ تنزيل نسخة إضافية الآن</button>
+        <button class="btn btn-ghost" onclick="extraBackupShare()">📤 مشاركة النسخة (Drive / واتساب)</button>
+      </div>
     </div>
   </section>
 
@@ -1458,6 +1508,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
   <button data-view="aigen" onclick="showView('aigen')"><span class="ic">✨</span>التوليد</button>
   <button data-view="data" onclick="showView('data')"><span class="ic">📥</span>البيانات</button>
+  <button data-view="reports" onclick="showView('reports')"><span class="ic">🖨️</span>الكشوف</button>
   <button data-view="settings" onclick="showView('settings')"><span class="ic">⚙️</span>الإعدادات</button>
 </nav>
 </div>
@@ -1763,6 +1814,35 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
 <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
 
 <!-- ================= CONFIRM DIALOG ================= -->
+<div id="exportModal" class="modal hidden" onclick="if(event.target===this)closeCustomExport()">
+  <div class="modal-box" style="max-width:760px">
+    <h3>📊 تصدير Excel مخصص</h3>
+    <p class="mut">اختاري البيانات والأعمدة والفلاتر، ويُصدَّر ملف Excel بالأعمدة المختارة فقط.</p>
+    <div class="form-grid">
+      <div class="field"><label>البيانات</label><select id="cxDataset" onchange="customExportDatasetChange()">
+        <option value="records">السجلات (العاملات)</option>
+        <option value="teachers">المدرّسات</option>
+        <option value="students">الطالبات</option>
+        <option value="courses">الدورات</option>
+        <option value="sanad">السند والإجازات</option>
+        <option value="certificates">الشهادات</option>
+      </select></div>
+      <div class="field"><label>المحافظة</label><select id="cxGov" onchange="customExportCount()"><option value="">كل المحافظات</option></select></div>
+      <div class="field"><label id="cxTypeLabel">الحالة / النوع</label><select id="cxType" onchange="customExportCount()"><option value="">الكل</option></select></div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin:6px 0">
+      <button class="btn btn-ghost btn-sm" onclick="customExportPreset('short')">كشف مختصر</button>
+      <button class="btn btn-ghost btn-sm" onclick="customExportPreset('full')">كشف كامل</button>
+      <span class="mut" id="cxCount" style="margin-inline-start:auto"></span>
+    </div>
+    <div id="cxCols" style="display:grid; grid-template-columns:repeat(auto-fill,minmax(150px,1fr)); gap:6px; max-height:300px; overflow:auto; padding:4px"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px">
+      <button class="btn btn-gold" onclick="doCustomExport()">📊 تصدير Excel</button>
+      <button class="btn btn-ghost" onclick="closeCustomExport()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
 <div id="confirmModal" class="modal hidden" onclick="if(event.target===this)_cfDone(false)">
   <div class="modal-box" style="max-width:440px; text-align:center">
     <div id="cfIcon" style="font-size:42px; margin-bottom:6px">⚠️</div>
@@ -2084,14 +2164,14 @@ function setSession(u) {
     try { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); } catch (e2) {}
   }
 }
-const SECTIONS = ['dashboard','records','govs','stats','centers','map','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','assistant','aigen','data'];
-const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', map:'خريطة المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', portal:'بوابة الطالبات', sanad:'السند والإجازات', certs:'مركز الشهادات', mail:'إدارة المراسلات', meetings:'إدارة الاجتماعات', tasks:'نظام المهام', archive:'الأرشيف الإلكتروني', messages:'تنبيهات واتساب', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
+const SECTIONS = ['dashboard','records','govs','stats','centers','map','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','assistant','aigen','data','reports'];
+const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', map:'خريطة المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', portal:'بوابة الطالبات', sanad:'السند والإجازات', certs:'مركز الشهادات', mail:'إدارة المراسلات', meetings:'إدارة الاجتماعات', tasks:'نظام المهام', archive:'الأرشيف الإلكتروني', messages:'تنبيهات واتساب', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير', reports:'كشوف رسمية' };
 function defaultPerm(role, section) {
   if (role === 'admin') return 'edit';
   if (section === 'stats' || section === 'map') return 'view'; // الإحصائيات والخريطة متاحة لكل الأدوار افتراضياً
   if (section === 'portal' && role === 'viewer') return 'view'; // بوابة الطالبات: مشاهدة للمشاهدة، وتعديل للمديرة/المحرّرة
   if (role === 'editor') return (section === 'data' || section === 'assistant') ? 'view' : 'edit';
-  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen' || section === 'sanad' || section === 'certs' || section === 'mail' || section === 'meetings' || section === 'tasks' || section === 'archive' || section === 'messages') ? 'none' : 'view';
+  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen' || section === 'sanad' || section === 'certs' || section === 'mail' || section === 'meetings' || section === 'tasks' || section === 'archive' || section === 'messages' || section === 'reports') ? 'none' : 'view';
   return 'none';
 }
 function permOf(section) {
@@ -2535,7 +2615,7 @@ async function doLogout() {
   try { sessionStorage.removeItem('daquran_login_logged'); sessionStorage.removeItem('daquran_login_entry_id'); } catch (e) {}
   setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
-const LAST_VIEWS = ['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','employees','assistant','aigen','data','settings'];
+const LAST_VIEWS = ['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','messages','registrations','employees','assistant','aigen','data','reports','settings'];
 function restoreLastView() {
   let v = 'dashboard';
   try { v = localStorage.getItem('daquran_last_view') || 'dashboard'; } catch (e) {}
@@ -2819,14 +2899,14 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'map', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'portal', 'sanad', 'certs', 'mail', 'meetings', 'tasks', 'archive', 'messages', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'map', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'portal', 'sanad', 'certs', 'mail', 'meetings', 'tasks', 'archive', 'messages', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'reports', 'settings'];
 function renderViewData(v) {
   const jobs = {
     records: renderRecords, centers: renderCenters, dashboard: renderDashboard,
     govs: renderGovs, gov: renderGovs, courses: renderCourses, teachers: renderTeachers,
     students: renderStudents, portal: renderPortal, map: renderMap, sanad: renderSanad, certs: renderCerts, mail: renderMail, meetings: renderMeetings, tasks: renderTasks, archive: renderArchive, messages: renderMessages, registrations: renderRegistrations, stats: renderStats,
-    aigen: renderAiGen, employees: renderEmployees,
-    settings: () => { safeStep('renderActivity', renderActivity); safeStep('renderBackups', renderBackups); safeStep('renderUsers', renderUsers); }
+    aigen: renderAiGen, employees: renderEmployees, reports: renderReports, data: renderExtraBackup,
+    settings: () => { safeStep('renderActivity', renderActivity); safeStep('renderBackups', renderBackups); safeStep('renderUsers', renderUsers); safeStep('renderExtraBackup', renderExtraBackup); }
   };
   const fn = jobs[v];
   if (!fn) return;
@@ -2907,6 +2987,7 @@ function renderDashboard() {
   renderExpiryCard();
   if (typeof renderTasksDashCard === 'function') renderTasksDashCard();
   if (typeof renderSanadDashCard === 'function') renderSanadDashCard();
+  if (typeof renderMonthlyIndicators === 'function') renderMonthlyIndicators();
   $('topCenters').innerHTML = top.length ? top.map((c, i) => '<li><span>' + (i + 1) + '. ' + esc(c.center) + '</span><b>' + c.students + ' طالبة</b></li>').join('') : '<li class="mut">لا توجد بيانات بعد</li>';
 }
 /* ---------- تنبيه انتهاء الدورات ---------- */
@@ -5155,9 +5236,11 @@ function printReport() {
     '</tbody></table><div class="p-foot"><span>إجمالي الطالبات: <b>' + totalStudents + '</b></span><span>رئيس قسم القراءات: منى الزهار</span><span>التوقيع: ....................</span></div>';
   if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
 }
+function buildBackupData() {
+  return { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
+}
 function exportBackup() {
-  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
-  download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(data, null, 1), 'application/json');
+  download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(buildBackupData(), null, 1), 'application/json');
 }
 function importBackup() {
   if (!canEdit('data')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الاستيراد');
@@ -5186,6 +5269,334 @@ function importBackup() {
     buildFilterOptions(); buildDatalists(); renderAll(); renderUsers();
     toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
   });
+}
+
+
+/* =====================================================================
+   🖨️ كشوف رسمية + 📈 مؤشرات شهرية + 📊 تصدير Excel مخصص
+   + 💾 نسخة احتياطية إضافية بجانب قاعدة البيانات
+   ===================================================================== */
+
+/* ---------- 🖨️ الكشوف الرسمية ---------- */
+function reportFilterOptions() {
+  const fill = (id, values, allLabel) => {
+    const el = $(id); if (!el) return;
+    const cur = el.value;
+    el.innerHTML = '<option value="">' + allLabel + '</option>' +
+      values.map(v => '<option value="' + esc(v) + '"' + (v === cur ? ' selected' : '') + '>' + esc(v) + '</option>').join('');
+    if (cur && !values.includes(cur)) el.value = '';
+  };
+  const uniq = arr => Array.from(new Set(arr.map(x => String(x || '').trim()).filter(Boolean))).sort();
+  fill('repGov', uniq(records.map(r => r.gov).concat(teachers.map(t => t.gov), students.map(x => x.gov))), 'كل المحافظات');
+  fill('repContract', uniq(records.map(r => r.contract)), 'كل العقود');
+  const cEl = $('repCourse');
+  if (cEl) {
+    const cur = cEl.value;
+    cEl.innerHTML = '<option value="">كل الدورات</option>' +
+      courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
+    if (cur && !courses.some(c => c.id === cur)) cEl.value = '';
+  }
+}
+function buildOfficialReport() {
+  const type = ($('repType') && $('repType').value) || 'records-gov';
+  const gov = ($('repGov') && $('repGov').value) || '';
+  const contract = ($('repContract') && $('repContract').value) || '';
+  const courseId = ($('repCourse') && $('repCourse').value) || '';
+  const byGov = x => !gov || String(x.gov || '').trim() === gov;
+  let title = '', headers = [], rows = [], totals = '';
+  if (type === 'records-gov' || type === 'records-contract') {
+    let list = records.filter(byGov);
+    if (type === 'records-contract' && contract) list = list.filter(r => String(r.contract || '').trim() === contract);
+    title = type === 'records-gov'
+      ? 'كشف العاملات بمراكز دورات القراءات' + (gov ? ' — محافظة ' + gov : ' — كل المحافظات')
+      : 'كشف العاملات حسب نوع العقد' + (contract ? ' — ' + contract : '') + (gov ? ' — محافظة ' + gov : '');
+    headers = ['م', 'الاسم', 'الهوية', 'الجوال', 'المركز', 'الطالبات', 'المشرفة', 'العقد', 'المحافظة'];
+    rows = list.map((r, i) => [i + 1, r.name, r.idNo, r.phone, r.center, r.students, r.supervisor, r.contract, r.gov]);
+    totals = 'عدد العاملات: ' + list.length + ' • إجمالي الطالبات: ' + list.reduce((a, r) => a + num(r.students), 0);
+  } else if (type === 'teachers') {
+    const list = teachers.filter(byGov);
+    title = 'كشف مدرّسات دورات القراءات' + (gov ? ' — محافظة ' + gov : ' — كل المحافظات');
+    headers = ['م', 'الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'نوع الدورة', 'المشرفة', 'العقد'];
+    rows = list.map((t, i) => [i + 1, t.name, t.idNo, t.phone, t.center, t.gov, t.courseType, t.supervisor, t.contract]);
+    totals = 'عدد المدرّسات: ' + list.length;
+  } else if (type === 'course-students') {
+    let list = students.filter(byGov);
+    if (courseId) list = list.filter(x => x.courseId === courseId);
+    title = 'كشف طالبات ' + (courseId ? 'دورة «' + courseTitle(courseId) + '»' : 'الدورات') + (gov ? ' — محافظة ' + gov : '');
+    headers = ['م', 'الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'الدورة', 'مستوى الدورة', 'نسبة الحضور'];
+    rows = list.map((x, i) => [i + 1, x.name, x.idNo, x.phone, x.center, x.gov, courseTitle(x.courseId), x.level, x.attendancePct == null || x.attendancePct === '' ? '' : x.attendancePct + '%']);
+    totals = 'عدد الطالبات: ' + list.length;
+  } else { /* centers-gov */
+    let list = centerAgg().filter(c => c.center !== 'بدون مركز');
+    if (gov) list = list.filter(c => c.govs && c.govs[gov]);
+    list.sort((a, b) => b.students - a.students);
+    title = 'كشف مراكز دورات القراءات' + (gov ? ' — محافظة ' + gov : ' — كل المحافظات');
+    headers = ['م', 'المركز', 'المحافظة', 'العاملات', 'الطالبات', 'المشرفة'];
+    rows = list.map((c, i) => [i + 1, c.center, Object.keys(c.govs || {}).filter(Boolean).join('، '), c.staff, c.students, c.supervisor]);
+    totals = 'عدد المراكز: ' + list.length + ' • إجمالي الطالبات: ' + list.reduce((a, c) => a + num(c.students), 0);
+  }
+  return { title: title, headers: headers, rows: rows, totals: totals };
+}
+function officialReportHtml(rep) {
+  const logoHtml = (typeof genLogoHtml === 'function') ? genLogoHtml(64) : '';
+  return '<div class="p-head">' + logoHtml +
+    '<p>دولة فلسطين — وزارة الأوقاف والشؤون الدينية</p><h2>إدارة قسم القراءات</h2>' +
+    '<p><b>' + esc(rep.title) + '</b></p>' +
+    '<p>التاريخ: ' + todayStr() + ' • ' + esc(rep.totals) + '</p></div>' +
+    '<table><thead><tr>' + rep.headers.map(h => '<th>' + esc(h) + '</th>').join('') + '</tr></thead><tbody>' +
+    (rep.rows.length
+      ? rep.rows.map(r => '<tr>' + r.map(c => '<td>' + esc(c == null ? '' : c) + '</td>').join('') + '</tr>').join('')
+      : '<tr><td colspan="' + rep.headers.length + '" style="text-align:center">لا توجد بيانات مطابقة للفلاتر المختارة</td></tr>') +
+    '</tbody></table>' +
+    '<div class="p-foot"><span>' + esc(rep.totals) + '</span></div>' +
+    '<div style="display:flex; justify-content:space-between; align-items:flex-start; margin-top:26px">' +
+    '<div class="stamp-box">الختم</div>' +
+    '<div style="text-align:left"><div>رئيس قسم القراءات: منى الزهار</div>' +
+    '<div style="margin-top:34px">التوقيع: ....................</div></div></div>';
+}
+function renderReports() {
+  if (!$('repPreview')) return;
+  reportFilterOptions();
+  $('repPreview').innerHTML = officialReportHtml(buildOfficialReport());
+}
+function printOfficialReport() {
+  const rep = buildOfficialReport();
+  $('printArea').innerHTML = officialReportHtml(rep);
+  logActivity('طباعة كشف رسمي', rep.title);
+  if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
+}
+function wordOfficialReport() {
+  const rep = buildOfficialReport();
+  download('كشف-رسمي-' + todayStr() + '.doc',
+    '﻿' + genWordHtml({ title: rep.title, wordHtml: officialReportHtml(rep), noWordTitle: true }),
+    'application/msword;charset=utf-8');
+  logActivity('تنزيل كشف رسمي Word', rep.title);
+  toast('success', 'تم التنزيل ⬇️', rep.title);
+}
+
+/* ---------- 📈 المؤشرات الشهرية ---------- */
+function itemDateMs(x, fields) {
+  for (const f of fields) {
+    const v = x && x[f];
+    if (v == null || v === '') continue;
+    if (typeof v === 'number' && v > 0) return v;
+    if (v && typeof v.toDate === 'function') { const t = v.toDate().getTime(); if (t) return t; }
+    if (v && typeof v.seconds === 'number') return v.seconds * 1000;
+    const t = Date.parse(v);
+    if (!isNaN(t)) return t;
+  }
+  return 0;
+}
+function monthlyIndicatorsData(nowMs) {
+  const now = new Date(nowMs || Date.now());
+  const months = [];
+  for (let i = 5; i >= 0; i--) {
+    const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+    months.push({ key: d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'),
+      label: d.toLocaleDateString('ar-EG', { month: 'long', year: 'numeric' }) });
+  }
+  const idx = {}; months.forEach((m, i) => idx[m.key] = i);
+  const cats = [
+    { key: 'students', label: '🎓 طالبات جدد', list: students, fields: ['createdAt'] },
+    { key: 'teachers', label: '👩‍🏫 مدرّسات جدد', list: teachers, fields: ['createdAt'] },
+    { key: 'courses', label: '📚 دورات بدأت', list: courses, fields: ['startDate', 'createdAt'] },
+    { key: 'certificates', label: '🏆 شهادات صادرة', list: state.certificates || [], fields: ['date', 'issuedAt'] },
+    { key: 'registrations', label: '📥 طلبات تسجيل مقبولة',
+      list: (typeof registrations !== 'undefined' && Array.isArray(registrations)) ? registrations.filter(r => r.status === 'مقبولة') : [],
+      fields: ['createdAt'] }
+  ];
+  return { months: months, cats: cats.map(c => {
+    const counts = months.map(() => 0);
+    let unknown = 0;
+    (c.list || []).forEach(x => {
+      const t = itemDateMs(x, c.fields);
+      if (!t) { unknown++; return; }
+      const d = new Date(t);
+      const k = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+      if (k in idx) counts[idx[k]]++;
+    });
+    const last = counts[5], prev = counts[4];
+    const change = prev === 0 ? (last === 0 ? 0 : null) : Math.round((last - prev) / prev * 100);
+    return { key: c.key, label: c.label, counts: counts, unknown: unknown, change: change };
+  }) };
+}
+function renderMonthlyIndicators() {
+  const box = $('monthlyIndicators'); if (!box) return;
+  const data = monthlyIndicatorsData();
+  const maxAll = Math.max(1, ...data.cats.flatMap(c => c.counts));
+  const changeHtml = c => c.change == null
+    ? '<b style="color:var(--success)">جديد هذا الشهر</b>'
+    : '<b style="color:' + (c.change >= 0 ? 'var(--success)' : 'var(--danger)') + '">' +
+      (c.change > 0 ? '▲ +' : c.change < 0 ? '▼ ' : '') + c.change + '%</b>';
+  box.innerHTML =
+    data.cats.map(c =>
+      '<div style="margin-bottom:12px"><div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center">' +
+      '<b>' + c.label + '</b><span class="mut">هذا الشهر: ' + c.counts[5] + ' • الشهر الماضي: ' + c.counts[4] + '</span>' +
+      '<span style="margin-inline-start:auto">' + changeHtml(c) + '</span></div>' +
+      '<div style="display:flex; gap:6px; align-items:flex-end; height:64px; margin-top:6px">' +
+      c.counts.map((n, i) =>
+        '<div style="flex:1; text-align:center"><div class="mut" style="font-size:11px">' + n + '</div>' +
+        '<div style="height:' + Math.max(3, Math.round(n / maxAll * 40)) + 'px; border-radius:6px 6px 0 0; background:' +
+        (i === 5 ? 'var(--primary)' : 'var(--border)') + '"></div>' +
+        '<div class="mut" style="font-size:10.5px">' + esc(data.months[i].label.split(' ')[0]) + '</div></div>').join('') +
+      '</div></div>').join('') +
+    '<div class="tablebox"><table style="min-width:640px"><thead><tr><th>المؤشر</th>' +
+    data.months.map(m => '<th>' + esc(m.label) + '</th>').join('') + '<th>التغير الشهري</th></tr></thead><tbody>' +
+    data.cats.map(c => '<tr><td><b>' + c.label + '</b></td>' +
+      c.counts.map(n => '<td>' + n + '</td>').join('') + '<td>' + changeHtml(c) + '</td></tr>').join('') +
+    '</tbody></table></div>' +
+    '<p class="mut" style="margin:8px 0 0">تُحسب المؤشرات من تواريخ الإنشاء/البدء/الإصدار المتوفرة في البيانات؛ العناصر القديمة بلا تاريخ لا تدخل الشهور' +
+    (data.cats.some(c => c.unknown) ? ' (بلا تاريخ: ' + data.cats.filter(c => c.unknown).map(c => c.label.replace(/^\S+\s/, '') + ' ' + c.unknown).join('، ') + ')' : '') + '.</p>';
+}
+
+/* ---------- 📊 تصدير Excel مخصص ---------- */
+const EXPORT_DATASETS = {
+  records: { label: 'السجلات (العاملات)', rows: () => records, typeField: 'contract', typeLabel: 'نوع العقد',
+    cols: EXPORT_HEADERS.concat([['birthDate', 'تاريخ الميلاد'], ['qualification', 'المؤهل العلمي']]),
+    short: ['name', 'phone', 'center', 'students', 'supervisor', 'gov'] },
+  teachers: { label: 'المدرّسات', rows: () => teachers, typeField: 'contract', typeLabel: 'نوع العقد',
+    cols: [['name', 'الاسم'], ['idNo', 'الهوية'], ['phone', 'الجوال'], ['birthDate', 'تاريخ الميلاد'],
+      ['courseType', 'نوع الدورة'], ['courseStart', 'تاريخ بداية الدورة'], ['coursePlace', 'مكان انعقاد الدورة'],
+      ['lastCourse', 'آخر دورة حصلت عليها'], ['qualification', 'المؤهل العلمي'], ['contract', 'نوع العقد'],
+      ['studentsCount', 'عدد الطالبات'], ['courseSchedule', 'موعد الدورة'], ['mode', 'وجاهي / إلكتروني'],
+      ['gov', 'المحافظة'], ['region', 'المنطقة'], ['supervisor', 'اسم المشرفة'], ['center', 'المركز'],
+      ['dept', 'القسم'], ['notes', 'ملاحظات']],
+    short: ['name', 'phone', 'center', 'gov', 'courseType', 'supervisor'] },
+  students: { label: 'الطالبات', rows: () => students, typeField: 'level', typeLabel: 'مستوى الدورة',
+    cols: [['name', 'الاسم'], ['idNo', 'الهوية'], ['phone', 'الجوال'], ['center', 'المركز'], ['gov', 'المحافظة'],
+      ['_course', 'الدورة'], ['level', 'مستوى الدورة'], ['attendancePct', 'نسبة الحضور'],
+      ['progressNotes', 'ملاحظات المتابعة'], ['notes', 'ملاحظات']],
+    short: ['name', 'phone', 'center', 'gov', '_course'] },
+  courses: { label: 'الدورات', rows: () => courses, typeField: '_status', typeLabel: 'الحالة',
+    cols: [['title', 'العنوان'], ['center', 'المركز'], ['teacher', 'المدرّسة'], ['gov', 'المحافظة'], ['dept', 'القسم'],
+      ['startDate', 'تاريخ البدء'], ['endDate', 'تاريخ الانتهاء'], ['schedule', 'الموعد'], ['mode', 'النمط'],
+      ['_status', 'الحالة'], ['capacity', 'السعة'], ['_enrolled', 'المسجلات'], ['notes', 'ملاحظات']],
+    short: ['title', 'center', 'teacher', 'gov', '_status'] },
+  sanad: { label: 'السند والإجازات', rows: () => state.sanad || [], typeField: 'ijazaType', typeLabel: 'نوع الإجازة',
+    cols: [['name', 'اسم المجازة'], ['personType', 'الصفة'], ['riwaya', 'الرواية'], ['ijazaType', 'نوع الإجازة'],
+      ['sheikh', 'الشيخ/الشيخة المُجيز/ة'], ['date', 'تاريخ الإجازة'], ['gov', 'المحافظة'], ['center', 'المركز'],
+      ['sheikhSanad', 'سلسلة السند'], ['notes', 'ملاحظات']],
+    short: ['name', 'riwaya', 'ijazaType', 'sheikh', 'date', 'gov'] },
+  certificates: { label: 'الشهادات', rows: () => state.certificates || [], typeField: 'type', typeLabel: 'نوع الشهادة',
+    cols: [['serial', 'الرقم التسلسلي'], ['name', 'الاسم'], ['type', 'نوع الشهادة'], ['detail', 'التفاصيل'],
+      ['issuer', 'المُصدرة'], ['date', 'التاريخ'], ['issuedBy', 'من أصدرتها']],
+    short: ['serial', 'name', 'type', 'date'] }
+};
+function exportCellValue(row, key) {
+  if (key === '_course') return courseTitle(row.courseId);
+  if (key === '_status') return courseStatus(row);
+  if (key === '_enrolled') return students.filter(s => s.courseId === row.id).length;
+  if (key === 'ijazaType') return (typeof sanadTypeLabel === 'function') ? sanadTypeLabel(row.ijazaType) : (row.ijazaType || '');
+  const v = row[key];
+  return v == null ? '' : v;
+}
+function customExportRows(dsKey, gov, typeVal) {
+  const ds = EXPORT_DATASETS[dsKey];
+  return ds.rows().filter(r =>
+    (!gov || String(r.gov || '').trim() === gov) &&
+    (!typeVal || String(exportCellValue(r, ds.typeField) || '').trim() === typeVal));
+}
+function customExportAoa(dsKey, colKeys, gov, typeVal) {
+  const ds = EXPORT_DATASETS[dsKey];
+  const cols = ds.cols.filter(c => colKeys.includes(c[0]));
+  return [cols.map(c => c[1])].concat(
+    customExportRows(dsKey, gov, typeVal).map(r => cols.map(c => exportCellValue(r, c[0]))));
+}
+function openCustomExport() {
+  $('exportModal').classList.remove('hidden');
+  customExportDatasetChange();
+}
+function closeCustomExport() { $('exportModal').classList.add('hidden'); }
+function customExportDatasetChange() {
+  const dsKey = $('cxDataset').value;
+  const ds = EXPORT_DATASETS[dsKey];
+  const uniq = arr => Array.from(new Set(arr.map(x => String(x || '').trim()).filter(Boolean))).sort();
+  $('cxGov').innerHTML = '<option value="">كل المحافظات</option>' +
+    uniq(ds.rows().map(r => r.gov)).map(g => '<option>' + esc(g) + '</option>').join('');
+  $('cxTypeLabel').textContent = ds.typeLabel;
+  $('cxType').innerHTML = '<option value="">الكل</option>' +
+    uniq(ds.rows().map(r => exportCellValue(r, ds.typeField))).map(g => '<option>' + esc(g) + '</option>').join('');
+  $('cxCols').innerHTML = ds.cols.map(c =>
+    '<label style="display:flex; gap:7px; align-items:center; cursor:pointer; padding:6px 8px; border:1px solid var(--line); border-radius:9px">' +
+    '<input type="checkbox" class="cx-col" value="' + esc(c[0]) + '" checked style="width:auto"> ' + esc(c[1]) + '</label>').join('');
+  customExportCount();
+}
+function customExportPreset(kind) {
+  const ds = EXPORT_DATASETS[$('cxDataset').value];
+  document.querySelectorAll('.cx-col').forEach(cb => {
+    cb.checked = kind === 'full' ? true : ds.short.includes(cb.value);
+  });
+  customExportCount();
+}
+function customExportCount() {
+  const el = $('cxCount'); if (!el) return;
+  const n = customExportRows($('cxDataset').value, $('cxGov').value, $('cxType').value).length;
+  const cols = document.querySelectorAll('.cx-col:checked').length;
+  el.textContent = n + ' سجل • ' + cols + ' عمود';
+}
+function doCustomExport() {
+  if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة الإكسل غير متاحة (تحقق من الإنترنت)');
+  const dsKey = $('cxDataset').value;
+  const ds = EXPORT_DATASETS[dsKey];
+  const colKeys = Array.from(document.querySelectorAll('.cx-col:checked')).map(cb => cb.value);
+  if (!colKeys.length) return toast('warning', 'اختر عموداً', 'حدّدي عموداً واحداً على الأقل للتصدير');
+  const aoa = customExportAoa(dsKey, colKeys, $('cxGov').value, $('cxType').value);
+  const wb = XLSX.utils.book_new();
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sanitizeExportAoa(aoa)), ds.label.slice(0, 31));
+  XLSX.writeFile(wb, 'تصدير-مخصص-' + ds.label.replace(/[()]/g, '').trim().replace(/\s+/g, '-') + '-' + todayStr() + '.xlsx');
+  logActivity('تصدير Excel مخصص', ds.label + ' — ' + (aoa.length - 1) + ' سجل، ' + colKeys.length + ' عمود');
+  toast('success', 'تم التصدير 📊', ds.label + ': ' + (aoa.length - 1) + ' سجل');
+  closeCustomExport();
+}
+
+/* ---------- 💾 نسخة احتياطية إضافية بجانب قاعدة البيانات ---------- */
+function extraBackupFileName() { return 'نسخة-احتياطية-إضافية-قسم-القراءات-' + todayStr() + '.json'; }
+function markExtraBackupDone() {
+  try { localStorage.setItem('daquran_extra_backup_at', String(Date.now())); } catch (e) {}
+  renderExtraBackup();
+}
+function extraBackupDownload() {
+  download(extraBackupFileName(), JSON.stringify(buildBackupData(), null, 1), 'application/json');
+  markExtraBackupDone();
+  logActivity('نسخة احتياطية إضافية', 'تنزيل خارجي');
+  toast('success', 'تم تنزيل النسخة الإضافية 💾', 'احفظيها عندك أو ارفعيها على Drive');
+}
+async function extraBackupShare() {
+  const name = extraBackupFileName();
+  const content = JSON.stringify(buildBackupData(), null, 1);
+  try {
+    const file = new File([content], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      await navigator.share({ files: [file], title: 'نسخة احتياطية — قسم القراءات' });
+      markExtraBackupDone();
+      logActivity('نسخة احتياطية إضافية', 'مشاركة خارجية');
+      toast('success', 'تمت المشاركة 💾', 'النسخة الإضافية صارت خارج المنصة');
+      return;
+    }
+    throw new Error('share-unavailable');
+  } catch (e) {
+    if (e && e.name === 'AbortError') return; /* ألغت المشاركة بنفسها */
+    download(name, content, 'application/json');
+    markExtraBackupDone();
+    logActivity('نسخة احتياطية إضافية', 'تنزيل (المشاركة غير متاحة)');
+    toast('info', 'المشاركة غير متاحة هنا', 'نزّلنا النسخة بدلاً من ذلك — ارفعيها على Drive أو أرسليها واتساب');
+  }
+}
+function extraBackupStatus(nowMs) {
+  let at = 0;
+  try { at = Number(localStorage.getItem('daquran_extra_backup_at')) || 0; } catch (e) {}
+  if (!at) return { at: 0, days: null, warn: true };
+  const days = Math.floor(((nowMs || Date.now()) - at) / 86400000);
+  return { at: at, days: days, warn: days >= 7 };
+}
+function renderExtraBackup() {
+  const st = extraBackupStatus();
+  const html = !st.at
+    ? '<div style="padding:10px 12px; border-radius:10px; background:rgba(255,199,0,.14); border:1px solid var(--warning)">⚠️ <b>لم تُؤخذ نسخة إضافية بعد</b> على هذا الجهاز — خذي واحدة الآن واحفظيها خارج المنصة.</div>'
+    : st.warn
+      ? '<div style="padding:10px 12px; border-radius:10px; background:rgba(255,199,0,.14); border:1px solid var(--warning)">⚠️ <b>لم تُؤخذ نسخة إضافية منذ ' + st.days + ' يوم</b> (آخر نسخة: ' + new Date(st.at).toLocaleDateString('ar-EG') + ') — يُنصح بنسخة جديدة.</div>'
+      : '<div style="padding:10px 12px; border-radius:10px; background:rgba(80,205,137,.13); border:1px solid var(--success)">✅ آخر نسخة إضافية: <b>' + new Date(st.at).toLocaleDateString('ar-EG') + '</b>' + (st.days === 0 ? ' (اليوم)' : ' (منذ ' + st.days + ' يوم)') + '</div>';
+  ['extraBackupInfo', 'extraBackupInfoSettings'].forEach(id => { const el = $(id); if (el) el.innerHTML = html; });
 }
 
 /* =====================================================================
@@ -6217,7 +6628,10 @@ const GEN_WORD_CSS = 'body{font-family:Cairo,Tahoma,sans-serif;direction:rtl;tex
   '.cert .c-occ{font-weight:bold}.cert .c-foot{margin-top:34px}' +
   '.cert-verify{margin-top:18px;text-align:center;color:#555;font-size:12px}.cert-verify img.cert-qr{width:96px;height:96px;object-fit:contain}.cert-serial{font-weight:bold;color:#8a6d1a}' +
   '.poster .p-top{background:#009EF7;color:#fff;text-align:center;padding:24px}.poster .p-top h2{color:#fff}' +
-  '.poster .p-details div{background:#F5F8FA;padding:8px 12px;margin:6px 0}';
+  '.poster .p-details div{background:#F5F8FA;padding:8px 12px;margin:6px 0}' +
+  'table{border-collapse:collapse;width:100%;font-size:12px}th{background:#F5F8FA;border:1px solid #999;padding:6px}td{border:1px solid #999;padding:6px}' +
+  '.p-head{text-align:center;border-bottom:3px double #181C32;padding-bottom:10px;margin-bottom:14px}.p-head img{width:64px;height:64px;object-fit:contain}' +
+  '.p-foot{margin-top:14px;font-size:13px}.stamp-box{width:130px;height:86px;border:2px dashed #999;border-radius:10px;text-align:center;color:#888;padding-top:30px}';
 function genWordHtml(data) {
   return '<html xmlns:o="urn:schemas-microsoft-com:office:office" xmlns:w="urn:schemas-microsoft-com:office:word" dir="rtl" lang="ar">' +
     '<head><meta charset="utf-8"><title>' + esc(data.title) + '</title><style>' + GEN_WORD_CSS + '</style></head>' +
