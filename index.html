@@ -2694,6 +2694,17 @@ async function changePassword() {
 }
 /* ---------- Fingerprint (WebAuthn): فتح محلي + قفل سحابي على نفس الجهاز ---------- */
 function webauthnSupported() { return !!(window.PublicKeyCredential && navigator.credentials && navigator.credentials.create); }
+/* iPhone/iPad: نفس WebAuthn يعمل ببصمة الوجه Face ID (وأجهزة أبل الأقدم ببصمة الإصبع) */
+function isAppleDevice() { return /iPhone|iPad|iPod/.test(navigator.userAgent || '') || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1); }
+function bioLabel() { return isAppleDevice() ? 'بصمة الوجه (Face ID)' : 'البصمة'; }
+async function platformBioAvailable() {
+  if (!webauthnSupported()) return false;
+  try {
+    if (PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable)
+      return await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+  } catch (e) {}
+  return true;
+}
 function bufToB64(buf) { return btoa(String.fromCharCode.apply(null, Array.from(new Uint8Array(buf)))); }
 function b64ToBuf(b64) {
   const bin = atob(b64); const arr = new Uint8Array(bin.length);
@@ -2754,6 +2765,7 @@ function showLockScreen(name, uid) {
   $('appView').classList.add('hidden');
   $('lockView').classList.remove('hidden');
   document.documentElement.classList.add('instant-session', 'instant-lock');
+  const lb = $('lockFpBtn'); if (lb) lb.textContent = '🔓 فتح بـ' + bioLabel();
   setTimeout(() => unlockWithFingerprint(true), 350); // طلب البصمة تلقائياً مرة واحدة
 }
 function hideLockScreen() {
@@ -2772,7 +2784,7 @@ async function unlockWithFingerprint(auto) {
     const assertion = await navigator.credentials.get({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
-        allowCredentials: [{ type: 'public-key', id: b64ToBuf(credId) }],
+        allowCredentials: [{ type: 'public-key', id: b64ToBuf(credId), transports: ['internal'] }],
         userVerification: 'required',
         timeout: 60000
       }
@@ -2819,12 +2831,12 @@ function refreshWebauthnUI() {
   const hint = $('webauthnHint');
   if (hint) {
     if (!webauthnSupported()) hint.textContent = 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة.';
-    else hint.textContent = enrolled ? '✔️ البصمة مفعّلة لحسابك على هذا الجهاز.' : '';
+    else hint.textContent = enrolled ? '✔️ ' + bioLabel() + ' مفعّلة لحسابك على هذا الجهاز.' : (isAppleDevice() ? 'على الآيفون تعمل ببصمة الوجه Face ID.' : '');
   }
   const btn = $('webauthnBtn');
   if (btn) {
     btn.disabled = !webauthnSupported();
-    btn.textContent = enrolled ? '🔐 إعادة تفعيل البصمة على هذا الجهاز' : '🔐 تفعيل الدخول بالبصمة على هذا الجهاز';
+    btn.textContent = enrolled ? '🔐 إعادة تفعيل ' + bioLabel() + ' على هذا الجهاز' : '🔐 تفعيل الدخول بـ' + bioLabel() + ' على هذا الجهاز';
   }
   const lockBtn = $('lockNowBtn');
   if (lockBtn) lockBtn.classList.toggle('hidden', !enrolled || !webauthnSupported());
@@ -2843,6 +2855,8 @@ async function enableFingerprint() {
           : { id: new TextEncoder().encode(s.username), name: s.username, displayName: s.username },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
         authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        attestation: 'none',
+        hints: ['client-device'],
         timeout: 60000
       }
     });
@@ -2855,10 +2869,10 @@ async function enableFingerprint() {
       localStorage.setItem('daquran_webauthn_' + s.username, bufToB64(cred.rawId));
       localStorage.setItem('daquran_webauthn_last', s.username);
     }
-    toast('success', 'تم ✔️', 'تم تفعيل البصمة على هذا الجهاز — زر «قفل بالبصمة الآن» وتسجيل الخروج يقفلان بها');
+    toast('success', 'تم ✔️', 'تم تفعيل ' + bioLabel() + ' على هذا الجهاز — زر القفل الآن وتسجيل الخروج يقفلان بها');
     refreshWebauthnUI();
   } catch (e) {
-    const reason = e && e.name === 'NotAllowedError' ? 'تم إلغاء العملية أو انتهت مهلتها — حاولي مجدداً وضعي إصبعك على مستشعر البصمة'
+    const reason = e && e.name === 'NotAllowedError' ? 'تم إلغاء العملية أو انتهت مهلتها — حاولي مجدداً' + (isAppleDevice() ? ' وانظري إلى الآيفون لتفعيل Face ID' : ' وضعي إصبعك على مستشعر البصمة')
       : e && e.name === 'InvalidStateError' ? 'البصمة مسجلة أصلاً لهذا الحساب على هذا الجهاز'
       : e && e.name === 'SecurityError' ? 'البصمة تحتاج اتصالاً آمناً (HTTPS) ونفس دومين المنصة'
       : e && e.name === 'NotSupportedError' ? 'هذا الجهاز/المتصفح لا يدعم بصمة المنصة'
@@ -2877,7 +2891,7 @@ async function loginWithFingerprint() {
     const assertion = await navigator.credentials.get({
       publicKey: {
         challenge: crypto.getRandomValues(new Uint8Array(32)),
-        allowCredentials: [{ type: 'public-key', id: b64ToBuf(credId) }],
+        allowCredentials: [{ type: 'public-key', id: b64ToBuf(credId), transports: ['internal'] }],
         userVerification: 'required',
         timeout: 60000
       }
