@@ -7043,7 +7043,7 @@ const Cloud = {
       this.app = firebase.initializeApp(this.cfg());
       this.auth = firebase.auth();
       this.db = firebase.firestore();
-      try { this.db.settings({ experimentalForceLongPolling: true }); } catch (e) {} // شبكات ضعيفة/مقيدة: اتصال ثابت بدل التعليق
+      try { this.db.settings({ experimentalAutoDetectLongPolling: true }); } catch (e) {} // شبكات ضعيفة/مقيدة: اتصال ثابت بدل التعليق
       this.enabled = true;
       try { await this.auth.setPersistence(firebase.auth.Auth.Persistence.LOCAL); } catch (e) {}
       this.auth.onAuthStateChanged(user => {
@@ -7399,6 +7399,14 @@ async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا مزامنة', 'الاتصال السحابي غير مفعّل على هذا الجهاز — سجّلي الدخول بحساب المنصة');
   const _s = session();
   if (_s && _s.role !== 'admin' && _s.role !== 'editor') return toast('error', 'لا مزامنة', 'هذا الحساب (' + _s.role + ') لا يملك صلاحية رفع البيانات — لازم حساب مديرة/محررة');
+  try {
+    await Promise.race([
+      Cloud.db.collection('daquran').doc('ping').set({ at: Date.now() }),
+      new Promise((_, rej) => setTimeout(() => rej(new Error('فحص الاتصال بقاعدة البيانات علّق (10 ثوانٍ)')), 10000))
+    ]);
+  } catch (e) {
+    return toast('error', 'فحص الاتصال فشل ❌', 'السبب: ' + ((e && (e.code || e.message)) || 'غير معروف') + ' — ابعث صورة لهذه الرسالة');
+  }
   let okSanad = await Cloud.pushSanadNow();
   if (!okSanad) okSanad = await Cloud.pushSanadNow();
   let ok = await Cloud.pushNow();
