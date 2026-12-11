@@ -7335,7 +7335,14 @@ const Cloud = {
     const ts = Date.now();
     this._ownPushAt = ts;
     try {
-      await this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: ts });
+      const payload = { records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: ts };
+      const sizeKb = Math.round(JSON.stringify(payload).length / 1024);
+      this._lastSizeKb = sizeKb;
+      if (sizeKb > 1000) { this._lastError = 'حجم البيانات ' + sizeKb + 'KB يتجاوز حد قاعدة البيانات (1024KB)'; return false; }
+      await Promise.race([
+        this.db.collection('daquran').doc('main').set(payload),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('انتهت مهلة الرفع (15 ثانية) — الحجم ' + sizeKb + 'KB')), 15000))
+      ]);
       try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {}
       return true;
     } catch (e) { console.warn('cloud push failed', e); this._lastError = (e && (e.code || e.message)) || 'unknown'; return false; }
