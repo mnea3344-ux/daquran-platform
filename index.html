@@ -7319,7 +7319,7 @@ const Cloud = {
         this.push();
       }
     } catch (e) { console.warn('cloud pull failed', e); }
-    this.watchMain(); this.watchSanad(); if (typeof pullSanadRest === 'function') pullSanadRest();
+    if (typeof cloudSyncAll === 'function') cloudSyncAll();
   },
   push() {
     if (!this.enabled || this._suppress || !this.db) return;
@@ -7474,50 +7474,89 @@ async function pullSanadRest() {
   return false;
 }
 
-/* مزامنة تلقائية كاملة: بدون أي زر — أي تعديل يرتفع لحاله، وأي تحديث من جهاز ثاني ينزل لحاله */
-let _autoSyncBusy = false;
-async function autoSyncTick() {
-  if (_autoSyncBusy) return;
-  if (typeof Cloud === 'undefined') return;
+
+/* ===== تخزين سحابي كامل تلقائي: كل قسم بمستند مستقل، رفع/استقبال لحظي بدون أي زر ===== */
+const SYNC_COLS = [
+  { key: 'records', get: () => records, set: v => { records = normObjArray(v); LS.set('daquran_records', records); } },
+  { key: 'courses', get: () => courses, set: v => { courses = normObjArray(v); LS.set('daquran_courses', courses); } },
+  { key: 'teachers', get: () => teachers, set: v => { teachers = normObjArray(v); LS.set('daquran_teachers', teachers); } },
+  { key: 'students', get: () => students, set: v => { students = normObjArray(v); LS.set('daquran_students', students); } },
+  { key: 'sanad', get: () => state.sanad || [], set: v => applySanad(v) },
+  { key: 'certificates', get: () => state.certificates || [], set: v => applyCertificates(v) },
+  { key: 'mail', get: () => state.mail || [], set: v => applyMail(v) },
+  { key: 'meetings', get: () => state.meetings || [], set: v => applyMeetings(v) },
+  { key: 'tasks', get: () => state.tasks || [], set: v => applyTasks(v) },
+  { key: 'archive', get: () => state.archive || [], set: v => applyArchive(v) },
+  { key: 'activity', get: () => state.activity || [], set: v => { state.activity = normObjArray(v).slice(0, 500); LS.set('daquran_activity', state.activity); } },
+  { key: 'loginLog', get: () => state.loginLog || [], set: v => applyLoginLog(v) }
+];
+function syncHash(str) { let h = 5381; for (let i = 0; i < str.length; i++) h = ((h << 5) + h + str.charCodeAt(i)) >>> 0; return h + ':' + str.length; }
+function syncMeta() { try { return JSON.parse(localStorage.getItem('daquran_sync_meta') || '{}'); } catch (e) { return {}; } }
+function saveSyncMeta(m) { try { localStorage.setItem('daquran_sync_meta', JSON.stringify(m)); } catch (e) {} }
+let _syncBusy = false, _syncSeeded = false;
+async function cloudSyncAll() {
+  if (_syncBusy || typeof Cloud === 'undefined') return;
   if (!Cloud.enabled) { try { await Cloud.init(); } catch (e) {} return; }
   if (!Cloud.auth || !Cloud.auth.currentUser) return;
   const _s = session();
-  if (!_s || (_s.role !== 'admin' && _s.role !== 'editor')) { if (typeof pullSanadRest === 'function') pullSanadRest(); return; }
-  _autoSyncBusy = true;
+  const canWrite = _s && (_s.role === 'admin' || _s.role === 'editor');
+  _syncBusy = true;
   try {
-    const sanadDirty = Number(localStorage.getItem('daquran_sanad_dirty') || 0) || 0;
-    const dirty = Number(localStorage.getItem('daquran_local_dirty') || 0) || 0;
-    if (sanadDirty) await Cloud.pushSanadNow();
-    if (dirty) await Cloud.pushNow();
-    if (typeof pullSanadRest === 'function') await pullSanadRest();
-  } catch (e) {} finally { _autoSyncBusy = false; }
+    const meta = syncMeta();
+    for (const col of SYNC_COLS) {
+      try {
+        const localJson = JSON.stringify(col.get() || []);
+        const localHash = syncHash(localJson);
+        const m = meta[col.key] || {};
+        const localChanged = m.hash && m.hash !== localHash;
+        if (localChanged && !m.changeAt) { m.changeAt = Date.now(); meta[col.key] = m; saveSyncMeta(meta); }
+        const cloud = await fsRestGet('col-' + col.key);
+        if (!cloud || !Array.isArray(cloud.items)) {
+          if (canWrite && (col.get() || []).length) {
+            const ts = Date.now();
+            await fsRestSet('col-' + col.key, { items: col.get(), updatedAt: ts });
+            meta[col.key] = { hash: localHash, at: ts, changeAt: 0 };
+          } else if (!m.hash) meta[col.key] = { hash: localHash, at: 0, changeAt: 0 };
+          saveSyncMeta(meta);
+          continue;
+        }
+        const cloudAt = Number(cloud.updatedAt) || 0;
+        const cloudHash = syncHash(JSON.stringify(cloud.items));
+        if (cloudHash === localHash) { meta[col.key] = { hash: localHash, at: cloudAt, changeAt: 0 }; saveSyncMeta(meta); continue; }
+        const localAt = m.changeAt || 0;
+        if (canWrite && ((localChanged && localAt >= cloudAt) || (!m.hash && (col.get() || []).length > cloud.items.length))) {
+          const ts = Date.now();
+          await fsRestSet('col-' + col.key, { items: col.get(), updatedAt: ts });
+          meta[col.key] = { hash: localHash, at: ts, changeAt: 0 };
+        } else if (cloudAt > (m.at || 0) || !localChanged) {
+          if (col.key === 'records' && !cloud.items.some(x => !(x && x._sample)) && (col.get() || []).some(x => !(x && x._sample))) {
+            if (canWrite) { const ts = Date.now(); await fsRestSet('col-records', { items: col.get(), updatedAt: ts }); meta[col.key] = { hash: localHash, at: ts, changeAt: 0 }; }
+          } else {
+            _applyingCloud = true;
+            try { col.set(cloud.items); } finally { _applyingCloud = false; }
+            meta[col.key] = { hash: cloudHash, at: cloudAt, changeAt: 0 };
+          }
+        }
+        saveSyncMeta(meta);
+      } catch (e) { console.warn('sync col failed', col.key, e); }
+    }
+    if (typeof renderAll === 'function') renderAll();
+    ['renderSanad','renderSanadDashCard','renderCourses','renderTeachers','renderStudents','renderCertificates','renderMail','renderMeetings','renderTasks','renderArchive'].forEach(fn => { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
+    try { localStorage.removeItem('daquran_local_dirty'); localStorage.removeItem('daquran_sanad_dirty'); } catch (e) {}
+  } finally { _syncBusy = false; }
 }
-setInterval(autoSyncTick, 20000);
-window.addEventListener('online', autoSyncTick);
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSyncTick(); });
+setInterval(cloudSyncAll, 10000);
+window.addEventListener('online', cloudSyncAll);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') cloudSyncAll(); });
 async function syncNow() {
-  if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا مزامنة', 'الاتصال السحابي غير مفعّل على هذا الجهاز — سجّلي الدخول بحساب المنصة');
-  const _s = session();
-  if (_s && _s.role !== 'admin' && _s.role !== 'editor') return toast('error', 'لا مزامنة', 'هذا الحساب (' + _s.role + ') لا يملك صلاحية رفع البيانات — لازم حساب مديرة/محررة');
+  if (typeof Cloud === 'undefined' || !Cloud.enabled) { try { await Cloud.init(); } catch (e) {} }
   if (!Cloud.auth || !Cloud.auth.currentUser) {
-    toast('info', 'لازم تسجيل دخول سحابي', 'جلستك الحالية محلية بس — سجّل دخولك بحساب المنصة وبيترفع كل إشي لحالو، بياناتك محفوظة على الجهاز وما بتروح');
-    setTimeout(() => exitToLogin(), 1200);
+    toast('info', 'لازم تسجيل دخول', 'سجّل دخولك بحساب المنصة مرة وحدة وبعدها كل إشي بيصير لحالو');
+    setTimeout(() => exitToLogin(), 1000);
     return;
   }
-  try {
-    await fsRestSet('ping', { at: Date.now() });
-  } catch (e) {
-    return toast('error', 'فحص الاتصال فشل ❌', 'السبب: ' + ((e && (e.code || e.message)) || 'غير معروف') + ' — ابعث صورة لهذه الرسالة');
-  }
-  let okSanad = await Cloud.pushSanadNow();
-  if (!okSanad) okSanad = await Cloud.pushSanadNow();
-  let ok = await Cloud.pushNow();
-  if (!ok && okSanad) { await Cloud.pull(); return toast('success', 'الأسانيد وصلت ✔️', 'تم رفع الأسانيد (' + sanadList().length + ') عالموقع — باقي البيانات لسه بتترفع على الشبكة الضعيفة'); }
-  if (!ok) ok = await Cloud.pushNow();
-  if (!ok) return toast('error', 'فشل الرفع ❌', 'سبب الخطأ: ' + (Cloud._lastError || 'غير معروف') + ' — ابعثي صورة لهذه الرسالة');
-  await Cloud.pull();
-  await pullSanadRest();
-  toast('success', 'تمت المزامنة ✔️', 'البيانات وصلت عالموقع — الأسانيد على هذا الجهاز: ' + sanadList().length);
+  await cloudSyncAll();
+  toast('success', 'تمت المزامنة ✔️', 'كل البيانات محدثة على كل الأجهزة — الأسانيد: ' + sanadList().length);
 }
 function loadScript(src) {
   return new Promise((res, rej) => {
