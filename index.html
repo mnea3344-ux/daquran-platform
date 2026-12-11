@@ -7319,7 +7319,7 @@ const Cloud = {
         this.push();
       }
     } catch (e) { console.warn('cloud pull failed', e); }
-    this.watchMain(); this.watchSanad();
+    this.watchMain(); this.watchSanad(); if (typeof pullSanadRest === 'function') pullSanadRest();
   },
   push() {
     if (!this.enabled || this._suppress || !this.db) return;
@@ -7424,6 +7424,52 @@ async function fsRestSet(docId, payload) {
     return true;
   } finally { clearTimeout(timer); }
 }
+
+function fsRestParse(v) {
+  if (!v || typeof v !== 'object') return null;
+  if ('nullValue' in v) return null;
+  if ('booleanValue' in v) return v.booleanValue;
+  if ('integerValue' in v) return Number(v.integerValue);
+  if ('doubleValue' in v) return Number(v.doubleValue);
+  if ('stringValue' in v) return v.stringValue;
+  if ('timestampValue' in v) return v.timestampValue;
+  if ('arrayValue' in v) return ((v.arrayValue && v.arrayValue.values) || []).map(fsRestParse);
+  if ('mapValue' in v) { const o = {}; const f = (v.mapValue && v.mapValue.fields) || {}; Object.keys(f).forEach(k => { o[k] = fsRestParse(f[k]); }); return o; }
+  return null;
+}
+async function fsRestGet(docId) {
+  const user = Cloud.auth && Cloud.auth.currentUser;
+  if (!user) return null;
+  const token = await user.getIdToken();
+  const cfg = Cloud.cfg();
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), 20000);
+  try {
+    const res = await fetch('https://firestore.googleapis.com/v1/projects/' + cfg.projectId + '/databases/(default)/documents/daquran/' + docId, {
+      headers: { 'Authorization': 'Bearer ' + token }, signal: ctl.signal
+    });
+    if (!res.ok) return null;
+    const j = await res.json();
+    const out = {};
+    Object.keys(j.fields || {}).forEach(k => { out[k] = fsRestParse(j.fields[k]); });
+    return out;
+  } catch (e) { return null; } finally { clearTimeout(timer); }
+}
+async function pullSanadRest() {
+  const d = await fsRestGet('sanad');
+  if (!d || !Array.isArray(d.items)) return false;
+  const cloudAt = Number(d.updatedAt) || 0;
+  const dirty = Number(localStorage.getItem('daquran_sanad_dirty') || 0) || 0;
+  if (dirty && state.sanad.length > d.items.length) return false;
+  if (cloudAt && d.items.length !== state.sanad.length || cloudAt > (Number(localStorage.getItem('daquran_sanad_synced_at') || 0) || 0)) {
+    applySanad(d.items);
+    try { localStorage.setItem('daquran_sanad_synced_at', String(cloudAt)); localStorage.removeItem('daquran_sanad_dirty'); } catch (e) {}
+    if (typeof renderSanad === 'function') renderSanad();
+    if (typeof renderSanadDashCard === 'function') renderSanadDashCard();
+    return true;
+  }
+  return false;
+}
 async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا مزامنة', 'الاتصال السحابي غير مفعّل على هذا الجهاز — سجّلي الدخول بحساب المنصة');
   const _s = session();
@@ -7440,6 +7486,7 @@ async function syncNow() {
   if (!ok) ok = await Cloud.pushNow();
   if (!ok) return toast('error', 'فشل الرفع ❌', 'سبب الخطأ: ' + (Cloud._lastError || 'غير معروف') + ' — ابعثي صورة لهذه الرسالة');
   await Cloud.pull();
+  await pullSanadRest();
   toast('success', 'تمت المزامنة ✔️', 'البيانات وصلت عالموقع — الأسانيد على هذا الجهاز: ' + sanadList().length);
 }
 function loadScript(src) {
