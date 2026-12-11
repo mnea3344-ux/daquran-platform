@@ -7473,6 +7473,28 @@ async function pullSanadRest() {
   }
   return false;
 }
+
+/* مزامنة تلقائية كاملة: بدون أي زر — أي تعديل يرتفع لحاله، وأي تحديث من جهاز ثاني ينزل لحاله */
+let _autoSyncBusy = false;
+async function autoSyncTick() {
+  if (_autoSyncBusy) return;
+  if (typeof Cloud === 'undefined') return;
+  if (!Cloud.enabled) { try { await Cloud.init(); } catch (e) {} return; }
+  if (!Cloud.auth || !Cloud.auth.currentUser) return;
+  const _s = session();
+  if (!_s || (_s.role !== 'admin' && _s.role !== 'editor')) { if (typeof pullSanadRest === 'function') pullSanadRest(); return; }
+  _autoSyncBusy = true;
+  try {
+    const sanadDirty = Number(localStorage.getItem('daquran_sanad_dirty') || 0) || 0;
+    const dirty = Number(localStorage.getItem('daquran_local_dirty') || 0) || 0;
+    if (sanadDirty) await Cloud.pushSanadNow();
+    if (dirty) await Cloud.pushNow();
+    if (typeof pullSanadRest === 'function') await pullSanadRest();
+  } catch (e) {} finally { _autoSyncBusy = false; }
+}
+setInterval(autoSyncTick, 20000);
+window.addEventListener('online', autoSyncTick);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') autoSyncTick(); });
 async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا مزامنة', 'الاتصال السحابي غير مفعّل على هذا الجهاز — سجّلي الدخول بحساب المنصة');
   const _s = session();
