@@ -7457,10 +7457,13 @@ async function fsRestGet(docId) {
 }
 async function pullSanadRest() {
   const d = await fsRestGet('sanad');
-  if (!d || !Array.isArray(d.items)) return false;
+  if (!d || !Array.isArray(d.items)) {
+    if (state.sanad.length && Cloud.auth && Cloud.auth.currentUser) return await Cloud.pushSanadNow();
+    return false;
+  }
   const cloudAt = Number(d.updatedAt) || 0;
   const dirty = Number(localStorage.getItem('daquran_sanad_dirty') || 0) || 0;
-  if (dirty && state.sanad.length > d.items.length) return false;
+  if (dirty && state.sanad.length > d.items.length) { return await Cloud.pushSanadNow(); }
   if (cloudAt && d.items.length !== state.sanad.length || cloudAt > (Number(localStorage.getItem('daquran_sanad_synced_at') || 0) || 0)) {
     applySanad(d.items);
     try { localStorage.setItem('daquran_sanad_synced_at', String(cloudAt)); localStorage.removeItem('daquran_sanad_dirty'); } catch (e) {}
@@ -7474,6 +7477,11 @@ async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا مزامنة', 'الاتصال السحابي غير مفعّل على هذا الجهاز — سجّلي الدخول بحساب المنصة');
   const _s = session();
   if (_s && _s.role !== 'admin' && _s.role !== 'editor') return toast('error', 'لا مزامنة', 'هذا الحساب (' + _s.role + ') لا يملك صلاحية رفع البيانات — لازم حساب مديرة/محررة');
+  if (!Cloud.auth || !Cloud.auth.currentUser) {
+    toast('info', 'لازم تسجيل دخول سحابي', 'جلستك الحالية محلية بس — سجّل دخولك بحساب المنصة وبيترفع كل إشي لحالو، بياناتك محفوظة على الجهاز وما بتروح');
+    setTimeout(() => exitToLogin(), 1200);
+    return;
+  }
   try {
     await fsRestSet('ping', { at: Date.now() });
   } catch (e) {
