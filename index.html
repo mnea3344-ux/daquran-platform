@@ -5863,7 +5863,10 @@ async function saveSanadImport() {
   logActivity('استيراد أسانيد (' + recs.length + ')', recs.map(r => r.name).join('، ').slice(0, 200));
   closeSanadImport();
   if (typeof renderSanad === 'function') renderSanad();
-  toast('success', 'تم ✔️', 'تم حفظ ' + recs.length + ' إجازة في قسم السند');
+  const synced = (typeof Cloud !== 'undefined' && Cloud.enabled) ? await Cloud.pushNow() : false;
+  toast(synced ? 'success' : 'info', synced ? 'وصلت عالموقع ✔️' : 'تم الحفظ على الجهاز',
+    synced ? ('تم حفظ ' + recs.length + ' إجازة ورفعها فوراً — بتظهر على أي جهاز ثاني بدون انتظار')
+           : ('تم حفظ ' + recs.length + ' إجازة على هذا الجهاز؛ الرفع السحابي لم يكتمل — تحققي من الإنترنت وافتحي المنصة من جديد'));
   const go = await confirmDialog({
     title: 'تم حفظ ' + recs.length + ' إجازة ✔️',
     text: 'هل تريدين فتح قسم «السند والإجازات» لمراجعتها؟',
@@ -7246,61 +7249,97 @@ const Cloud = {
     if (cloudAt < localAt) return 'push';           // المحلي أحدث (تعديلات لم تُرفع)
     return cloudCount !== localCount ? 'push' : 'none'; // نفس الوقت: اختلاف الحجم فقط يُرفع
   },
+  applyCloud(d, cloudAt) {
+    const cloudRecs = Array.isArray(d.records) ? d.records : [];
+
+    const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
+    this._suppress = true; _applyingCloud = true;
+    try {
+      records = cloudRecs; LS.set('daquran_records', records);
+      if (Array.isArray(d.courses)) { courses = d.courses; saveCourses(); }
+      if (Array.isArray(d.teachers)) { teachers = d.teachers; saveTeachers(); }
+      if (Array.isArray(d.students)) { students = d.students; saveStudents(); }
+      if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
+      if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
+      if (Array.isArray(d.sanad)) applySanad(d.sanad);
+      if (Array.isArray(d.certificates)) applyCertificates(d.certificates);
+      if (Array.isArray(d.mail)) applyMail(d.mail);
+      if (Array.isArray(d.meetings)) applyMeetings(d.meetings);
+      if (Array.isArray(d.tasks)) applyTasks(d.tasks);
+      if (Array.isArray(d.archive)) applyArchive(d.archive);
+      records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students); sanitizeAllIds();
+    } finally { this._suppress = false; _applyingCloud = false; }
+    syncPersonIndex('مشرفة', oldRecords, records);
+    syncPersonIndex('مدرّسة', oldTeachers, teachers);
+    syncPersonIndex('طالبة', oldStudents, students);
+    try { localStorage.setItem('daquran_synced_at', String(cloudAt)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {}
+    if (typeof renderAll === 'function') renderAll();
+    ['renderSanad','renderSanadDashCard','renderCourses','renderTeachers','renderStudents','renderCertificates','renderMail','renderMeetings','renderTasks','renderArchive'].forEach(fn => { try { if (typeof window[fn] === 'function') window[fn](); } catch (e) {} });
+  },
+  _mainUnsub: null, _ownPushAt: 0,
+  watchMain() {
+    if (!this.db || this._mainUnsub) return;
+    try {
+      this._mainUnsub = this.db.collection('daquran').doc('main').onSnapshot(doc => {
+        if (!doc.exists || this._suppress) return;
+        const d = doc.data() || {};
+        let cloudAt = Number(d.updatedAt) || 0;
+        if (!cloudAt && d.updatedAt) cloudAt = Date.parse(d.updatedAt) || 0;
+        if (!cloudAt || cloudAt === this._ownPushAt) return;
+        const dirty = Number(localStorage.getItem('daquran_local_dirty') || 0) || 0;
+        if (cloudAt > localSyncStamp() || (cloudAt > dirty && cloudAt > (Number(localStorage.getItem('daquran_synced_at') || 0) || 0))) {
+          if (!(Array.isArray(d.records) && d.records.some(x => !(x && x._sample)))) return;
+          this.applyCloud(d, cloudAt);
+        }
+      }, e => console.warn('main watch failed', e));
+    } catch (e) { console.warn('watchMain failed', e); }
+  },
   async pull() {
     try {
       const doc = await this.db.collection('daquran').doc('main').get();
-      if (!doc.exists) { this.push(); return; }     // أول مرة: ارفع بيانات هذا الجهاز
+      if (!doc.exists) { this.push(); this.watchMain(); return; }     // أول مرة: ارفع بيانات هذا الجهاز
       const d = doc.data() || {};
       const cloudRecs = Array.isArray(d.records) ? d.records : [];
       let cloudAt = Number(d.updatedAt) || 0;
       if (!cloudAt && d.updatedAt) cloudAt = Date.parse(d.updatedAt) || 0; // وثائق قديمة بصيغة ISO
       const realLen = a => (Array.isArray(a) ? a.filter(x => !(x && x._sample)).length : 0);
       const plainLen = a => (Array.isArray(a) ? a.length : 0);
-      const cloudCount = realLen(cloudRecs) + plainLen(d.courses) + plainLen(d.teachers) + plainLen(d.students);
-      const localCount = realLen(records) + plainLen(courses) + plainLen(teachers) + plainLen(students);
+      const cloudCount = realLen(cloudRecs) + plainLen(d.courses) + plainLen(d.teachers) + plainLen(d.students) + plainLen(d.sanad) + plainLen(d.certificates) + plainLen(d.mail) + plainLen(d.meetings) + plainLen(d.tasks) + plainLen(d.archive);
+      const localCount = realLen(records) + plainLen(courses) + plainLen(teachers) + plainLen(students) + plainLen(state.sanad) + plainLen(state.certificates) + plainLen(state.mail) + plainLen(state.meetings) + plainLen(state.tasks) + plainLen(state.archive);
       const localAt = localSyncStamp();
       let action = this.decide(true, cloudCount, cloudAt, localCount, localAt);
       if (action === 'apply' && !realLen(cloudRecs)) action = 'none'; // لا تطبّق سحابة بلا سجلات حقيقية
       if (action === 'apply') {
-        const oldRecords = records.slice(), oldTeachers = teachers.slice(), oldStudents = students.slice();
-        this._suppress = true; _applyingCloud = true;
-        try {
-          records = cloudRecs; LS.set('daquran_records', records);
-          if (Array.isArray(d.courses)) { courses = d.courses; saveCourses(); }
-          if (Array.isArray(d.teachers)) { teachers = d.teachers; saveTeachers(); }
-          if (Array.isArray(d.students)) { students = d.students; saveStudents(); }
-          if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
-          if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
-          if (Array.isArray(d.sanad)) applySanad(d.sanad);
-          if (Array.isArray(d.certificates)) applyCertificates(d.certificates);
-          if (Array.isArray(d.mail)) applyMail(d.mail);
-          if (Array.isArray(d.meetings)) applyMeetings(d.meetings);
-          if (Array.isArray(d.tasks)) applyTasks(d.tasks);
-          if (Array.isArray(d.archive)) applyArchive(d.archive);
-          records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students); sanitizeAllIds();
-        } finally { this._suppress = false; _applyingCloud = false; }
-        syncPersonIndex('مشرفة', oldRecords, records);
-        syncPersonIndex('مدرّسة', oldTeachers, teachers);
-        syncPersonIndex('طالبة', oldStudents, students);
-        try { localStorage.setItem('daquran_synced_at', String(cloudAt)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {}
+        this.applyCloud(d, cloudAt);
       } else if (action === 'push') {
         this.push();
       }
     } catch (e) { console.warn('cloud pull failed', e); }
+    this.watchMain();
   },
   push() {
     if (!this.enabled || this._suppress || !this.db) return;
     const _s = session();
     if (_s && _s.role !== 'admin' && _s.role !== 'editor') return;
     clearTimeout(this._pushTimer);
-    this._pushTimer = setTimeout(() => {
-      const ts = Date.now();
-      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: ts })
-        .then(() => { try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {} })
-        .catch(e => console.warn('cloud push failed', e));
-    }, 600);
+    this._pushTimer = setTimeout(() => { this.pushNow(); }, 150);
+  },
+  async pushNow() {
+    if (!this.enabled || this._suppress || !this.db) return false;
+    const _s = session();
+    if (_s && _s.role !== 'admin' && _s.role !== 'editor') return false;
+    clearTimeout(this._pushTimer);
+    const ts = Date.now();
+    this._ownPushAt = ts;
+    try {
+      await this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: ts });
+      try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {}
+      return true;
+    } catch (e) { console.warn('cloud push failed', e); return false; }
   }
 };
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && typeof Cloud !== 'undefined' && Cloud.enabled) Cloud.pushNow(); });
+window.addEventListener('pagehide', () => { if (typeof Cloud !== 'undefined' && Cloud.enabled) Cloud.pushNow(); });
 function loadScript(src) {
   return new Promise((res, rej) => {
     const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej;
