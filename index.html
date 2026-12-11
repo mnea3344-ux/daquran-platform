@@ -3786,7 +3786,7 @@ const SANAD_TYPES = ['إجازة بالتلاوة', 'إجازة بالقراءة
 function sanadTypeLabel(t) { t = String(t || '').trim(); return t === 'إجازة بالحفظ' ? 'إجازة بالتلاوة' : t; }
 const SANAD_FIELDS = ['name', 'personType', 'riwaya', 'ijazaType', 'sheikh', 'sheikhSanad', 'date', 'gov', 'center', 'notes'];
 function sanadList() { return (state && Array.isArray(state.sanad)) ? state.sanad : []; }
-function saveSanad() { try { LS.set('daquran_sanad', state.sanad); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
+function saveSanad() { try { LS.set('daquran_sanad', state.sanad); } catch (e) {} markLocalDirty(); try { localStorage.setItem('daquran_sanad_dirty', String(Date.now())); } catch (e) {} if (typeof Cloud !== 'undefined' && Cloud.pushSanad) Cloud.pushSanad(); }
 function applySanad(list) {
   if (!Array.isArray(list)) return;
   state.sanad = sanitizeIdList(normObjArray(list), 'id');
@@ -5864,7 +5864,7 @@ async function saveSanadImport() {
   logActivity('استيراد أسانيد (' + recs.length + ')', recs.map(r => r.name).join('، ').slice(0, 200));
   closeSanadImport();
   if (typeof renderSanad === 'function') renderSanad();
-  const synced = (typeof Cloud !== 'undefined' && Cloud.enabled) ? await Cloud.pushNow() : false;
+  const synced = (typeof Cloud !== 'undefined' && Cloud.enabled) ? await Cloud.pushSanadNow() : false;
   toast(synced ? 'success' : 'info', synced ? 'وصلت عالموقع ✔️' : 'تم الحفظ على الجهاز',
     synced ? ('تم حفظ ' + recs.length + ' إجازة ورفعها فوراً — بتظهر على أي جهاز ثاني بدون انتظار')
            : ('تم حفظ ' + recs.length + ' إجازة على هذا الجهاز؛ الرفع السحابي لم يكتمل — تحققي من الإنترنت وافتحي المنصة من جديد'));
@@ -7299,7 +7299,7 @@ const Cloud = {
   async pull() {
     try {
       const doc = await this.db.collection('daquran').doc('main').get();
-      if (!doc.exists) { this.push(); this.watchMain(); return; }     // أول مرة: ارفع بيانات هذا الجهاز
+      if (!doc.exists) { this.push(); this.watchMain(); this.watchSanad(); return; }     // أول مرة: ارفع بيانات هذا الجهاز
       const d = doc.data() || {};
       const cloudRecs = Array.isArray(d.records) ? d.records : [];
       let cloudAt = Number(d.updatedAt) || 0;
@@ -7319,7 +7319,7 @@ const Cloud = {
         this.push();
       }
     } catch (e) { console.warn('cloud pull failed', e); }
-    this.watchMain();
+    this.watchMain(); this.watchSanad();
   },
   push() {
     if (!this.enabled || this._suppress || !this.db) return;
@@ -7336,17 +7336,61 @@ const Cloud = {
     const ts = Date.now();
     this._ownPushAt = ts;
     try {
-      const payload = { records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: ts };
+      const payload = { records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: ts };
       const sizeKb = Math.round(JSON.stringify(payload).length / 1024);
       this._lastSizeKb = sizeKb;
       if (sizeKb > 1000) { this._lastError = 'حجم البيانات ' + sizeKb + 'KB يتجاوز حد قاعدة البيانات (1024KB)'; return false; }
       await Promise.race([
         this.db.collection('daquran').doc('main').set(payload),
-        new Promise((_, rej) => setTimeout(() => rej(new Error('انتهت مهلة الرفع (15 ثانية) — الحجم ' + sizeKb + 'KB')), 15000))
+        new Promise((_, rej) => setTimeout(() => rej(new Error('انتهت مهلة الرفع (45 ثانية) — الحجم ' + sizeKb + 'KB')), 45000))
       ]);
       try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {}
       return true;
     } catch (e) { console.warn('cloud push failed', e); this._lastError = (e && (e.code || e.message)) || 'unknown'; return false; }
+  }  ,
+  _sanadTimer: null, _sanadUnsub: null, _ownSanadAt: 0,
+  pushSanad() {
+    if (!this.enabled || this._suppress || !this.db) return;
+    const _s = session();
+    if (_s && _s.role !== 'admin' && _s.role !== 'editor') return;
+    clearTimeout(this._sanadTimer);
+    this._sanadTimer = setTimeout(() => { this.pushSanadNow(); }, 150);
+  },
+  async pushSanadNow() {
+    if (!this.enabled || this._suppress || !this.db) return false;
+    const _s = session();
+    if (_s && _s.role !== 'admin' && _s.role !== 'editor') return false;
+    clearTimeout(this._sanadTimer);
+    const ts = Date.now();
+    this._ownSanadAt = ts;
+    try {
+      await Promise.race([
+        this.db.collection('daquran').doc('sanad').set({ items: state.sanad, updatedAt: ts }),
+        new Promise((_, rej) => setTimeout(() => rej(new Error('انتهت مهلة رفع الأسانيد (45 ثانية)')), 45000))
+      ]);
+      try { localStorage.setItem('daquran_sanad_synced_at', String(ts)); localStorage.removeItem('daquran_sanad_dirty'); } catch (e) {}
+      return true;
+    } catch (e) { console.warn('sanad push failed', e); this._lastError = (e && (e.code || e.message)) || 'unknown'; return false; }
+  },
+  watchSanad() {
+    if (!this.db || this._sanadUnsub) return;
+    try {
+      this._sanadUnsub = this.db.collection('daquran').doc('sanad').onSnapshot(doc => {
+        if (!doc.exists || this._suppress) return;
+        const d = doc.data() || {};
+        const cloudAt = Number(d.updatedAt) || 0;
+        if (!cloudAt || cloudAt === this._ownSanadAt || !Array.isArray(d.items)) return;
+        const dirty = Number(localStorage.getItem('daquran_sanad_dirty') || 0) || 0;
+        const synced = Number(localStorage.getItem('daquran_sanad_synced_at') || 0) || 0;
+        if (dirty && state.sanad.length > d.items.length) { this.pushSanadNow(); return; }
+        if (cloudAt > synced && cloudAt > dirty) {
+          applySanad(d.items);
+          try { localStorage.setItem('daquran_sanad_synced_at', String(cloudAt)); } catch (e) {}
+          if (typeof renderSanad === 'function') renderSanad();
+          if (typeof renderSanadDashCard === 'function') renderSanadDashCard();
+        }
+      }, e => console.warn('sanad watch failed', e));
+    } catch (e) { console.warn('watchSanad failed', e); }
   }
 };
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && typeof Cloud !== 'undefined' && Cloud.enabled) Cloud.pushNow(); });
@@ -7355,7 +7399,10 @@ async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا مزامنة', 'الاتصال السحابي غير مفعّل على هذا الجهاز — سجّلي الدخول بحساب المنصة');
   const _s = session();
   if (_s && _s.role !== 'admin' && _s.role !== 'editor') return toast('error', 'لا مزامنة', 'هذا الحساب (' + _s.role + ') لا يملك صلاحية رفع البيانات — لازم حساب مديرة/محررة');
+  let okSanad = await Cloud.pushSanadNow();
+  if (!okSanad) okSanad = await Cloud.pushSanadNow();
   let ok = await Cloud.pushNow();
+  if (!ok && okSanad) { await Cloud.pull(); return toast('success', 'الأسانيد وصلت ✔️', 'تم رفع الأسانيد (' + sanadList().length + ') عالموقع — باقي البيانات لسه بتترفع على الشبكة الضعيفة'); }
   if (!ok) ok = await Cloud.pushNow();
   if (!ok) return toast('error', 'فشل الرفع ❌', 'سبب الخطأ: ' + (Cloud._lastError || 'غير معروف') + ' — ابعثي صورة لهذه الرسالة');
   await Cloud.pull();
