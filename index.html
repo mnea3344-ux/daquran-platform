@@ -27,9 +27,9 @@
 <link rel="apple-touch-icon" href="icon.svg">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js" integrity="sha512-r22gChDnGvBylk90+2e/ycr3RVrDi8DIOkIGNhJlKfuyQM4tIRAI062MaV8sfjQKYVGjOBaZBOA87z+IhZE9DA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js" integrity="sha512-XMVd28F1oH/O71fzwBnV7HucLxVwtxf26XV8P4wPk26EDxuGZ91N8bsOttmnomcCD3CS5ZMRL50H0GgOHvegtg==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA==" crossorigin="anonymous" referrerpolicy="no-referrer"></script>
 <style>
 /* ================= Metronic-style design system ================= */
 :root{
@@ -720,7 +720,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="field"><div class="flabel-row"><label>كلمة المرور</label><a class="forgot" href="#" onclick="return forgotPassword()">نسيت كلمة المرور؟</a></div><input id="loginPass" type="password" autocomplete="current-password" placeholder="كلمة المرور" onkeydown="if(event.key==='Enter')doLogin()"></div>
     <div id="loginError" class="login-error hidden"></div>
     <button id="authRetryBtn" class="btn btn-ghost hidden" style="width:100%; margin-bottom:12px; border:1px solid #E4E6EF" onclick="Cloud.retryAuth()">🔄 إعادة المحاولة</button>
-    <button class="btn btn-gold" style="width:100%" onclick="doLogin()">دخول</button>
+    <button class="btn btn-gold" id="loginBtn" style="width:100%" onclick="doLogin()">دخول</button>
     <div id="fpLoginBox" class="hidden" style="margin-top:12px">
       <button class="btn btn-ghost" style="width:100%; border:1px solid #E4E6EF" onclick="loginWithFingerprint()">الدخول بالبصمة 🔐</button>
       <p class="mut" style="margin-top:8px">تعمل على نفس الجهاز والمتصفح فقط</p>
@@ -785,7 +785,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <button data-view="archive" onclick="showView('archive')"><span class="nav-ic c-orange">🗄️</span>الأرشيف الإلكتروني</button>
     <button data-view="registrations" onclick="showView('registrations')"><span class="nav-ic c-red">📥</span>طلبات التسجيل<span class="reg-badge hidden">0</span></button>
     <div class="menu-label">الإدارة</div>
-    <button data-view="employees" onclick="showView('employees')"><span class="nav-ic c-purple">👥</span>الموظفات</button>
+    <button data-view="employees" onclick="showView('employees')"><span class="nav-ic c-purple">👥</span>الموظفات<span id="secAlertsBadge" class="hidden" style="background:#F1416C;color:#fff;border-radius:99px;padding:0 8px;font-size:12px;font-weight:900;margin-inline-start:6px"></span></button>
     <button data-view="assistant" onclick="showView('assistant')"><span class="nav-ic c-teal">🤖</span>المساعد الذكي</button>
     <button data-view="aigen" onclick="showView('aigen')"><span class="nav-ic c-purple">🤖</span>التوليد بالذكاء الاصطناعي</button>
     <button data-view="data" onclick="showView('data')"><span class="nav-ic c-orange">📥</span>استيراد وتصدير</button>
@@ -1053,6 +1053,11 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <a href="#" onclick="showView('settings'); return false;">⚙️ الإعدادات</a>.</p>
       <div id="employeesList" style="margin-top:10px"></div>
     </div>
+    <div class="card" style="margin-bottom:12px">
+      <h3>🚨 تنبيهات أمنية</h3>
+      <p class="mut" style="margin:0">محاولات دخول فاشلة متكررة أدّت إلى حظر مؤقت على جهاز المحاولة (٥ محاولات فاشلة). للمديرة فقط.</p>
+      <div id="secAlertsList" style="margin-top:10px"></div>
+    </div>
     <div class="card">
       <h3>🕐 سجل الدخول</h3>
       <p class="mut" style="margin:0">كل مرة تدخل فيها موظفة إلى المنصة: التاريخ والساعة ومدة البقاء وآخر نشاط. الدخول اليدوي يُسجَّل دائماً، واستعادة الجلسة عند فتح المنصة تُسجَّل مرة واحدة لكل جلسة متصفح (التحديث لا يكرر القيد).</p>
@@ -1205,7 +1210,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
           <div class="field"><label>تاريخ الإصدار</label><input id="certDate" type="date"></div>
           <div class="field"><label>من سجل سند (اختياري)</label><select id="certSanadPick" onchange="certPickSanad()"><option value="">— إدخال يدوي —</option></select></div>
         </div>
-        <button class="btn btn-gold" id="certIssueBtn" onclick="issueCertFromForm()">🏆 إصدار وطباعة الشهادة</button>
+        <button class="btn btn-gold" id="certIssueBtn" onclick="issueCertFromForm()">🏆 إصدار وطباعة الشهادة</button> <button class="btn btn-ghost hidden" id="certBackfillBtn" onclick="backfillCertVerify()">🛡️ تسجيل الشهادات السابقة في سجل التحقق</button>
         <p class="mut" style="margin:8px 0 0">شهادات السند والتقدير من أقسامهما تُسجَّل هنا تلقائياً برقمها التسلسلي.</p>
       </div>
       <div class="card"><h3>📊 الشهادات حسب النوع</h3><div id="certByType"></div></div>
@@ -1366,7 +1371,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
   <button data-view="tasks" onclick="showView('tasks')"><span class="ic">✅</span>المهام</button>
   <button data-view="archive" onclick="showView('archive')"><span class="ic">🗄️</span>الأرشيف</button>
   <button data-view="registrations" onclick="showView('registrations')"><span class="ic">📥</span>التسجيل<span class="reg-badge hidden">0</span></button>
-  <button data-view="employees" onclick="showView('employees')"><span class="ic">👥</span>الموظفات</button>
+  <button data-view="employees" onclick="showView('employees')"><span class="ic">👥</span>الموظفات<span id="secAlertsBadgeM" class="hidden" style="background:#F1416C;color:#fff;border-radius:99px;padding:0 7px;font-size:11px;font-weight:900"></span></button>
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
   <button data-view="aigen" onclick="showView('aigen')"><span class="ic">✨</span>التوليد</button>
   <button data-view="data" onclick="showView('data')"><span class="ic">📥</span>البيانات</button>
@@ -1657,7 +1662,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="field"><label>المركز</label><input id="ar_center" list="dlCenters"></div>
     </div>
     <div class="field"><label>رابط خارجي للملف (اختياري)</label><input id="ar_link" placeholder="https://drive.google.com/..."></div>
-    <div class="field"><label>إرفاق ملف صغير (أصغر من 700KB فقط)</label><input id="ar_file" type="file" onchange="onArchiveFile(this)">
+    <div class="field"><label>إرفاق ملف صغير (أصغر من 700KB فقط)</label><input id="ar_file" type="file" accept=".pdf,.png,.jpg,.jpeg,.gif,.webp,.doc,.docx,.xls,.xlsx,.txt" onchange="onArchiveFile(this)">
       <div class="mut" id="ar_fileInfo" style="margin-top:6px">⚠️ الملفات الكبيرة تُحفظ برابط خارجي — المرفق هنا للملفات الصغيرة فقط، ويُحفظ ضمن بيانات المنصة السحابية.</div>
       <button class="btn btn-ghost btn-sm hidden" id="arRemoveFileBtn" onclick="removeArchiveFile()" style="margin-top:6px">🗑️ إزالة المرفق الحالي</button>
     </div>
@@ -1788,6 +1793,57 @@ function hideImportOverlay() { const o = $('importOverlay'); if (o) o.classList.
 /* ---------- Helpers ---------- */
 const $ = id => document.getElementById(id);
 const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+/* ---------- أمان: معرّفات آمنة + تعقيم تصدير + عشوائية تشفيرية ---------- */
+const SAFE_ID_RE = /^[A-Za-z0-9_-]{1,80}$/;
+function isSafeId(v) { return typeof v === 'string' && SAFE_ID_RE.test(v); }
+function sanitizeIdList(list, key) {
+  if (!Array.isArray(list)) return list;
+  const seen = new Set();
+  list.forEach(x => {
+    if (!x || typeof x !== 'object') return;
+    if (!isSafeId(x[key]) || seen.has(x[key])) x[key] = uid();
+    seen.add(x[key]);
+  });
+  return list;
+}
+function sanitizeAllIds() {
+  try {
+    if (typeof records !== 'undefined') sanitizeIdList(records, '_id');
+    if (typeof courses !== 'undefined') sanitizeIdList(courses, 'id');
+    if (typeof teachers !== 'undefined') sanitizeIdList(teachers, 'id');
+    if (typeof students !== 'undefined') sanitizeIdList(students, 'id');
+    if (typeof state !== 'undefined' && state) ['sanad','certificates','mail','meetings','tasks','archive','loginLog'].forEach(k => sanitizeIdList(state[k], 'id'));
+  } catch (e) {}
+}
+/* منع حقن الصيغ في Excel/CSV: خلية تبدأ بـ = + - @ (أو مسافة/تاب قبلها) تُسبق بفاصلة علوية */
+function csvSafeCell(v) {
+  if (typeof v !== 'string') return v;
+  return /^[\s\t]*[=+\-@]/.test(v) ? "'" + v : v;
+}
+function sanitizeExportAoa(aoa) {
+  return (aoa || []).map(row => (row || []).map(csvSafeCell));
+}
+function safeDownloadName(name, fallback) {
+  let n = String(name || '').replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_').replace(/^\.+/, '').trim().slice(0, 120);
+  return n || fallback || 'file';
+}
+function cryptoRandString(len, alphabet) {
+  const abc = alphabet || 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789';
+  const out = [];
+  const buf = new Uint32Array(len);
+  crypto.getRandomValues(buf);
+  for (let i = 0; i < len; i++) out.push(abc[buf[i] % abc.length]);
+  return out.join('');
+}
+const IMPORT_MAX_BYTES = 10 * 1024 * 1024;
+function importFileTooBig(file) { return !!file && Number(file.size) > IMPORT_MAX_BYTES; }
+function importTooBigToast() { toast('error', 'الملف كبير جداً ⚠️', 'حجم الملف يتجاوز 10MB — اختاري ملفاً أصغر.'); }
+function canUseAiKey() {
+  const s = (typeof session === 'function') ? session() : null;
+  if (!s) return false;
+  if (!s.uid) return true; /* حساب محلي على هذا الجهاز: مفتاح الجهاز نفسه */
+  return (s.role === 'admin' || s.role === 'editor') && !s.temp;
+}
 /* حصر الدورات: حالات جديدة، مع تحويل القيم القديمة المخزنة عند القراءة */
 const COURSE_STATUS_MAP = { 'قادمة': 'جديدة', 'جارية': 'قائمة', 'منتهية': 'خريجة' };
 function courseStatus(c) { const s = (c && typeof c === 'object') ? c.status : c; return COURSE_STATUS_MAP[s] || s || 'جديدة'; }
@@ -1916,6 +1972,7 @@ function ensureRecords() {
   if (!Array.isArray(r)) { r = SAMPLE_RECORDS.slice(); LS.set('daquran_records', r); }
   r = r.filter(x => x && typeof x === 'object');
   r.forEach(x => { if (!x._id) x._id = uid(); });
+  sanitizeIdList(r, '_id');
   return r;
 }
 function normObjArray(a) { return Array.isArray(a) ? a.filter(x => x && typeof x === 'object') : []; }
@@ -2005,13 +2062,13 @@ function renderActivity() {
 }
 
 /* ---------- سجل دخول الموظفات (للمديرة) ---------- */
-state.loginLog = normObjArray(LS.get('daquran_login_log', []));
-state.sanad = normObjArray(LS.get('daquran_sanad', []));
-state.certificates = normObjArray(LS.get('daquran_certificates', []));
-state.mail = normObjArray(LS.get('daquran_mail', []));
-state.meetings = normObjArray(LS.get('daquran_meetings', []));
-state.tasks = normObjArray(LS.get('daquran_tasks', []));
-state.archive = normObjArray(LS.get('daquran_archive', []));
+state.loginLog = sanitizeIdList(normObjArray(LS.get('daquran_login_log', [])), 'id');
+state.sanad = sanitizeIdList(normObjArray(LS.get('daquran_sanad', [])), 'id');
+state.certificates = sanitizeIdList(normObjArray(LS.get('daquran_certificates', [])), 'id');
+state.mail = sanitizeIdList(normObjArray(LS.get('daquran_mail', [])), 'id');
+state.meetings = sanitizeIdList(normObjArray(LS.get('daquran_meetings', [])), 'id');
+state.tasks = sanitizeIdList(normObjArray(LS.get('daquran_tasks', [])), 'id');
+state.archive = sanitizeIdList(normObjArray(LS.get('daquran_archive', [])), 'id');
 let _currentLoginId = null, _loginHeartbeatStarted = false, _loginCloudPushedAt = 0;
 function fmtDuration(ms) {
   const mins = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
@@ -2086,12 +2143,13 @@ function startLoginHeartbeat() {
 }
 function applyLoginLog(list) {
   if (!Array.isArray(list)) return;
-  state.loginLog = normObjArray(list).slice(0, 300);
+  state.loginLog = sanitizeIdList(normObjArray(list), 'id').slice(0, 300);
   try { LS.set('daquran_login_log', state.loginLog); } catch (e) {}
 }
 async function renderEmployees() {
   const box = $('employeesList'), body = $('loginLogBody');
   if (!box || !body) return;
+  renderSecurityAlerts(); checkSecurityAlerts(false);
   if (!isAdmin()) { box.innerHTML = '<p class="mut">قسم الموظفات متاح لمديرة النظام فقط.</p>'; body.innerHTML = ''; return; }
   // سجل الدخول أولاً (محلي/متزامن) حتى يظهر فوراً
   const now = Date.now();
@@ -2166,7 +2224,176 @@ function toggleTheme() {
 }
 
 /* ---------- Auth ---------- */
+/* ---------- 🚨 حظر محاولات الدخول الفاشلة + تنبيه المديرة ----------
+   ٥ محاولات فاشلة متتالية على هذا الجهاز = حظر متصاعد: ٣٠ دقيقة، ثم ساعتان،
+   ثم ٦ ساعات، ثم ٢٤ ساعة. المستوى يتصفّر فقط عند دخول ناجح.
+   ملاحظة صريحة: هذا حظر على الجهاز/المتصفح — مسح بيانات المتصفح أو جهاز آخر
+   يتجاوزه، والحماية الخادمية الحقيقية هي تقييد Firebase Auth نفسه. */
+const LOCKOUT_MAX_FAILS = 5;
+const LOCKOUT_DURATIONS_MS = [30 * 60000, 2 * 3600000, 6 * 3600000, 24 * 3600000];
+function lockoutState() {
+  try { return JSON.parse(localStorage.getItem('daquran_login_lockout') || '{}') || {}; } catch (e) { return {}; }
+}
+function saveLockoutState(st) { try { localStorage.setItem('daquran_login_lockout', JSON.stringify(st)); } catch (e) {} }
+function lockoutRemainingMs(now) {
+  const st = lockoutState();
+  return Math.max(0, (Number(st.until) || 0) - (now || Date.now()));
+}
+function fmtLockoutRemaining(ms) {
+  const mins = Math.max(1, Math.ceil(ms / 60000));
+  const ar = n => Number(n).toLocaleString('ar-EG');
+  if (mins < 60) return ar(mins) + (mins === 1 ? ' دقيقة' : ' دقيقة');
+  const h = Math.floor(mins / 60), m = mins % 60;
+  let out = h === 1 ? 'ساعة' : (h === 2 ? 'ساعتين' : ar(h) + ' ساعات');
+  if (m) out += ' و' + ar(m) + ' دقيقة';
+  return out;
+}
+function lockoutMessage() {
+  return 'تم حظر محاولات الدخول مؤقتاً بعد ٥ محاولات فاشلة — حاولي بعد ' + fmtLockoutRemaining(lockoutRemainingMs());
+}
+let _lockoutTimer = null;
+function refreshLoginLockout() {
+  const rem = lockoutRemainingMs();
+  const locked = rem > 0;
+  ['loginUser', 'loginPass', 'loginBtn'].forEach(id => { const el = $(id); if (el) el.disabled = locked; });
+  if (locked) {
+    showLoginError(lockoutMessage());
+    if (!_lockoutTimer) _lockoutTimer = setInterval(refreshLoginLockout, 30000);
+  } else {
+    if (_lockoutTimer) { clearInterval(_lockoutTimer); _lockoutTimer = null; }
+    const err = $('loginError');
+    if (err && err.textContent.indexOf('تم حظر محاولات الدخول') === 0) showLoginError('');
+  }
+  return locked;
+}
+function resetLoginLockout() {
+  try { localStorage.removeItem('daquran_login_lockout'); } catch (e) {}
+  refreshLoginLockout();
+}
+function recordLoginFailure(identifier) {
+  const st = lockoutState();
+  st.fails = (Number(st.fails) || 0) + 1;
+  st.lastFailAt = Date.now();
+  if (st.fails >= LOCKOUT_MAX_FAILS) {
+    st.level = (Number(st.level) || 0) + 1;
+    const durationMs = LOCKOUT_DURATIONS_MS[Math.min(st.level - 1, LOCKOUT_DURATIONS_MS.length - 1)];
+    st.until = Date.now() + durationMs;
+    st.fails = 0;
+    saveLockoutState(st);
+    refreshLoginLockout();
+    sendSecurityAlert(identifier, st.level, durationMs);
+    return true;
+  }
+  saveLockoutState(st);
+  return false;
+}
+async function sendSecurityAlert(identifier, level, durationMs) {
+  try {
+    const id = String(identifier || '').trim().slice(0, 80);
+    const st = lockoutState();
+    st.alertsSent = st.alertsSent || {};
+    const now = Date.now();
+    Object.keys(st.alertsSent).forEach(k => { if (now - Number(st.alertsSent[k]) > 3600000) delete st.alertsSent[k]; });
+    if (st.alertsSent[id] && now - Number(st.alertsSent[id]) < 3600000) { saveLockoutState(st); return false; }
+    st.alertsSent[id] = now;
+    saveLockoutState(st);
+    const doc = {
+      identifier: id, attempts: LOCKOUT_MAX_FAILS, at: now,
+      userAgent: String((navigator && navigator.userAgent) || '').slice(0, 200),
+      kind: 'login-lockout', level: level, durationMs: durationMs, read: false
+    };
+    if (typeof Cloud !== 'undefined' && Cloud.enabled && Cloud.db) {
+      await Cloud.db.collection('securityAlerts').add(doc);
+      return true;
+    }
+    const cfg = (typeof Cloud !== 'undefined' && Cloud.cfg) ? Cloud.cfg() : null;
+    if (!cfg || !cfg.projectId) return false;
+    const fields = {};
+    Object.keys(doc).forEach(k => {
+      const v = doc[k];
+      fields[k] = typeof v === 'number' ? { integerValue: String(v) }
+        : (typeof v === 'boolean' ? { booleanValue: v } : { stringValue: String(v) });
+    });
+    const resp = await fetch('https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(cfg.projectId) +
+      '/databases/(default)/documents/securityAlerts' + (cfg.apiKey ? '?key=' + encodeURIComponent(cfg.apiKey) : ''), {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fields: fields })
+    });
+    return resp.ok;
+  } catch (e) { console.warn('security alert failed', e && e.code ? e.code : ''); return false; }
+}
+let _secAlerts = [];
+function updateSecAlertsBadge() {
+  const unread = _secAlerts.filter(a => !a.read).length;
+  ['secAlertsBadge', 'secAlertsBadgeM'].forEach(id => {
+    const el = $(id); if (!el) return;
+    el.textContent = unread ? String(unread) : '';
+    el.classList.toggle('hidden', !unread);
+  });
+  return unread;
+}
+async function checkSecurityAlerts(announce) {
+  try {
+    if (!isAdmin()) return;
+    if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return;
+    const snap = await Cloud.db.collection('securityAlerts').orderBy('at', 'desc').limit(50).get();
+    _secAlerts = [];
+    snap.forEach(d => _secAlerts.push(Object.assign({ id: d.id }, d.data())));
+    updateSecAlertsBadge();
+    renderSecurityAlerts();
+    if (announce && _secAlerts.length) {
+      const lastSeen = Number(localStorage.getItem('daquran_alert_last_at') || 0) || 0;
+      const fresh = _secAlerts.filter(a => Number(a.at) > lastSeen && !a.read);
+      if (fresh.length) {
+        toast('error', '🚨 تنبيه أمني', 'وصل ' + fresh.length + ' تنبيه محاولات دخول فاشلة — راجعي قسم «الموظفات» ← «تنبيهات أمنية».');
+      }
+      try { localStorage.setItem('daquran_alert_last_at', String(Math.max.apply(null, _secAlerts.map(a => Number(a.at) || 0)))); } catch (e) {}
+    }
+  } catch (e) { console.warn('security alerts check failed', e && e.code ? e.code : ''); }
+}
+function renderSecurityAlerts() {
+  const box = $('secAlertsList'); if (!box) return;
+  if (!isAdmin()) { box.innerHTML = '<p class="mut">التنبيهات الأمنية متاحة لمديرة النظام فقط.</p>'; return; }
+  if (!_secAlerts.length) { box.innerHTML = '<p class="mut">لا توجد تنبيهات أمنية — لا محاولات دخول فاشلة متكررة حتى الآن ✔️</p>'; return; }
+  const unread = _secAlerts.filter(a => !a.read).length;
+  box.innerHTML =
+    (unread ? '<div style="margin-bottom:8px"><button class="btn btn-ghost btn-sm" onclick="markAllSecurityAlertsRead()">✔️ تعليم الكل كمقروء (' + unread + ')</button></div>' : '') +
+    _secAlerts.map(a =>
+      '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:9px 4px; border-bottom:1px dashed var(--line)' + (a.read ? '; opacity:.65' : '') + '">' +
+      '<b>' + (a.read ? '🔕' : '🚨') + ' ' + esc(a.identifier || '—') + '</b>' +
+      '<span class="mut">' + esc(fmtActivityTime(Number(a.at) || 0)) + '</span>' +
+      '<span class="mut">' + esc(a.attempts || 5) + ' محاولات فاشلة — حظر مستوى ' + esc(a.level || 1) +
+        (a.durationMs ? ' لمدة ' + esc(fmtLockoutRemaining(Number(a.durationMs))) : '') + '</span>' +
+      '<span style="margin-inline-start:auto; display:flex; gap:6px">' +
+      (a.read ? '' : '<button class="btn btn-ghost btn-sm" onclick="markSecurityAlertRead(\'' + escJs(a.id) + '\')">✔️ قرأته</button>') +
+      '<button class="btn btn-danger btn-sm" onclick="deleteSecurityAlert(\'' + escJs(a.id) + '\')">🗑️</button></span></div>'
+    ).join('');
+}
+async function markSecurityAlertRead(id) {
+  if (!isAdmin() || !Cloud.db) return;
+  try {
+    await Cloud.db.collection('securityAlerts').doc(id).update({ read: true });
+    const a = _secAlerts.find(x => x.id === id); if (a) a.read = true;
+    updateSecAlertsBadge(); renderSecurityAlerts();
+  } catch (e) { toast('error', 'تعذّر التحديث', 'تحققي من الاتصال وحاولي مجدداً'); }
+}
+async function markAllSecurityAlertsRead() {
+  if (!isAdmin() || !Cloud.db) return;
+  try {
+    await Promise.all(_secAlerts.filter(a => !a.read).map(a => Cloud.db.collection('securityAlerts').doc(a.id).update({ read: true })));
+    _secAlerts.forEach(a => { a.read = true; });
+    updateSecAlertsBadge(); renderSecurityAlerts();
+  } catch (e) { toast('error', 'تعذّر التحديث', 'تحققي من الاتصال وحاولي مجدداً'); }
+}
+async function deleteSecurityAlert(id) {
+  if (!isAdmin() || !Cloud.db) return;
+  try {
+    await Cloud.db.collection('securityAlerts').doc(id).delete();
+    _secAlerts = _secAlerts.filter(x => x.id !== id);
+    updateSecAlertsBadge(); renderSecurityAlerts();
+  } catch (e) { toast('error', 'تعذّر الحذف', 'تحققي من الاتصال وحاولي مجدداً'); }
+}
 async function doLogin() {
+  if (refreshLoginLockout()) return;
   const u = $('loginUser').value.trim(), p = $('loginPass').value;
   showLoginError('');
   let okLogin = true;
@@ -2177,7 +2404,12 @@ async function doLogin() {
   const users = await seedUsers();
   const user = users.find(x => x.username.toLowerCase() === u.toLowerCase());
   const h = await sha256(p);
-  if (!user || h !== user.passHash) { showLoginError('خطأ باسم المستخدم أو كلمة المرور'); markInvalid($('loginPass'), ''); return; }
+  if (!user || h !== user.passHash) {
+    if (recordLoginFailure(u)) { showLoginError(lockoutMessage()); }
+    else { showLoginError('خطأ باسم المستخدم أو كلمة المرور'); }
+    markInvalid($('loginPass'), ''); return;
+  }
+  resetLoginLockout();
   setSession({ username: user.username, role: user.role });
   enterApp();
   recordLogin(true);
@@ -2270,7 +2502,7 @@ async function changePassword() {
   const oldH = await sha256($('cpOld').value);
   if (!user || oldH !== user.passHash) { markInvalid($('cpOld'), 'كلمة المرور الحالية غير صحيحة'); focusInvalid($('cpOld')); return; }
   const np = $('cpNew').value;
-  if (!np || np.length < 6) { markInvalid($('cpNew'), 'كلمة المرور الجديدة 6 أحرف على الأقل'); focusInvalid($('cpNew')); return; }
+  if (!np || np.length < 8) { markInvalid($('cpNew'), 'كلمة المرور الجديدة 8 أحرف على الأقل'); focusInvalid($('cpNew')); return; }
   user.passHash = await sha256(np); user.mustChange = false;
   DB.saveUsers(users);
   $('cpOld').value = ''; $('cpNew').value = '';
@@ -2714,7 +2946,7 @@ function renderRecords() {
   const start = (state.page - 1) * size;
   const pageItems = list.slice(start, start + size);
   $('recCount').textContent = 'عرض ' + pageItems.length + ' من ' + list.length + ' سجل' + (state.centerFilter ? ' — مركز: ' + state.centerFilter + ' (اضغطي مسح الفلاتر للعودة)' : '') + ' • إجمالي الطالبات في النتائج: ' + list.reduce((a, r) => a + num(r.students), 0);
-  $('recBody').innerHTML = pageItems.map((r, i) => '<tr onclick="openEdit(\'' + r._id + '\')">' +
+  $('recBody').innerHTML = pageItems.map((r, i) => '<tr onclick="openEdit(\'' + escJs(r._id) + '\')">' +
     '<td data-label="#">' + esc(r.num || (start + i + 1)) + (r._sample ? ' <span class="sample-tag">نموذج تجريبي</span>' : '') + '</td>' +
     '<td data-label="الاسم"><b>' + esc(r.name) + '</b>' + (r.notes ? '<div class="mut">' + esc(r.notes) + '</div>' : '') + '</td>' +
     '<td data-label="الهوية">' + esc(r.idNo) + '</td><td data-label="الجوال">' + esc(r.phone) + '</td><td data-label="المركز">' + esc(r.center) + '</td>' +
@@ -2792,7 +3024,7 @@ function renderCenters() {
   let list = centerAgg().sort((a, b) => b.students - a.students);
   if (q) list = list.filter(c => (c.center + ' ' + c.supervisor + ' ' + c.addr).toLowerCase().includes(q));
   $('centersCount').textContent = 'عدد المراكز: ' + list.length;
-  $('centersGrid').innerHTML = list.map(c => '<div class="center-card" onclick="openCenter(\'' + esc(c.center).replace(/'/g, "\\'") + '\')">' +
+  $('centersGrid').innerHTML = list.map(c => '<div class="center-card" onclick="openCenter(\'' + escJs(c.center) + '\')">' +
     '<h4>🕌 ' + esc(c.center) + '</h4>' +
     (c.addr ? '<div class="row"><span>📍 العنوان</span><span>' + esc(c.addr) + '</span></div>' : '') +
     '<div class="row"><span>👩‍🏫 المشرفة</span><span>' + esc(c.supervisor || '—') + '</span></div>' +
@@ -2812,9 +3044,9 @@ function openCenter(name) {
 /* =====================================================================
    الكيانات الإضافية: الدورات، المدرّسات، الطالبات + مركز المحافظات
    ===================================================================== */
-let courses = normObjArray(LS.get('daquran_courses', []));
-let teachers = normObjArray(LS.get('daquran_teachers', []));
-let students = normObjArray(LS.get('daquran_students', []));
+let courses = sanitizeIdList(normObjArray(LS.get('daquran_courses', [])), 'id');
+let teachers = sanitizeIdList(normObjArray(LS.get('daquran_teachers', [])), 'id');
+let students = sanitizeIdList(normObjArray(LS.get('daquran_students', [])), 'id');
 function saveCourses() { LS.set('daquran_courses', courses); markLocalDirty(); Cloud.push(); }
 function saveTeachers() { LS.set('daquran_teachers', teachers); markLocalDirty(); Cloud.push(); }
 function saveStudents() { LS.set('daquran_students', students); markLocalDirty(); Cloud.push(); }
@@ -2840,7 +3072,7 @@ function renderGovs() {
   const list = govAgg();
   $('govsGrid').innerHTML = list.map(g => {
     const tot = g.waj + g.elk || 1;
-    return '<div class="gov-card" onclick="openGov(\'' + esc(g.gov).replace(/'/g, "\\'") + '\')">' +
+    return '<div class="gov-card" onclick="openGov(\'' + escJs(g.gov) + '\')">' +
       '<h3 class="amiri">🗺️ محافظة ' + esc(g.gov) + '</h3>' +
       '<div class="grow-row"><span>👩‍🏫 عدد العاملات</span><b>' + g.staff + '</b></div>' +
       '<div class="grow-row"><span>🕌 عدد المراكز</span><b>' + g.centers.size + '</b></div>' +
@@ -2865,7 +3097,7 @@ function openGov(g) {
   recs.forEach(r => { const k = (r.contract || 'غير محدد'); cm[k] = (cm[k] || 0) + 1; });
   $('govContracts').innerHTML = barsHtml(Object.entries(cm).sort((a, b) => b[1] - a[1]), recs.length);
   $('govCenters').innerHTML = centers.length ? '<ul class="top5">' + centers.sort((a, b) => b.students - a.students).map(c => '<li><span>🕌 ' + esc(c.center) + '</span><b>' + c.students + ' طالبة • ' + c.staff + ' عاملات</b></li>').join('') + '</ul>' : '<p class="mut">لا توجد مراكز</p>';
-  $('govRecBody').innerHTML = recs.map((r, i) => '<tr onclick="openEdit(\'' + r._id + '\')">' +
+  $('govRecBody').innerHTML = recs.map((r, i) => '<tr onclick="openEdit(\'' + escJs(r._id) + '\')">' +
     '<td data-label="#">' + esc(r.num || (i + 1)) + '</td><td data-label="الاسم"><b>' + esc(r.name) + '</b></td><td data-label="الهوية">' + esc(r.idNo) + '</td><td data-label="الجوال">' + esc(r.phone) + '</td>' +
     '<td data-label="المركز">' + esc(r.center) + '</td><td data-label="الطالبات"><b>' + esc(r.students) + '</b></td><td data-label="المشرفة">' + esc(r.supervisor) + '</td><td data-label="العقد">' + esc(r.contract) + '</td>' +
     '<td data-label="الموعد">' + esc(r.schedule) + '</td><td data-label="النمط"><span class="pill ' + (r.mode === 'الكتروني' ? 'elk' : 'waj') + '">' + esc(r.mode || 'وجاهي') + '</span></td><td data-label="القسم">' + esc(r.dept) + '</td></tr>').join('') ||
@@ -2878,7 +3110,7 @@ function buildCourseFilters() {
   fillSelect('courseFGov', uniqVals('gov'), true);
   fillSelect('studentFCenter', uniqVals('center'), true);
   const cs = $('studentFCourse'); const cur = cs.value;
-  cs.innerHTML = '<option value="">كل الدورات</option>' + courses.map(c => '<option value="' + c.id + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
+  cs.innerHTML = '<option value="">كل الدورات</option>' + courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
   $('dlTeachers').innerHTML = teachers.map(t => '<option value="' + esc(t.name) + '">').join('');
 }
 function renderCourses() {
@@ -2896,7 +3128,7 @@ function renderCourses() {
   const stCls = { 'قائمة': 'waj', 'جديدة': 'elk', 'خريجة': '' };
   $('coursesGrid').innerHTML = list.map(c => {
     const enrolled = students.filter(s => s.courseId === c.id).length;
-    return '<div class="center-card" onclick="openCourseDetail(\'' + c.id + '\')">' +
+    return '<div class="center-card" onclick="openCourseDetail(\'' + escJs(c.id) + '\')">' +
       '<h4>📚 ' + esc(c.title) + '</h4>' +
       '<div class="row"><span>حصر الدورات</span><span class="pill ' + (stCls[courseStatus(c)] || '') + '">' + esc(courseStatus(c)) + '</span></div>' +
       '<div class="row"><span>🕌 المركز</span><span>' + esc(c.center || '—') + '</span></div>' +
@@ -2904,7 +3136,7 @@ function renderCourses() {
       '<div class="row"><span>المحافظة / القسم</span><span>' + esc(c.gov || '') + ' • ' + esc(c.dept || '') + '</span></div>' +
       '<div class="row"><span>📅 الفترة</span><span>' + esc(c.startDate || '') + ' ← ' + esc(c.endDate || '') + '</span></div>' +
       '<div class="row"><span>🎓 المسجلات</span><b>' + enrolled + (c.capacity ? ' / ' + esc(c.capacity) : '') + '</b></div>' +
-      '<div style="display:flex; gap:6px; margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openCourse(\'' + c.id + '\')">✏️ تعديل</button></div></div>';
+      '<div style="display:flex; gap:6px; margin-top:10px"><button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openCourse(\'' + escJs(c.id) + '\')">✏️ تعديل</button></div></div>';
   }).join('') || '<p class="mut">لا توجد دورات بعد — أضيفي أول دورة من زر «إضافة دورة»</p>';
 }
 const COURSE_FIELDS = ['title', 'center', 'teacher', 'gov', 'dept', 'startDate', 'endDate', 'schedule', 'mode', 'status', 'capacity', 'notes'];
@@ -2955,13 +3187,13 @@ function openCourseDetail(id) {
     (c.notes ? '<div class="mut">' + esc(c.notes) + '</div>' : '');
   renderCourseStudents();
   const enrolledIds = students.filter(s => s.courseId === id).map(s => s.id);
-  $('cdAddSelect').innerHTML = students.filter(s => !enrolledIds.includes(s.id)).map(s => '<option value="' + s.id + '">' + esc(s.name) + ' — ' + esc(s.center || '') + '</option>').join('') || '<option value="">— لا توجد طالبات متاحات —</option>';
+  $('cdAddSelect').innerHTML = students.filter(s => !enrolledIds.includes(s.id)).map(s => '<option value="' + esc(s.id) + '">' + esc(s.name) + ' — ' + esc(s.center || '') + '</option>').join('') || '<option value="">— لا توجد طالبات متاحات —</option>';
   $('courseDetailModal').classList.remove('hidden');
 }
 function renderCourseStudents() {
   const list = students.filter(s => s.courseId === detailCourseId);
   $('cdCount').textContent = list.length;
-  $('cdStudents').innerHTML = list.length ? list.map(s => '<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 4px; border-bottom:1px dashed var(--line)"><span>🎓 <b>' + esc(s.name) + '</b> <span class="mut">' + esc(s.level || '') + ' • ' + esc(s.phone || '') + '</span></span><button class="btn btn-danger btn-sm" onclick="unenroll(\'' + s.id + '\')">إزالة</button></div>').join('') : '<p class="mut">لا توجد طالبات مسجلات بعد</p>';
+  $('cdStudents').innerHTML = list.length ? list.map(s => '<div style="display:flex; justify-content:space-between; align-items:center; padding:7px 4px; border-bottom:1px dashed var(--line)"><span>🎓 <b>' + esc(s.name) + '</b> <span class="mut">' + esc(s.level || '') + ' • ' + esc(s.phone || '') + '</span></span><button class="btn btn-danger btn-sm" onclick="unenroll(\'' + escJs(s.id) + '\')">إزالة</button></div>').join('') : '<p class="mut">لا توجد طالبات مسجلات بعد</p>';
 }
 function enrollSelected() {
   if (!canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه التعديل');
@@ -2986,7 +3218,7 @@ function renderTeachers() {
   const q = ($('teacherQ').value || '').trim().toLowerCase();
   const list = teachers.filter(t => !q || (t.name + ' ' + t.idNo + ' ' + t.phone + ' ' + t.center + ' ' + (t.specialty || '') + ' ' + (t.courseType || '')).toLowerCase().includes(q));
   $('teachersCount').textContent = 'عدد المدرّسات: ' + list.length;
-  $('teacherBody').innerHTML = list.map(t => '<tr onclick="openTeacher(\'' + t.id + '\')"><td data-label="الاسم"><b>' + esc(t.name) + '</b></td><td data-label="الهوية">' + esc(t.idNo) + '</td><td data-label="الجوال">' + phoneCell(t.phone) + '</td><td data-label="المركز">' + esc(t.center) + '</td><td data-label="المحافظة">' + esc(t.gov) + '</td><td data-label="القسم">' + esc(t.dept) + '</td><td data-label="التخصص">' + esc(t.specialty) + '</td><td data-label="ملاحظات" class="mut">' + esc(t.notes) + '</td></tr>').join('') ||
+  $('teacherBody').innerHTML = list.map(t => '<tr onclick="openTeacher(\'' + escJs(t.id) + '\')"><td data-label="الاسم"><b>' + esc(t.name) + '</b></td><td data-label="الهوية">' + esc(t.idNo) + '</td><td data-label="الجوال">' + phoneCell(t.phone) + '</td><td data-label="المركز">' + esc(t.center) + '</td><td data-label="المحافظة">' + esc(t.gov) + '</td><td data-label="القسم">' + esc(t.dept) + '</td><td data-label="التخصص">' + esc(t.specialty) + '</td><td data-label="ملاحظات" class="mut">' + esc(t.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد مدرّسات بعد</td></tr>';
   buildCourseFilters();
 }
@@ -3058,12 +3290,12 @@ function renderStudents() {
     return true;
   });
   $('studentsCount').textContent = 'عدد الطالبات: ' + list.length;
-  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="مستوى الدورة">' + esc(s.level || '—') + (studentAttendance(s) != null ? ' <span class="pill waj">✅ حضور ' + studentAttendance(s) + '%</span>' : '') + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
+  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + escJs(s.id) + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="مستوى الدورة">' + esc(s.level || '—') + (studentAttendance(s) != null ? ' <span class="pill waj">✅ حضور ' + studentAttendance(s) + '%</span>' : '') + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد طالبات بعد</td></tr>';
 }
 const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'attendancePct', 'progressNotes', 'notes'];
 function fillCourseSelect(sel, val) {
-  sel.innerHTML = '<option value="">— بدون دورة —</option>' + courses.map(c => '<option value="' + c.id + '"' + (c.id === val ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
+  sel.innerHTML = '<option value="">— بدون دورة —</option>' + courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === val ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
 }
 function openStudent(id, presetCourse) {
   const s = id ? students.find(x => x.id === id) : null;
@@ -3348,7 +3580,7 @@ function sanadList() { return (state && Array.isArray(state.sanad)) ? state.sana
 function saveSanad() { try { LS.set('daquran_sanad', state.sanad); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
 function applySanad(list) {
   if (!Array.isArray(list)) return;
-  state.sanad = normObjArray(list);
+  state.sanad = sanitizeIdList(normObjArray(list), 'id');
   try { LS.set('daquran_sanad', state.sanad); } catch (e) {}
 }
 function fmtSanadDate(iso) {
@@ -3541,7 +3773,7 @@ function certList() { return (state && Array.isArray(state.certificates)) ? stat
 function saveCertificates() { try { LS.set('daquran_certificates', state.certificates); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
 function applyCertificates(list) {
   if (!Array.isArray(list)) return;
-  state.certificates = normObjArray(list);
+  state.certificates = sanitizeIdList(normObjArray(list), 'id');
   try { LS.set('daquran_certificates', state.certificates); } catch (e) {}
 }
 function nextCertSerial(dateIso) {
@@ -3562,6 +3794,46 @@ function certVerifyPayload(entry) {
 }
 function certVerifyUrl(entry) {
   return 'https://qiraat-awkaf.mnea2026.workers.dev/verify.html#' + certB64UrlEncode(certVerifyPayload(entry));
+}
+/* سجل التحقق الخادمي: كل شهادة تُسجَّل برقمها التسلسلي في certVerify حتى تتحقق
+   صفحة QR من السجل نفسه لا من بيانات الرابط فقط. فشل التسجيل لا يعطّل الإصدار. */
+function certVerifyDoc(entry) {
+  return {
+    serial: String(entry.serial || '').slice(0, 20),
+    name: String(entry.name || '').slice(0, 120),
+    type: String(entry.type || '').slice(0, 60),
+    detail: String(entry.detail || '').slice(0, 300),
+    date: String(entry.date || '').slice(0, 10),
+    issuer: String(entry.issuer || '').slice(0, 120),
+    issuedAt: Number(entry.issuedAt) || Date.now()
+  };
+}
+async function registerCertVerify(entry, quiet) {
+  try {
+    if (!entry || !entry.serial) return false;
+    if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return false;
+    const s = session();
+    if (!s || (s.role !== 'admin' && s.role !== 'editor')) return false;
+    await Cloud.db.collection('certVerify').doc(entry.serial).set(certVerifyDoc(entry));
+    return true;
+  } catch (e) {
+    console.warn('certVerify register failed', e && e.code ? e.code : '');
+    if (!quiet) toast('warning', 'تنبيه سجل التحقق ⚠️', 'صدرت الشهادة لكن تعذّر تسجيلها في سجل التحقق الخادمي — جرّبي زر «تسجيل الشهادات السابقة» لاحقاً.');
+    return false;
+  }
+}
+async function backfillCertVerify() {
+  if (!isAdmin()) return toast('error', 'غير مصرح ⛔', 'تسجيل الشهادات السابقة في سجل التحقق للمديرة فقط');
+  if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return toast('error', 'لا يوجد ربط سحابي', 'سجل التحقق يعمل مع الربط السحابي فقط');
+  const list = certList().filter(c => c && c.serial);
+  if (!list.length) return toast('info', 'تنبيه', 'لا توجد شهادات في الأرشيف بعد');
+  let okCount = 0, failCount = 0;
+  for (const entry of list) {
+    if (await registerCertVerify(entry, true)) okCount++; else failCount++;
+  }
+  logActivity('تسجيل الشهادات في سجل التحقق', okCount + ' شهادة');
+  if (failCount) toast('warning', 'اكتمل جزئياً ⚠️', 'سُجّلت ' + okCount + ' شهادة وتعذّر تسجيل ' + failCount + ' — تحققي من الاتصال وحاولي مجدداً.');
+  else toast('success', 'تم ✔️', 'سُجّلت كل الشهادات (' + okCount + ') في سجل التحقق الخادمي');
 }
 const _certQrCache = {};
 function certQrDataUrl(entry) {
@@ -3609,7 +3881,7 @@ function issueCertificate(data, allow) {
       const existing = certList().find(c => c.sourceRef === fields.sourceRef);
       if (existing) {
         const changed = ['name','type','detail','issuer','date'].some(k => String(existing[k] || '') !== String(fields[k] || ''));
-        if (changed) { Object.assign(existing, fields); saveCertificates(); }
+        if (changed) { Object.assign(existing, fields); saveCertificates(); registerCertVerify(existing); }
         return existing;
       }
     }
@@ -3619,6 +3891,7 @@ function issueCertificate(data, allow) {
     if (!Array.isArray(state.certificates)) state.certificates = [];
     state.certificates.unshift(entry);
     saveCertificates();
+    registerCertVerify(entry);
     logActivity('إصدار شهادة', entry.serial + ' — ' + entry.name + ' — ' + entry.type);
     if (typeof renderCerts === 'function') safeStep('renderCerts', renderCerts);
     return entry;
@@ -3673,6 +3946,7 @@ async function deleteCertificate(id) {
   if (!okDel) return;
   state.certificates = certList().filter(c => c.id !== id);
   saveCertificates();
+  try { if (typeof Cloud !== 'undefined' && Cloud.enabled && Cloud.db && entry.serial) Cloud.db.collection('certVerify').doc(entry.serial).delete().catch(() => {}); } catch (e) {}
   logActivity('حذف شهادة من الأرشيف', entry.serial + ' — ' + entry.name);
   renderCerts();
   toast('success', 'تم الحذف', entry.serial);
@@ -3736,6 +4010,7 @@ function renderCerts() {
       .map(x => '<div class="stat"><div>' + x[0] + '</div><div class="num">' + esc(x[1]) + '</div><div class="lbl">' + esc(x[2]) + '</div></div>').join('');
     $('certByType').innerHTML = list.length ? barsHtml(Object.entries(byType).sort((a, b) => b[1] - a[1]), list.length) : '<p class="mut">لا توجد شهادات صادرة بعد.</p>';
     const issueBtn = $('certIssueBtn'); if (issueBtn) issueBtn.style.display = canEdit('certs') ? '' : 'none';
+    const bfBtn = $('certBackfillBtn'); if (bfBtn) bfBtn.classList.toggle('hidden', !isAdmin());
     const q = (($('certQ') && $('certQ').value) || '').trim().toLowerCase();
     const ft = $('certFType') ? $('certFType').value : '';
     const fy = $('certFYear') ? $('certFYear').value : '';
@@ -3831,10 +4106,10 @@ function renderUsers() {
     users.map(u => '<div style="display:flex; gap:8px; align-items:center; flex-wrap:wrap; padding:9px 4px; border-bottom:1px dashed var(--line)">' +
       '<b style="min-width:110px">👤 ' + esc(u.username) + '</b>' +
       '<span class="mut">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span>' +
-      '<select onchange="setUserRole(\'' + esc(u.username) + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
+      '<select onchange="setUserRole(\'' + escJs(u.username) + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
       ['admin', 'editor', 'viewer'].map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
-      '<button class="btn btn-ghost btn-sm" onclick="resetUserPass(\'' + esc(u.username) + '\')">🔑 إعادة تعيين كلمة المرور</button>' +
-      '<button class="btn btn-danger btn-sm" onclick="deleteUser(\'' + esc(u.username) + '\')">حذف</button></div>').join('') +
+      '<button class="btn btn-ghost btn-sm" onclick="resetUserPass(\'' + escJs(u.username) + '\')">🔑 إعادة تعيين كلمة المرور</button>' +
+      '<button class="btn btn-danger btn-sm" onclick="deleteUser(\'' + escJs(u.username) + '\')">حذف</button></div>').join('') +
     '<div style="margin-top:14px"><b>➕ إضافة موظفة / مستخدم جديد</b>' +
     '<div class="form-grid" style="margin-top:8px">' +
     '<div class="field"><label>اسم المستخدم</label><input id="nu_name"></div>' +
@@ -3845,7 +4120,7 @@ function renderUsers() {
 async function addUser() {
   const name = $('nu_name').value.trim(), pass = $('nu_pass').value, role = $('nu_role').value;
   if (!name) { markInvalid($('nu_name'), 'اسم المستخدم مطلوب'); focusInvalid($('nu_name')); return; }
-  if (pass.length < 6) { markInvalid($('nu_pass'), 'كلمة المرور 6 أحرف على الأقل'); focusInvalid($('nu_pass')); return; }
+  if (pass.length < 8) { markInvalid($('nu_pass'), 'كلمة المرور 8 أحرف على الأقل'); focusInvalid($('nu_pass')); return; }
   const users = DB.loadUsers();
   if (users.some(u => u.username.toLowerCase() === name.toLowerCase())) { markInvalid($('nu_name'), 'اسم المستخدم موجود من قبل'); focusInvalid($('nu_name')); return; }
   users.push({ username: name, passHash: await sha256(pass), role: role, mustChange: true, createdAt: Date.now() });
@@ -3863,7 +4138,7 @@ function setUserRole(username, role) {
 async function resetUserPass(username) {
   const users = DB.loadUsers();
   const u = users.find(x => x.username === username); if (!u) return;
-  const temp = 'dq' + Math.floor(1000 + Math.random() * 9000);
+  const temp = generateTempPassword();
   u.passHash = await sha256(temp); u.mustChange = true;
   DB.saveUsers(users);
   confirmDialog({ title: 'كلمة مرور مؤقتة', text: 'كلمة المرور المؤقتة للمستخدم ' + username + ' هي: ' + temp + '\nأعطيها للموظفة شخصياً، وسيُطلب منها تغييرها عند الدخول.', icon: '🔑', confirmText: 'حسناً', hideCancel: true });
@@ -3942,9 +4217,8 @@ function tempDurationOptions(sel) {
   return TEMP_DURATIONS.map(d => '<option value="' + d[0] + '"' + (sel === d[0] ? ' selected' : '') + '>' + d[1] + '</option>').join('');
 }
 function generateTempPassword() {
-  const words = ['noor','safa','huda','sama','ward','fajr','badr','layl','qamar','shams'];
-  const w = words[Math.floor(Math.random() * words.length)];
-  return w + '-' + Math.floor(1000 + Math.random() * 9000);
+  /* 16 حرفاً بعشوائية تشفيرية (حروف + أرقام، بلا أحرف ملتبسة) */
+  return cryptoRandString(16, 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghjkmnpqrstuvwxyz23456789');
 }
 function fillTempPassword() { const el = $('tu_pass'); if (el) { el.type = 'text'; el.value = generateTempPassword(); } }
 function onTempDurationChange() {
@@ -3969,7 +4243,7 @@ async function addTempUser() {
     markInvalid($('tu_username'), 'اسم المستخدم: أحرف إنجليزية صغيرة وأرقام و . _ - فقط، من ٣ إلى ٣٠ حرفاً، ويبدأ بحرف أو رقم');
     focusInvalid($('tu_username')); return;
   }
-  if (pass.length < 6) { markInvalid($('tu_pass'), 'كلمة المرور 6 أحرف على الأقل'); focusInvalid($('tu_pass')); return; }
+  if (pass.length < 8) { markInvalid($('tu_pass'), 'كلمة المرور 8 أحرف على الأقل'); focusInvalid($('tu_pass')); return; }
   const expiresAt = tempExpiryFromForm();
   if (!expiresAt || expiresAt <= Date.now()) { toast('error', 'المدة غير صحيحة', 'اختاري مدة أو تاريخ انتهاء في المستقبل'); return; }
   const perms = {};
@@ -4009,7 +4283,7 @@ async function addTempUser() {
   } catch (e) {
     const msg = e && e.code === 'auth/admin-restricted-operation' ? 'إنشاء الحسابات مقفل من إعدادات Firebase — فعّلي «Enable create (sign-up)» من Authentication ← Settings ← User actions'
       : e && e.code === 'auth/email-already-in-use' ? 'اسم المستخدم مستخدم بالفعل — اختاري اسماً آخر'
-      : e && e.code === 'auth/weak-password' ? 'كلمة المرور ضعيفة — 6 أحرف على الأقل'
+      : e && e.code === 'auth/weak-password' ? 'كلمة المرور ضعيفة — 8 أحرف على الأقل'
       : 'تعذّر إنشاء الحساب المؤقت: ' + (e && e.message ? e.message : e);
     toast('error', 'خطأ', msg);
   } finally {
@@ -4082,24 +4356,24 @@ async function renderCloudUsers(box) {
       tempStatusHtml(u) +
       '<span class="mut">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span>' +
       (isTempProfile(u) ? '<span class="mut">⏳ ينتهي: ' + fmtAccountDate(u.expiresAt) + ' (المتبقي: ' + fmtRemaining(u.expiresAt) + ')</span>' : '') +
-      '<select onchange="setCloudUserRole(\'' + u.uid + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
+      '<select onchange="setCloudUserRole(\'' + escJs(u.uid) + '\', this.value)" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' +
       (isTempProfile(u) ? ['editor','viewer'] : ['admin','editor','viewer']).map(r => '<option value="' + r + '"' + (u.role === r ? ' selected' : '') + '>' + roleLabel(r) + '</option>').join('') + '</select>' +
       (isTempProfile(u)
         ? '<select id="ext_' + u.uid + '" style="padding:8px; border-radius:10px; border:1px solid var(--line); background:var(--input-bg); color:var(--text)">' + tempDurationOptions(86400000) + '</select>' +
-          '<button class="btn btn-ghost btn-sm" onclick="extendTempUser(\'' + u.uid + '\')">⏳ تمديد</button>'
-        : '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + u.uid + '\')">📧 رابط تغيير كلمة المرور</button>') +
-      '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + u.uid + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
-      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + u.uid + '\')">🗑 حذف</button>' +
+          '<button class="btn btn-ghost btn-sm" onclick="extendTempUser(\'' + escJs(u.uid) + '\')">⏳ تمديد</button>'
+        : '<button class="btn btn-ghost btn-sm" onclick="resetCloudUserPass(\'' + escJs(u.uid) + '\')">📧 رابط تغيير كلمة المرور</button>') +
+      '<button class="btn btn-ghost btn-sm" onclick="toggleCloudUser(\'' + escJs(u.uid) + '\', ' + (u.disabled ? 'false' : 'true') + ')">' + (u.disabled ? '▶️ تفعيل' : '⏸️ إيقاف') + '</button>' +
+      '<button class="btn btn-danger btn-sm" onclick="deleteCloudUser(\'' + escJs(u.uid) + '\')">🗑 حذف</button>' +
 
       '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:700">🔐 صلاحيات الأقسام</summary>' +
-      permsGrid('', u.perms, u.role, sec => "setCloudUserPerm('" + u.uid + "', '" + sec + "', this.value)") +
+      permsGrid('', u.perms, u.role, sec => "setCloudUserPerm('" + escJs(u.uid) + "', '" + sec + "', this.value)") +
       '<p class="mut" style="margin-top:6px">قسم الإعدادات للمديرة فقط دائماً ولا يظهر لأي موظفة.</p></details></div>'
     ).join('') +
     '<div style="margin-top:16px"><b>➕ إضافة موظفة جديدة</b>' +
     '<div class="form-grid" style="margin-top:8px">' +
     '<div class="field"><label>الاسم</label><input id="cu_name" placeholder="اسم الموظفة"></div>' +
     '<div class="field"><label>الإيميل</label><input id="cu_email" type="email" dir="ltr" placeholder="name@example.com"></div>' +
-    '<div class="field"><label>كلمة مرور مؤقتة</label><input id="cu_pass" type="password" placeholder="6 أحرف على الأقل"></div>' +
+    '<div class="field"><label>كلمة مرور مؤقتة</label><input id="cu_pass" type="password" placeholder="8 أحرف على الأقل"></div>' +
     '<div class="field"><label>الدور</label><select id="cu_role" onchange="document.getElementById(\'cuPerms\').innerHTML = permsGrid(\'cu_perm_\', {}, this.value)"><option value="editor">موظفة إدخال</option><option value="viewer">مشاهدة فقط</option><option value="admin">مديرة</option></select></div>' +
     '</div><b>🔐 صلاحيات الأقسام</b><div id="cuPerms">' + permsGrid('cu_perm_', {}, 'editor') + '</div>' +
     '<button class="btn btn-gold btn-sm" style="margin-top:10px" onclick="withLoading(this, addCloudUser)">إضافة الموظفة</button>' +
@@ -4108,7 +4382,7 @@ async function renderCloudUsers(box) {
     '<div class="form-grid" style="margin-top:8px">' +
     '<div class="field"><label>اسم الموظفة</label><input id="tu_name" placeholder="اسم الموظفة"></div>' +
     '<div class="field"><label>اسم المستخدم (إنجليزي)</label><input id="tu_username" dir="ltr" placeholder="sara2026" autocomplete="off"></div>' +
-    '<div class="field"><label>كلمة المرور</label><div style="display:flex; gap:6px"><input id="tu_pass" type="text" placeholder="6 أحرف على الأقل" style="flex:1"><button type="button" class="btn btn-ghost btn-sm" onclick="fillTempPassword()">🎲 توليد</button></div></div>' +
+    '<div class="field"><label>كلمة المرور</label><div style="display:flex; gap:6px"><input id="tu_pass" type="text" placeholder="8 أحرف على الأقل" style="flex:1"><button type="button" class="btn btn-ghost btn-sm" onclick="fillTempPassword()">🎲 توليد</button></div></div>' +
     '<div class="field"><label>المدة</label><select id="tu_duration" onchange="onTempDurationChange()">' + tempDurationOptions(86400000) + '<option value="custom">تاريخ انتهاء محدد…</option></select></div>' +
     '<div class="field" id="tu_custom_wrap" style="display:none"><label>ينتهي في</label><input id="tu_custom" type="datetime-local"></div>' +
     '<div class="field"><label>الدور</label><select id="tu_role" onchange="document.getElementById(\'tuPerms\').innerHTML = permsGrid(\'tu_perm_\', {}, this.value)"><option value="editor">موظفة إدخال</option><option value="viewer">مشاهدة فقط</option></select></div>' +
@@ -4120,7 +4394,7 @@ async function addCloudUser() {
   const name = $('cu_name').value.trim(), email = $('cu_email').value.trim(), pass = $('cu_pass').value, role = $('cu_role').value;
   if (!name) { markInvalid($('cu_name'), 'الاسم مطلوب'); focusInvalid($('cu_name')); return; }
   if (!email || email.indexOf('@') < 0) { markInvalid($('cu_email'), 'إيميل صحيح مطلوب'); focusInvalid($('cu_email')); return; }
-  if (pass.length < 6) { markInvalid($('cu_pass'), 'كلمة المرور 6 أحرف على الأقل'); focusInvalid($('cu_pass')); return; }
+  if (pass.length < 8) { markInvalid($('cu_pass'), 'كلمة المرور 8 أحرف على الأقل'); focusInvalid($('cu_pass')); return; }
   const perms = {};
   SECTIONS.forEach(sec => { const el = $('cu_perm_' + sec); if (el) perms[sec] = el.value; });
   let secondary = null;
@@ -4144,7 +4418,7 @@ async function addCloudUser() {
   } catch (e) {
     const msg = e && e.code === 'auth/admin-restricted-operation' ? 'إنشاء الحسابات مقفل من إعدادات Firebase — فعّلي «Enable create (sign-up)» من Authentication ← Settings ← User actions'
       : e && e.code === 'auth/email-already-in-use' ? 'هذا الإيميل مسجّل من قبل'
-      : e && e.code === 'auth/weak-password' ? 'كلمة المرور ضعيفة — 6 أحرف على الأقل'
+      : e && e.code === 'auth/weak-password' ? 'كلمة المرور ضعيفة — 8 أحرف على الأقل'
       : e && e.code === 'auth/invalid-email' ? 'الإيميل غير صحيح'
       : 'تعذّرت الإضافة: ' + (e && e.message ? e.message : e);
     toast('error', 'خطأ', msg);
@@ -4352,6 +4626,7 @@ function importExcel() {
   if (!canEdit('data')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الاستيراد');
   const f = $('impExcel').files[0];
   if (!f) return toast('info', 'تنبيه', 'اختر ملف الإكسل أولاً');
+  if (importFileTooBig(f)) return importTooBigToast();
   if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة قراءة الإكسل غير متاحة (تحقق من الإنترنت)');
   showImportOverlay();
   const reader = new FileReader();
@@ -4371,6 +4646,7 @@ function importExcel() {
 function readJsonFile(inputId, cb) {
   const f = $(inputId).files[0];
   if (!f) return toast('info', 'تنبيه', 'اختر الملف أولاً');
+  if (importFileTooBig(f)) return importTooBigToast();
   showImportOverlay();
   const reader = new FileReader();
   reader.onload = e => { try { cb(JSON.parse(e.target.result)); } catch (err) { hideImportOverlay(); toast('error', 'خطأ', 'الملف غير صالح: ' + err.message); } };
@@ -4380,14 +4656,14 @@ function importJson() {
   if (!canEdit('data')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية الاستيراد');
   readJsonFile('impJson', data => {
     const arr = Array.isArray(data) ? data : (data.records || []);
-    const mapped = arr.map(r => Object.assign({ _id: uid() }, r));
+    const mapped = normObjArray(arr).map(r => Object.assign({}, r, { _id: uid() })); /* معرّف الملف لا يُوثق به أبداً */
     applyImported(mapped, 'ملف JSON');
   });
 }
 function download(name, content, type) {
   const a = document.createElement('a');
   a.href = URL.createObjectURL(new Blob([content], { type: type || 'application/octet-stream' }));
-  a.download = name; a.click();
+  a.download = safeDownloadName(name, 'download'); a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 const EXPORT_HEADERS = [['num', 'م'], ['name', 'الاسم رباعي'], ['idNo', 'رقم الهوية'], ['phone', 'الجوال'], ['center', 'اسم المركز'], ['centerAddr', 'عنوان المركز'], ['students', 'عدد الطالبات'], ['supervisor', 'مشرفة المركز'], ['contract', 'نوع العقد'], ['schedule', 'الموعد'], ['mode', 'وجاهي / الكتروني'], ['dept', 'القسم'], ['gov', 'المحافظة'], ['region', 'المنطقة'], ['notes', 'ملاحظات']];
@@ -4396,23 +4672,23 @@ function exportExcel(all) {
   const list = all ? records : filteredRecords();
   const aoa = [EXPORT_HEADERS.map(h => h[1])].concat(list.map(r => EXPORT_HEADERS.map(h => r[h[0]] || '')));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'العاملات');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sanitizeExportAoa(aoa)), 'العاملات');
   if (all) {
     const cs = [['العنوان', 'المركز', 'المدرّسة', 'المحافظة', 'القسم', 'البدء', 'الانتهاء', 'الموعد', 'النمط', 'الحالة', 'السعة', 'المسجلات', 'ملاحظات']]
       .concat(courses.map(c => [c.title, c.center, c.teacher, c.gov, c.dept, c.startDate, c.endDate, c.schedule, c.mode, courseStatus(c), c.capacity, students.filter(s => s.courseId === c.id).length, c.notes]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(cs), 'الدورات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sanitizeExportAoa(cs)), 'الدورات');
     const ts = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'القسم', 'التخصص', 'ملاحظات']]
       .concat(teachers.map(t => [t.name, t.idNo, t.phone, t.center, t.gov, t.dept, t.specialty, t.notes]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ts), 'المدرسات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sanitizeExportAoa(ts)), 'المدرسات');
     const ss = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'الدورة', 'مستوى الدورة', 'نسبة الحضور', 'ملاحظات المتابعة', 'ملاحظات']]
       .concat(students.map(s => [s.name, s.idNo, s.phone, s.center, s.gov, courseTitle(s.courseId), s.level, s.attendancePct == null ? '' : s.attendancePct, s.progressNotes || '', s.notes]));
-    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ss), 'الطالبات');
+    XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sanitizeExportAoa(ss)), 'الطالبات');
   }
   XLSX.writeFile(wb, 'سجلات-دار-القرآن-' + todayStr() + '.xlsx');
 }
 function exportCsv() {
   const list = filteredRecords();
-  const rows = [EXPORT_HEADERS.map(h => h[1])].concat(list.map(r => EXPORT_HEADERS.map(h => '"' + String(r[h[0]] || '').replace(/"/g, '""') + '"')));
+  const rows = [EXPORT_HEADERS.map(h => h[1])].concat(list.map(r => EXPORT_HEADERS.map(h => '"' + String(csvSafeCell(String(r[h[0]] || ''))).replace(/"/g, '""') + '"')));
   download('سجلات-دار-القرآن-' + todayStr() + '.csv', '\ufeff' + rows.map(r => r.join(',')).join('\n'), 'text/csv;charset=utf-8');
 }
 function printReport() {
@@ -4447,7 +4723,7 @@ function importBackup() {
     if (Array.isArray(data.meetings)) applyMeetings(data.meetings);
     if (Array.isArray(data.tasks)) applyTasks(data.tasks);
     if (Array.isArray(data.archive)) applyArchive(data.archive);
-    records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
+    records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students); sanitizeAllIds();
     if (Array.isArray(data.users) && data.users.length) DB.saveUsers(data.users);
     DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents(); saveSanad(); saveCertificates(); saveMail(); saveMeetings(); saveTasks(); saveArchive(); saveCertificates(); saveMail(); saveMeetings(); saveTasks(); saveArchive();
     syncPersonIndex('مشرفة', oldRecords, records);
@@ -4630,10 +4906,15 @@ function docxXmlToText(xml) {
 }
 async function readDocxText(file) {
   if (typeof JSZip === 'undefined') throw new Error('مكتبة قراءة ملفات Word غير متاحة (تحقق من الإنترنت)');
+  if (importFileTooBig(file)) throw new Error('حجم الملف يتجاوز 10MB');
   const zip = await JSZip.loadAsync(await file.arrayBuffer());
   const entry = zip.file('word/document.xml');
   if (!entry) throw new Error('ملف Word غير صالح');
-  return docxXmlToText(await entry.async('string'));
+  const uncompressed = entry._data && Number(entry._data.uncompressedSize);
+  if (uncompressed && uncompressed > 20 * 1024 * 1024) throw new Error('محتوى ملف Word ضخم جداً بعد فك الضغط');
+  const xml = await entry.async('string');
+  if (xml.length > 20 * 1024 * 1024) throw new Error('محتوى ملف Word ضخم جداً بعد فك الضغط');
+  return docxXmlToText(xml);
 }
 function sanadDuplicate(item, list) {
   if (!item || !String(item.name || '').trim()) return false;
@@ -4714,7 +4995,9 @@ async function importSanadDocs() {
   const items = [], errors = [];
   for (const f of files) {
     try {
+      if (importFileTooBig(f)) throw new Error('حجم الملف يتجاوز 10MB');
       const text = /\.docx$/i.test(f.name) ? await readDocxText(f) : await f.text();
+      if (String(text || '').length > 2000000) throw new Error('محتوى الملف ضخم جداً');
       if (!String(text || '').trim()) throw new Error('الملف فارغ');
       const rx = extractSanadRegex(text);
       const ai = await extractSanadAi(text);
@@ -4735,7 +5018,7 @@ function exportSanadExcel() {
   const list = sanadList();
   const aoa = [SANAD_EXPORT_HEADERS.map(h => h[1])].concat(list.map(r => SANAD_EXPORT_HEADERS.map(h => h[0] === 'ijazaType' ? sanadTypeLabel(r[h[0]]) : (r[h[0]] || ''))));
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'الأسانيد');
+  XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(sanitizeExportAoa(aoa)), 'الأسانيد');
   XLSX.writeFile(wb, 'الأسانيد-' + todayStr() + '.xlsx');
   logActivity('تصدير الأسانيد Excel', list.length + ' إجازة');
   toast('success', 'تم ✔️', 'تم تصدير ' + list.length + ' إجازة');
@@ -4822,6 +5105,7 @@ function importSanadExcel() {
   const inp = $('impSanadExcel');
   const f = inp && inp.files && inp.files[0];
   if (!f) return toast('info', 'تنبيه', 'اختر ملف أسانيد إكسل أو CSV أولاً');
+  if (importFileTooBig(f)) return importTooBigToast();
   if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة قراءة الإكسل غير متاحة (تحقق من الإنترنت)');
   showImportOverlay();
   const reader = new FileReader();
@@ -4968,7 +5252,7 @@ function buildAiContext() {
 async function discoverModels(key) {
   let resp;
   try {
-    resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(key));
+    resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models', { headers: { 'x-goog-api-key': key } });
   } catch (e) {
     const err = new Error('network');
     err.network = true;
@@ -5009,8 +5293,8 @@ function aiCachedCandidates() {
   } catch (e) { return []; }
 }
 async function geminiGenerate(key, model, promptText) {
-  const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(key), {
-    method: 'POST', headers: { 'Content-Type': 'application/json' },
+  const resp = await fetch('https://generativelanguage.googleapis.com/v1beta/models/' + model + ':generateContent', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({ contents: [{ parts: [{ text: promptText }] }] })
   });
   if (!resp.ok) {
@@ -5076,7 +5360,7 @@ async function askAssistant() {
   const text = inp.value.trim(); if (!text) return;
   inp.value = '';
   addMsg(text, 'me');
-  const key = localStorage.getItem('daquran_ai_key') || '';
+  const key = canUseAiKey() ? (localStorage.getItem('daquran_ai_key') || '') : '';
   if (!key) { addMsg(localAnswer(text), 'bot'); return; }
   const wait = addMsg('⏳ لحظة... أستشير الذكاء الاصطناعي', 'bot');
   const prompt = 'أنت مساعد ذكي لإدارة قسم القراءات (وزارة الأوقاف والشؤون الدينية الفلسطينية). أجب بالعربية باختصار ووضوح، واستخدم فقط البيانات التالية؛ إذا لم تكن الإجابة موجودة في البيانات قل ذلك بلطف. يمكنك حساب المجاميع والمقارنات من دليل المراكز.\n\nالبيانات:\n' + buildAiContext() + '\n\nالسؤال: ' + text;
@@ -5118,7 +5402,7 @@ function askChip(btn) { $('chatInput').value = btn.textContent; askAssistant(); 
 const GEN_STORE = {};
 const GEN_PREFIX = { letter: 'genLetter', report: 'genReport', cert: 'genCert', ad: 'genAd', exam: 'genExam', free: 'genFree' };
 const GEN_FORMAT = 'اكتب بالعربية الفصيحة الرسمية، بنص نظيف منظم: العناوين تبدأ بـ #، والنقاط تبدأ بـ -، والكلمات المهمة بين **. لا تستخدم HTML ولا جداول، ولا تضف أي شرح خارج النص المطلوب.';
-function aiGenKey() { try { return localStorage.getItem('daquran_ai_key') || ''; } catch (e) { return ''; } }
+function aiGenKey() { if (!canUseAiKey()) return ''; try { return localStorage.getItem('daquran_ai_key') || ''; } catch (e) { return ''; } }
 let _genLogoSrcCache = '';
 function genLogoSrc() {
   if (_genLogoSrcCache) return _genLogoSrcCache;
@@ -5282,7 +5566,11 @@ function buildCertTextPrompt(occasion) {
 /* ---------- تجهيز القسم ---------- */
 function renderAiGen() {
   const n = $('aigenKeyNotice');
-  if (n) n.classList.toggle('hidden', !!aiGenKey());
+  if (n) {
+    n.classList.toggle('hidden', !!aiGenKey());
+    const sp = n.querySelector('span');
+    if (sp && !canUseAiKey()) sp.innerHTML = '🔐 <b>التوليد بالذكاء الاصطناعي متاح للمديرة والمحرّرات فقط</b> — حسابك الحالي لا يستلم مفتاح الذكاء الاصطناعي. شهادات التقدير تعمل بدون مفتاح.';
+  }
   const cs = $('genCertCourse');
   if (cs) {
     const cur = cs.value;
@@ -5570,7 +5858,7 @@ async function renderBackups() {
       (ids.length ? ids.map(id =>
         '<div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap; padding:8px 4px; border-bottom:1px dashed var(--line)">' +
         '<b>🗄️ نسخة ' + esc(id.replace('backup-', '')) + '</b>' +
-        '<button class="btn btn-ghost btn-sm" style="margin-inline-start:auto" onclick="restoreCloudBackup(\'' + esc(id) + '\')">↩️ استعادة</button></div>'
+        '<button class="btn btn-ghost btn-sm" style="margin-inline-start:auto" onclick="restoreCloudBackup(\'' + escJs(id) + '\')">↩️ استعادة</button></div>'
       ).join('') : '<p class="mut">لا توجد نسخ احتياطية سحابية بعد — ستُحفظ أول نسخة تلقائياً عند فتح المنصة.</p>');
   } catch (e) {
     box.innerHTML = '<p class="mut">تعذّر تحميل النسخ الاحتياطية — تحققي من الاتصال.</p>';
@@ -5595,7 +5883,7 @@ async function restoreCloudBackup(id) {
     if (Array.isArray(d.meetings)) applyMeetings(d.meetings);
     if (Array.isArray(d.tasks)) applyTasks(d.tasks);
     if (Array.isArray(d.archive)) applyArchive(d.archive);
-    records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
+    records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students); sanitizeAllIds();
     logActivity('استعادة نسخة احتياطية', id);
     DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents(); saveSanad();
     syncPersonIndex('مشرفة', oldRecords, records);
@@ -5660,6 +5948,12 @@ async function syncAiKeyFromCloud() {
   if (_aiKeySyncing) return;
   if (typeof Cloud === 'undefined' || !Cloud.enabled || !Cloud.db) return;
   const s = session(); if (!s) return;
+  if (!canUseAiKey()) {
+    /* المشاهدة والحسابات المؤقتة لا تستلم مفتاح الذكاء الاصطناعي أبداً، وأي نسخة قديمة تُمسح */
+    try { localStorage.removeItem('daquran_ai_key'); localStorage.removeItem('daquran_ai_model'); localStorage.removeItem('daquran_ai_models'); } catch (e) {}
+    _aiCloudState = 'none'; aiKeyStatusRender();
+    return;
+  }
   _aiKeySyncing = true;
   try {
     const doc = await Cloud.db.collection('daquran').doc('aiConfig').get();
@@ -5821,7 +6115,7 @@ const Cloud = {
       this.enterOrLock(user, cache.name || user.email);
       recordLogin(!!_justLoggedIn); _justLoggedIn = false;
       startTempExpiryWatch();
-      maybeAutoBackup(); syncAiKeyFromCloud();
+      maybeAutoBackup(); syncAiKeyFromCloud(); checkSecurityAlerts(true);
       return;
     }
     const u = res.data;
@@ -5848,7 +6142,7 @@ const Cloud = {
     this.enterOrLock(user, u.name || user.email);
     recordLogin(!!_justLoggedIn); _justLoggedIn = false;
     startTempExpiryWatch();
-    maybeAutoBackup(); syncAiKeyFromCloud();
+    maybeAutoBackup(); syncAiKeyFromCloud(); checkSecurityAlerts(true);
   },
   _profileUnsub: null, _forceSigningOut: false,
   stopProfileWatch() {
@@ -5895,13 +6189,17 @@ const Cloud = {
     location.reload(); // إعادة تحميل كاملة تمسح البيانات من الذاكرة وتعود لشاشة الدخول
   },
   async login(identifier, pass) {
+    if (refreshLoginLockout()) return;
     _justLoggedIn = true; // دخول يدوي بكلمة المرور الآن = لا شاشة قفل بصمة
     try {
       await this.auth.signInWithEmailAndPassword(loginIdentifierToEmail(identifier), pass);
+      resetLoginLockout(); // دخول ناجح = تصفير عدّاد الفشل ومستوى الحظر
     } catch (e) {
       _justLoggedIn = false;
-      if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-email')) {
-        showLoginError('خطأ باسم المستخدم أو كلمة المرور'); markInvalid($('loginPass'), ''); return;
+      if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-email' || e.code === 'auth/too-many-requests')) {
+        if (recordLoginFailure(identifier)) showLoginError(lockoutMessage());
+        else showLoginError('خطأ باسم المستخدم أو كلمة المرور');
+        markInvalid($('loginPass'), ''); return;
       }
       showLoginError('تعذّر تسجيل الدخول — تحققي من الاتصال وحاولي مجدداً.');
     }
@@ -5948,7 +6246,7 @@ const Cloud = {
           if (Array.isArray(d.meetings)) applyMeetings(d.meetings);
           if (Array.isArray(d.tasks)) applyTasks(d.tasks);
           if (Array.isArray(d.archive)) applyArchive(d.archive);
-          records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
+          records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students); sanitizeAllIds();
         } finally { this._suppress = false; _applyingCloud = false; }
         syncPersonIndex('مشرفة', oldRecords, records);
         syncPersonIndex('مدرّسة', oldTeachers, teachers);
@@ -6083,9 +6381,9 @@ function renderRegistrations() {
       '<div class="reg-row"><span>🕐 تاريخ الإرسال</span><b>' + fmtRegDate(r.createdAt) + '</b></div>' +
       (r.notes ? '<div class="reg-row"><span>📝 ملاحظات</span><b>' + esc(r.notes) + '</b></div>' : '') +
       '<div class="reg-actions">' +
-      (isNew ? '<button class="btn btn-gold btn-sm" onclick="acceptRegistration(this, \'' + fid + '\')">' + acceptLabel + '</button>' : '') +
+      (isNew ? '<button class="btn btn-gold btn-sm" onclick="acceptRegistration(this, \'' + escJs(fid) + '\')">' + acceptLabel + '</button>' : '') +
       (st === 'مقبولة' && r.phone ? '<a class="btn btn-ghost btn-sm" target="_blank" rel="noopener" href="' + esc(waAcceptLink(r.studentName, r.phone)) + '">💬 واتساب</a>' : '') +
-      '<button class="btn btn-danger btn-sm" onclick="deleteRegistration(this, \'' + fid + '\')">🗑 حذف</button>' +
+      '<button class="btn btn-danger btn-sm" onclick="deleteRegistration(this, \'' + escJs(fid) + '\')">🗑 حذف</button>' +
       '</div></div>';
   }).join('') || '<div class="card"><p class="mut" style="margin:0">لا توجد طلبات تسجيل بعد. شاركي رابط صفحة التسجيل (register.html) مع المشرفات وستظهر طلباتهن هنا فور إرسالها.</p></div>';
 }
@@ -6219,7 +6517,7 @@ function modList(key) { return (state && Array.isArray(state[key])) ? state[key]
 function modSave(key, lsKey) { try { LS.set(lsKey, state[key]); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
 function modApply(key, lsKey, list) {
   if (!Array.isArray(list)) return;
-  state[key] = normObjArray(list);
+  state[key] = sanitizeIdList(normObjArray(list), 'id');
   try { LS.set(lsKey, state[key]); } catch (e) {}
 }
 function modCards(cards) {
@@ -6602,10 +6900,18 @@ function fmtFileSize(n) {
   if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
   return (n / (1024 * 1024)).toFixed(1) + ' MB';
 }
+const ARCHIVE_ALLOWED_EXT = ['pdf','png','jpg','jpeg','gif','webp','doc','docx','xls','xlsx','txt'];
+function archiveFileExt(name) {
+  const m = String(name || '').toLowerCase().match(/\.([a-z0-9]+)$/);
+  return m ? m[1] : '';
+}
 function archiveFileCheck(file) {
-  if (!file) return { ok: false, msg: 'لم يتم اختيار ملف' };
+  if (!file) return { ok: false, title: 'لم يتم اختيار ملف', msg: 'لم يتم اختيار ملف' };
+  if (ARCHIVE_ALLOWED_EXT.indexOf(archiveFileExt(file.name)) === -1) {
+    return { ok: false, title: 'نوع الملف غير مسموح ⛔', msg: 'المرفقات المسموحة داخل الأرشيف: PDF وصور وWord وExcel ونصوص فقط. هذا النوع من الملفات لا يُرفق داخل المنصة — احفظيه برابط خارجي إن لزم.' };
+  }
   if (Number(file.size) >= ARCHIVE_MAX_FILE) {
-    return { ok: false, msg: 'الملف كبير (' + fmtFileSize(file.size) + ') — المرفق داخل المنصة يجب أن يكون أصغر من 700KB. الملفات الكبيرة تُحفظ برابط خارجي: ارفعي الملف إلى Google Drive (أو نحوه) والصقي رابطه في حقل «رابط خارجي للملف».' };
+    return { ok: false, title: 'الملف كبير جداً ⚠️', msg: 'الملف كبير (' + fmtFileSize(file.size) + ') — المرفق داخل المنصة يجب أن يكون أصغر من 700KB. الملفات الكبيرة تُحفظ برابط خارجي: ارفعي الملف إلى Google Drive (أو نحوه) والصقي رابطه في حقل «رابط خارجي للملف».' };
   }
   return { ok: true, msg: '' };
 }
@@ -6616,10 +6922,10 @@ function onArchiveFile(input) {
   const chk = archiveFileCheck(file);
   if (!chk.ok) {
     input.value = '';
-    markInvalid(input, 'الملف أكبر من 700KB — استخدمي رابطاً خارجياً');
-    toast('error', 'الملف كبير جداً ⚠️', chk.msg);
+    markInvalid(input, chk.title || 'الملف مرفوض');
+    toast('error', chk.title || 'الملف مرفوض', chk.msg);
     const info = $('ar_fileInfo');
-    if (info) info.innerHTML = '⚠️ <b>رُفض الملف «' + esc(file.name) + '» (' + fmtFileSize(file.size) + ')</b> — الملفات الكبيرة تُحفظ برابط خارجي (Drive ونحوه)، الصقي الرابط في حقل الرابط الخارجي.';
+    if (info) info.innerHTML = '⚠️ <b>رُفض الملف «' + esc(file.name) + '» (' + fmtFileSize(file.size) + ')</b> — ' + esc(chk.msg);
     return;
   }
   clearInvalid(input);
@@ -6742,9 +7048,12 @@ function deleteArchiveById(id) {
 function downloadArchive(id) {
   const x = archiveList().find(a => a.id === id);
   if (!x || !x.fileData) return toast('error', 'لا يوجد مرفق', 'هذا المستند بلا ملف مرفق داخلي');
+  if (ARCHIVE_ALLOWED_EXT.indexOf(archiveFileExt(x.fileName)) === -1 || String(x.fileData).indexOf('data:') !== 0) {
+    return toast('error', 'نوع الملف غير مسموح ⛔', 'هذا المرفق من نوع غير مسموح بتنزيله من المنصة.');
+  }
   const a = document.createElement('a');
   a.href = x.fileData;
-  a.download = x.fileName || 'archive-file';
+  a.download = safeDownloadName(x.fileName, 'archive-file');
   document.body.appendChild(a); a.click(); a.remove();
   logActivity('تنزيل مرفق أرشيف', x.title);
 }
@@ -6756,7 +7065,7 @@ function openArchiveLink(id) {
 
 
 /* ---------- Global instant search ---------- */
-function escJs(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;'); }
+function escJs(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r/g, '\\r').replace(/\n/g, '\\n').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029'); }
 let _gsTimer = null, _gsReady = false;
 function initGlobalSearch() {
   if (_gsReady) return; _gsReady = true;
@@ -6781,15 +7090,15 @@ function runGlobalSearch() {
   const hit = function () { return Array.prototype.join.call(arguments, ' ').toLowerCase().includes(q); };
   const groups = [];
   const recs = canView('records') ? records.filter(r => hit(r.name || '', r.center || '', r.phone || '', r.supervisor || '')).slice(0, 6) : [];
-  if (recs.length) groups.push({ label: '🗂️ العاملات / السجلات', items: recs.map(r => ({ t: r.name, s: (r.center || '—') + ' • ' + (r.phone || ''), act: "gsGoRecord('" + r._id + "')" })) });
+  if (recs.length) groups.push({ label: '🗂️ العاملات / السجلات', items: recs.map(r => ({ t: r.name, s: (r.center || '—') + ' • ' + (r.phone || ''), act: "gsGoRecord('" + escJs(r._id) + "')" })) });
   const cens = canView('centers') ? centerAgg().filter(c => hit(c.center || '', c.supervisor || '', c.addr || '')).slice(0, 6) : [];
   if (cens.length) groups.push({ label: '🕌 المراكز', items: cens.map(c => ({ t: c.center, s: c.staff + ' عاملات • ' + c.students + ' طالبة', act: "gsGoCenter('" + escJs(c.center) + "')" })) });
   const crs = canView('courses') ? courses.filter(c => hit(c.title || '', c.center || '', c.teacher || '')).slice(0, 6) : [];
-  if (crs.length) groups.push({ label: '📚 الدورات', items: crs.map(c => ({ t: c.title, s: (c.center || '—') + ' • ' + courseStatus(c), act: "gsGoCourse('" + c.id + "')" })) });
+  if (crs.length) groups.push({ label: '📚 الدورات', items: crs.map(c => ({ t: c.title, s: (c.center || '—') + ' • ' + courseStatus(c), act: "gsGoCourse('" + escJs(c.id) + "')" })) });
   const tch = canView('teachers') ? teachers.filter(t => hit(t.name || '', t.center || '', t.phone || '')).slice(0, 6) : [];
-  if (tch.length) groups.push({ label: '👩‍🏫 المدرّسات', items: tch.map(t => ({ t: t.name, s: (t.center || '—') + ' • ' + (t.phone || ''), act: "gsGoTeacher('" + t.id + "')" })) });
+  if (tch.length) groups.push({ label: '👩‍🏫 المدرّسات', items: tch.map(t => ({ t: t.name, s: (t.center || '—') + ' • ' + (t.phone || ''), act: "gsGoTeacher('" + escJs(t.id) + "')" })) });
   const std = canView('students') ? students.filter(s => hit(s.name || '', s.center || '', s.phone || '')).slice(0, 6) : [];
-  if (std.length) groups.push({ label: '🎓 الطالبات', items: std.map(s => ({ t: s.name, s: (s.center || '—') + ' • ' + (courseTitle(s.courseId) || 'بدون دورة'), act: "gsGoStudent('" + s.id + "')" })) });
+  if (std.length) groups.push({ label: '🎓 الطالبات', items: std.map(s => ({ t: s.name, s: (s.center || '—') + ' • ' + (courseTitle(s.courseId) || 'بدون دورة'), act: "gsGoStudent('" + escJs(s.id) + "')" })) });
   panel.innerHTML = groups.length
     ? groups.map(g => '<div class="gs-group">' + g.label + '</div>' + g.items.map(i => '<button type="button" class="gs-item" onclick="' + i.act + '"><b>' + esc(i.t) + '</b><span>' + esc(i.s) + '</span></button>').join('')).join('')
     : '<div class="gs-empty">لا توجد نتائج مطابقة لـ «' + esc(q) + '»</div>';
@@ -6809,6 +7118,7 @@ function gsGoStudent(id) { closeGlobalSearch(); $('globalQ').value = ''; showVie
 /* ---------- Init ---------- */
 (async function init() {
   applyTheme();
+  refreshLoginLockout();
   try {
     const lm = sessionStorage.getItem('daquran_login_msg');
     if (lm) { sessionStorage.removeItem('daquran_login_msg'); showLoginError(lm); }

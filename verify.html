@@ -17,6 +17,9 @@ body{margin:0;font-family:'Cairo',Tahoma,sans-serif;color:#15324A;min-height:100
 .dept{color:#6B8296;font-size:13.5px;font-weight:700}
 h1{font-size:25px;margin:14px 0 4px;color:#8A6D1A}
 .ok{display:inline-block;background:#E4F8EE;color:#087A4B;border:1px solid #B9E8CC;border-radius:99px;padding:5px 16px;font-weight:900;margin:8px 0 14px}
+.warn{display:inline-block;background:#FFF4DE;color:#92600A;border:1px solid #F3DFA8;border-radius:99px;padding:5px 16px;font-weight:900;margin:8px 0 14px}
+.bad{display:inline-block;background:#FFF5F8;color:#D9214E;border:1px solid #FFD9E2;border-radius:99px;padding:5px 16px;font-weight:900;margin:8px 0 14px}
+.checking{color:#6B8296;font-weight:800;margin:8px 0 14px}
 .name{font-size:27px;font-weight:900;color:#0095E8;margin:8px 0;overflow-wrap:break-word}
 .rows{margin:16px 0;text-align:right}
 .row{display:flex;justify-content:space-between;gap:16px;padding:9px 2px;border-bottom:1px dashed #E7EEF3;font-size:15px}
@@ -63,24 +66,80 @@ function fmtDate(iso) {
     return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
   } catch (e) { return String(iso || '—'); }
 }
-function renderVerify() {
-  var box = document.getElementById('result');
-  var data = parseCertFragment(location.hash);
-  if (!data) {
-    box.innerHTML = '<div class="err">⚠️ رابط التحقق غير صالح أو ناقص.<br>امسحي رمز QR الموجود على الشهادة نفسها للتحقق منها.</div>';
-    return;
-  }
-  box.innerHTML =
-    '<div class="ok">✔ شهادة صادرة عن إدارة قسم القراءات</div>' +
-    '<div class="name">' + esc(data.name) + '</div>' +
+var FIREBASE_PROJECT = "mona-7df16";
+var FIREBASE_API_KEY = "AIzaSyCpHCXUQHs0rfRtfv8RjfajEpXNfVGopXI";
+function certRowsHtml(data) {
+  return '<div class="name">' + esc(data.name) + '</div>' +
     '<div class="rows">' +
       '<div class="row"><span>الرقم التسلسلي</span><b class="serial">' + esc(data.serial) + '</b></div>' +
       '<div class="row"><span>نوع الشهادة</span><b>' + esc(data.type) + '</b></div>' +
       (data.detail ? '<div class="row"><span>التفاصيل</span><b>' + esc(data.detail) + '</b></div>' : '') +
       '<div class="row"><span>تاريخ الإصدار</span><b>' + esc(fmtDate(data.date)) + '</b></div>' +
       '<div class="row"><span>الجهة المُصدرة</span><b>' + esc(data.issuer || 'إدارة قسم القراءات — منى الزهار') + '</b></div>' +
-    '</div>' +
-    '<p>هذه البيانات مطابقة لما هو مطبوع على الشهادة ورمز QR الخاص بها.</p>';
+    '</div>';
+}
+function fsField(fields, key) {
+  var f = fields && fields[key];
+  if (!f) return '';
+  if (f.stringValue != null) return f.stringValue;
+  if (f.integerValue != null) return Number(f.integerValue);
+  return '';
+}
+/* مقارنة بيانات الرابط بسجل التحقق الخادمي: تطابق تام في الحقول الأساسية */
+function certMatchesRegistry(data, reg) {
+  return !!reg &&
+    String(reg.serial || '') === String(data.serial || '') &&
+    String(reg.name || '') === String(data.name || '') &&
+    String(reg.type || '') === String(data.type || '') &&
+    String(reg.detail || '') === String(data.detail || '') &&
+    String(reg.date || '') === String(data.date || '') &&
+    String(reg.issuer || '') === String(data.issuer || '');
+}
+async function fetchCertRegistry(serial) {
+  var url = 'https://firestore.googleapis.com/v1/projects/' + encodeURIComponent(FIREBASE_PROJECT) +
+    '/databases/(default)/documents/certVerify/' + encodeURIComponent(serial) +
+    '?key=' + encodeURIComponent(FIREBASE_API_KEY);
+  var resp = await fetch(url);
+  if (resp.status === 404) return null;
+  if (!resp.ok) throw new Error('HTTP ' + resp.status);
+  var doc = await resp.json();
+  var f = (doc && doc.fields) || {};
+  return {
+    serial: fsField(f, 'serial'), name: fsField(f, 'name'), type: fsField(f, 'type'),
+    detail: fsField(f, 'detail'), date: fsField(f, 'date'), issuer: fsField(f, 'issuer'),
+    issuedAt: fsField(f, 'issuedAt')
+  };
+}
+var _verifySeq = 0;
+async function renderVerify() {
+  var seq = ++_verifySeq;
+  var box = document.getElementById('result');
+  var data = parseCertFragment(location.hash);
+  if (!data) {
+    box.innerHTML = '<div class="err">⚠️ رابط التحقق غير صالح أو ناقص.<br>امسحي رمز QR الموجود على الشهادة نفسها للتحقق منها.</div>';
+    return;
+  }
+  box.innerHTML = '<div class="checking">⏳ جارٍ التحقق من سجل الشهادات الرسمي…</div>' + certRowsHtml(data);
+  try {
+    var reg = await fetchCertRegistry(data.serial);
+    if (seq !== _verifySeq) return;
+    if (!reg) {
+      box.innerHTML = '<div class="warn">⚠ غير موجودة في سجل التحقق</div>' + certRowsHtml(data) +
+        '<p>هذا الرقم التسلسلي غير مسجل في سجل تحقق إدارة قسم القراءات. قد تكون الشهادة صادرة قبل تفعيل السجل، أو غير رسمية — تواصلي مع إدارة قسم القراءات للتأكد.</p>';
+      return;
+    }
+    if (!certMatchesRegistry(data, reg)) {
+      box.innerHTML = '<div class="bad">⛔ بيانات غير مطابقة لسجل التحقق</div>' + certRowsHtml(data) +
+        '<p>البيانات في هذا الرابط لا تطابق المسجل رسمياً بهذا الرقم التسلسلي لدى إدارة قسم القراءات. لا تعتمدي هذه الشهادة وتواصلي مع الإدارة.</p>';
+      return;
+    }
+    box.innerHTML = '<div class="ok">✔ شهادة موثقة ومسجلة</div>' + certRowsHtml(data) +
+      '<p>هذه الشهادة مسجلة في سجل تحقق إدارة قسم القراءات، وبياناتها مطابقة للسجل الرسمي.</p>';
+  } catch (e) {
+    if (seq !== _verifySeq) return;
+    box.innerHTML = '<div class="warn">⚠ تعذّر الوصول إلى سجل التحقق</div>' + certRowsHtml(data) +
+      '<p>تعذّر التحقق من السجل الرسمي الآن (مشكلة اتصال). البيانات أعلاه من رمز QR نفسه — حاولي مجدداً بعد قليل.</p>';
+  }
 }
 renderVerify();
 window.addEventListener('hashchange', renderVerify);

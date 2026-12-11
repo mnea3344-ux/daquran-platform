@@ -1,7 +1,7 @@
 /* Service worker — إدارة قسم القراءات — وزارة الأوقاف ⚡
    Cache-first for same-origin app files; network fallback for CDN assets.
    Best-effort: if anything fails, the app simply works online as before. */
-const CACHE = 'daquran-v44';
+const CACHE = 'daquran-v45';
 const CORE = ['./', './index.html', './register.html', './verify.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {
@@ -25,6 +25,8 @@ self.addEventListener('activate', event => {
 self.addEventListener('fetch', event => {
   if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
+  // أمان: لا نخزّن أي طلب خارجي أبداً (Firebase/Google/CDN تمر مباشرة للشبكة)
+  if (url.origin !== self.location.origin) return;
   const isPage = event.request.mode === 'navigate' || url.pathname.endsWith('.html') || url.pathname.endsWith('/');
   if (isPage) {
     // الصفحات: الشبكة أولاً حتى تصل التحديثات من أول تحديث، والكاش احتياط عند انقطاع النت
@@ -44,7 +46,7 @@ self.addEventListener('fetch', event => {
         const copy = response.clone();
         caches.open(CACHE).then(cache => cache.put(event.request, copy)).catch(() => {});
         return response;
-      }).catch(() => caches.match('./index.html'));
+      }).catch(() => new Response('', { status: 504, statusText: 'Offline' }));
     })
   );
 });

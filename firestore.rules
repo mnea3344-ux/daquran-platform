@@ -4,14 +4,35 @@ service cloud.firestore {
     function signedIn() { return request.auth != null; }
     function profilePath() { return /databases/$(database)/documents/users/$(request.auth.uid); }
     function hasProfile() { return signedIn() && exists(profilePath()); }
-    function activeUser() { return hasProfile() && get(profilePath()).data.get('disabled', false) != true; }
-    function isAdmin() { return activeUser() && get(profilePath()).data.get('role', '') == 'admin'; }
-    function canWrite() { return activeUser() && get(profilePath()).data.get('role', 'viewer') in ['admin', 'editor']; }
+    function profile() { return get(profilePath()).data; }
+    // حساب فعّال: له ملف أنشأته المديرة، غير موقوف، وإن كان مؤقتاً لم تنتهِ مدته
+    // (الانتهاء يُفحص هنا على الخادم، لا في الواجهة فقط)
+    function activeUser() {
+      return hasProfile()
+        && profile().get('disabled', false) != true
+        && (profile().get('temp', false) != true
+            || (profile().get('expiresAt', 0) is number
+                && profile().get('expiresAt', 0) > request.time.toMillis()));
+    }
+    function isAdmin() { return activeUser() && profile().get('role', '') == 'admin'; }
+    function canWrite() { return activeUser() && profile().get('role', 'viewer') in ['admin', 'editor']; }
+    function strCap(d, k, max) { return !(k in d) || (d[k] is string && d[k].size() <= max); }
+    function freshTimestamp(t) {
+      return t is timestamp && t <= request.time && t >= request.time - duration.value(10, 'm');
+    }
 
-    // بيانات المنصة: قراءة للموظفات الفعّالات فقط، وكتابة للمديرة والمحرّرات
+    // بيانات المنصة:
+    // - main وبقية الوثائق: قراءة للفعّالات، كتابة للمديرة والمحرّرات، حذف للمديرة فقط
+    // - aiConfig (مفتاح الذكاء الاصطناعي): قراءة للمديرة والمحرّرات فقط، كتابة/حذف للمديرة فقط
+    // - backup-* (النسخ الاحتياطية): قراءة وحذف للمديرة فقط، كتابة للمديرة والمحرّرات
+    // ملاحظة: aiConfig والنسخ مستثناة صراحة من القاعدة العامة داخل نفس القاعدة.
     match /daquran/{docId} {
-      allow read: if activeUser();
-      allow write: if canWrite();
+      allow get: if docId == 'aiConfig' ? canWrite()
+                   : docId.matches('backup-.*') ? isAdmin()
+                   : activeUser();
+      allow list: if false;
+      allow create, update: if docId == 'aiConfig' ? isAdmin() : canWrite();
+      allow delete: if isAdmin();
     }
 
     // ملفات الموظفات: كل موظفة ترى ملفها، والإدارة للمديرة فقط
@@ -22,22 +43,52 @@ service cloud.firestore {
     }
 
     // طلبات التسجيل العامة (طالبات/مدرّسات/مشرفات): إنشاء فقط من الخارج
+    // بحدود صارمة على الحقول والأنواع والأطوال حتى لا تُغرق المنصة بطلبات ضخمة/مزيفة
     match /registrations/{docId} {
       allow create: if request.resource.data.keys().hasOnly(['type', 'studentName', 'idNo', 'phone', 'gov', 'center', 'supervisor', 'notes', 'status', 'refCode', 'createdAt', 'birthDate', 'qualification', 'lastCourse', 'coursePlace', 'region', 'courseStart', 'contract', 'courseType', 'studentsCount', 'courseSchedule', 'mode', 'appointmentDate'])
+        && request.resource.data.keys().hasAll(['studentName', 'phone', 'status', 'refCode', 'createdAt'])
+        && (!('type' in request.resource.data) || request.resource.data.type in ['طالبة', 'مدرّسة', 'مشرفة'])
         && request.resource.data.status == 'جديد'
         && request.resource.data.studentName is string
         && request.resource.data.studentName.size() > 2
+        && request.resource.data.studentName.size() <= 120
         && request.resource.data.phone is string
-        && request.resource.data.phone.size() >= 7;
-      allow read, update, delete: if activeUser();
+        && request.resource.data.phone.size() >= 7
+        && request.resource.data.phone.size() <= 20
+        && request.resource.data.refCode is string
+        && request.resource.data.refCode.matches('QR-[A-Z0-9]{8,10}')
+        && freshTimestamp(request.resource.data.createdAt)
+        && strCap(request.resource.data, 'idNo', 20)
+        && strCap(request.resource.data, 'gov', 40)
+        && strCap(request.resource.data, 'center', 120)
+        && strCap(request.resource.data, 'supervisor', 120)
+        && strCap(request.resource.data, 'notes', 500)
+        && strCap(request.resource.data, 'birthDate', 10)
+        && strCap(request.resource.data, 'qualification', 120)
+        && strCap(request.resource.data, 'lastCourse', 120)
+        && strCap(request.resource.data, 'coursePlace', 120)
+        && strCap(request.resource.data, 'region', 40)
+        && strCap(request.resource.data, 'courseStart', 10)
+        && strCap(request.resource.data, 'contract', 60)
+        && strCap(request.resource.data, 'courseType', 80)
+        && strCap(request.resource.data, 'studentsCount', 10)
+        && strCap(request.resource.data, 'courseSchedule', 80)
+        && strCap(request.resource.data, 'mode', 20)
+        && strCap(request.resource.data, 'appointmentDate', 10);
+      allow read: if activeUser();
+      allow update, delete: if canWrite();
     }
 
     // تتبّع حالة الطلب بالرقم المرجعي
     match /registrationStatus/{code} {
       allow get: if true;
-      allow create: if request.resource.data.keys().hasOnly(['status', 'center', 'createdAt'])
-        && request.resource.data.status == 'جديد';
-      allow update: if activeUser();
+      allow create: if code.matches('QR-[A-Z0-9]{8,10}')
+        && request.resource.data.keys().hasOnly(['status', 'center', 'createdAt'])
+        && request.resource.data.keys().hasAll(['status', 'createdAt'])
+        && request.resource.data.status == 'جديد'
+        && strCap(request.resource.data, 'center', 120)
+        && freshTimestamp(request.resource.data.createdAt);
+      allow update: if canWrite();
       allow list, delete: if false;
     }
 
@@ -45,14 +96,65 @@ service cloud.firestore {
     match /accountIndex/{id} {
       allow get: if true;
       allow list: if false;
-      allow write: if activeUser();
+      allow create, update: if canWrite();
+      allow delete: if isAdmin();
     }
 
     // فهرس الأشخاص (بصمات فقط) لفحص التكرار في صفحة التسجيل
     match /personIndex/{id} {
       allow get: if true;
       allow list: if false;
-      allow write: if activeUser();
+      allow create, update: if canWrite();
+      allow delete: if isAdmin();
+    }
+
+    // سجل تحقق الشهادات: قراءة عامة برقم تسلسلي واحد فقط (صفحة QR)،
+    // وكتابة للمديرة والمحرّرات عند الإصدار، وحذف للمديرة فقط
+    match /certVerify/{serial} {
+      allow get: if true;
+      allow list: if false;
+      allow create, update: if canWrite()
+        && request.resource.data.keys().hasOnly(['serial', 'name', 'type', 'detail', 'date', 'issuer', 'issuedAt'])
+        && request.resource.data.keys().hasAll(['serial', 'name', 'type', 'detail', 'date', 'issuer', 'issuedAt'])
+        && request.resource.data.serial == serial
+        && serial.matches('QRT-[0-9]{4}-[0-9]{4,}')
+        && request.resource.data.name is string
+        && request.resource.data.name.size() > 0
+        && request.resource.data.name.size() <= 120
+        && strCap(request.resource.data, 'type', 60)
+        && strCap(request.resource.data, 'detail', 300)
+        && strCap(request.resource.data, 'date', 10)
+        && strCap(request.resource.data, 'issuer', 120)
+        && request.resource.data.issuedAt is number
+        && request.resource.data.issuedAt > 0;
+      allow delete: if isAdmin();
+    }
+
+    // تنبيهات أمنية (حظر محاولات دخول فاشلة): إنشاء عام مقيّد جداً حتى يصل
+    // التنبيه قبل تسجيل الدخول، والقراءة/التعديل/الحذف للمديرة فقط
+    match /securityAlerts/{id} {
+      allow create: if request.resource.data.keys().hasOnly(['identifier', 'attempts', 'at', 'userAgent', 'kind', 'level', 'durationMs', 'read'])
+        && request.resource.data.keys().hasAll(['identifier', 'attempts', 'at', 'userAgent', 'kind', 'level', 'durationMs', 'read'])
+        && request.resource.data.identifier is string
+        && request.resource.data.identifier.size() > 0
+        && request.resource.data.identifier.size() <= 80
+        && request.resource.data.attempts == 5
+        && request.resource.data.at is number
+        && request.resource.data.at <= request.time.toMillis() + 300000
+        && request.resource.data.at >= request.time.toMillis() - 86400000
+        && request.resource.data.userAgent is string
+        && request.resource.data.userAgent.size() <= 200
+        && request.resource.data.kind == 'login-lockout'
+        && request.resource.data.level is int
+        && request.resource.data.level >= 1
+        && request.resource.data.level <= 99
+        && request.resource.data.durationMs in [1800000, 7200000, 21600000, 86400000]
+        && request.resource.data.read == false;
+      allow get, list: if isAdmin();
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['read'])
+        && request.resource.data.read is bool;
+      allow delete: if isAdmin();
     }
   }
 }

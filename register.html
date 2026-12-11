@@ -154,15 +154,15 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
 
     <div class="field">
       <label for="r_studentName">اسم الطالبة الرباعي <span class="req">*</span></label>
-      <input id="r_studentName" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي">
+      <input id="r_studentName" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي" maxlength="120">
     </div>
     <div class="field">
       <label for="r_idNo">رقم الهوية</label>
-      <input id="r_idNo" type="text" inputmode="numeric" placeholder="اختياري — يلزم للاستعلام عن حالة الطلب">
+      <input id="r_idNo" type="text" inputmode="numeric" placeholder="اختياري — يلزم للاستعلام عن حالة الطلب" maxlength="20">
     </div>
     <div class="field">
       <label for="r_phone">رقم الجوال <span class="req">*</span></label>
-      <input id="r_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
+      <input id="r_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx" maxlength="20">
     </div>
     <div class="field">
       <label for="r_gov">المحافظة <span class="req">*</span></label>
@@ -177,15 +177,15 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="r_center">المركز <span class="req">*</span></label>
-      <input id="r_center" type="text" placeholder="اسم مركز دورات القراءات">
+      <input id="r_center" type="text" placeholder="اسم مركز دورات القراءات" maxlength="120">
     </div>
     <div class="field">
       <label for="r_supervisor">اسم المشرفة <span class="req">*</span></label>
-      <input id="r_supervisor" type="text" placeholder="اسمكِ الكريم">
+      <input id="r_supervisor" type="text" placeholder="اسمكِ الكريم" maxlength="120">
     </div>
     <div class="field">
       <label for="r_notes">ملاحظات</label>
-      <textarea id="r_notes" placeholder="أي ملاحظات إضافية (اختياري)"></textarea>
+      <textarea id="r_notes" placeholder="أي ملاحظات إضافية (اختياري)" maxlength="500"></textarea>
     </div>
 
     <button type="submit" class="btn btn-primary" id="regSubmit">📨 إرسال التسجيل</button>
@@ -198,15 +198,15 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     <div id="teacherError" class="err-banner hidden"></div>
     <div class="field">
       <label for="tc_name">الاسم الرباعي للمدرّسة <span class="req">*</span></label>
-      <input id="tc_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي">
+      <input id="tc_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي" maxlength="120">
     </div>
     <div class="field">
       <label for="tc_idNo">رقم الهوية</label>
-      <input id="tc_idNo" type="text" inputmode="numeric" placeholder="اختياري">
+      <input id="tc_idNo" type="text" inputmode="numeric" placeholder="اختياري" maxlength="20">
     </div>
     <div class="field">
       <label for="tc_phone">رقم الجوال <span class="req">*</span></label>
-      <input id="tc_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
+      <input id="tc_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx" maxlength="20">
     </div>
     <div class="field">
       <label for="tc_birthDate">تاريخ الميلاد</label>
@@ -214,15 +214,15 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="tc_lastCourse">آخر دورة حصلت عليها</label>
-      <input id="tc_lastCourse" type="text" placeholder="اسم آخر دورة">
+      <input id="tc_lastCourse" type="text" placeholder="اسم آخر دورة" maxlength="120">
     </div>
     <div class="field">
       <label for="tc_qualification">المؤهل العلمي</label>
-      <input id="tc_qualification" type="text" placeholder="مثال: بكالوريوس شريعة">
+      <input id="tc_qualification" type="text" placeholder="مثال: بكالوريوس شريعة" maxlength="120">
     </div>
     <div class="field">
       <label for="tc_coursePlace">مكان الدورة</label>
-      <input id="tc_coursePlace" type="text" placeholder="مكان انعقاد الدورة">
+      <input id="tc_coursePlace" type="text" placeholder="مكان انعقاد الدورة" maxlength="120">
     </div>
     <div class="field">
       <label for="tc_region">المنطقة</label>
@@ -252,15 +252,15 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="tc_courseType">نوع الدورة</label>
-      <input id="tc_courseType" type="text" placeholder="مثال: تجويد، قراءات، إسناد">
+      <input id="tc_courseType" type="text" placeholder="مثال: تجويد، قراءات، إسناد" maxlength="80">
     </div>
     <div class="field">
       <label for="tc_studentsCount">عدد الطالبات</label>
-      <input id="tc_studentsCount" type="number" min="0" inputmode="numeric" placeholder="عدد طالبات الدورة">
+      <input id="tc_studentsCount" type="number" min="0" inputmode="numeric" placeholder="عدد طالبات الدورة" maxlength="10">
     </div>
     <div class="field">
       <label for="tc_courseSchedule">موعد الدورة</label>
-      <input id="tc_courseSchedule" type="text" placeholder="مثال: السبت - الأربعاء 9-12">
+      <input id="tc_courseSchedule" type="text" placeholder="مثال: السبت - الأربعاء 9-12" maxlength="80">
     </div>
     <div class="field">
       <label for="tc_mode">هل هي وجاهي أم إلكتروني</label>
@@ -271,7 +271,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="tc_supervisor">اسم المشرفة <span class="req">*</span></label>
-      <input id="tc_supervisor" type="text" placeholder="اسم المشرفة">
+      <input id="tc_supervisor" type="text" placeholder="اسم المشرفة" maxlength="120">
     </div>
     <button type="submit" class="btn btn-primary" id="teacherSubmit">📨 إرسال التسجيل</button>
   </form>
@@ -283,15 +283,15 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     <div id="supervisorError" class="err-banner hidden"></div>
     <div class="field">
       <label for="sp_name">الاسم الرباعي <span class="req">*</span></label>
-      <input id="sp_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي">
+      <input id="sp_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي" maxlength="120">
     </div>
     <div class="field">
       <label for="sp_idNo">رقم الهوية</label>
-      <input id="sp_idNo" type="text" inputmode="numeric" placeholder="اختياري">
+      <input id="sp_idNo" type="text" inputmode="numeric" placeholder="اختياري" maxlength="20">
     </div>
     <div class="field">
       <label for="sp_phone">رقم الجوال <span class="req">*</span></label>
-      <input id="sp_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx">
+      <input id="sp_phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="05xxxxxxxx" maxlength="20">
     </div>
     <div class="field">
       <label for="sp_birthDate">تاريخ الميلاد</label>
@@ -299,7 +299,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="sp_qualification">المؤهل العلمي</label>
-      <input id="sp_qualification" type="text" placeholder="مثال: بكالوريوس شريعة">
+      <input id="sp_qualification" type="text" placeholder="مثال: بكالوريوس شريعة" maxlength="120">
     </div>
     <div class="field">
       <label for="sp_contract">نوع العقد</label>
@@ -329,11 +329,11 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="sp_center">المركز / مكان العمل</label>
-      <input id="sp_center" type="text" placeholder="اسم مركز دورات القراءات أو مكان العمل">
+      <input id="sp_center" type="text" placeholder="اسم مركز دورات القراءات أو مكان العمل" maxlength="120">
     </div>
     <div class="field">
       <label for="sp_notes">ملاحظات</label>
-      <textarea id="sp_notes" placeholder="أي ملاحظات إضافية (اختياري)"></textarea>
+      <textarea id="sp_notes" placeholder="أي ملاحظات إضافية (اختياري)" maxlength="500"></textarea>
     </div>
     <button type="submit" class="btn btn-primary" id="supervisorSubmit">📨 إرسال التسجيل</button>
   </form>
@@ -358,7 +358,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     <p class="sub">أدخلي الرقم المرجعي الذي ظهر لكِ بعد إرسال الطلب لعرض حالته.</p>
     <div class="field" style="margin-bottom:10px">
       <label for="inqId">الرقم المرجعي</label>
-      <input id="inqId" type="text" dir="ltr" style="text-align:center;letter-spacing:1px" placeholder="QR-XXXXXXXX">
+      <input id="inqId" type="text" dir="ltr" style="text-align:center;letter-spacing:1px" placeholder="QR-XXXXXXXXXX" maxlength="20">
     </div>
     <button type="button" class="btn btn-primary" id="inqBtn">استعلام</button>
     <div id="inqResult" class="inq-result hidden"></div>
@@ -402,6 +402,15 @@ const FIREBASE_CONFIG = {
 };
 
 const $ = id => document.getElementById(id);
+/* رقم مرجعي بعشوائية تشفيرية (10 أحرف) — لا يمكن تخمينه */
+function makeRefCode() {
+  const abc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+  const buf = new Uint32Array(10);
+  crypto.getRandomValues(buf);
+  let code = 'QR-';
+  for (let i = 0; i < 10; i++) code += abc[buf[i] % abc.length];
+  return code;
+}
 
 /* ---------- تحقق ضمني (تلميح أحمر تحت الحقل — بلا نوافذ منبثقة) ---------- */
 function markInvalid(el, msg) {
@@ -526,9 +535,7 @@ $('regForm').addEventListener('submit', async ev => {
     btn.disabled = false; btn.innerHTML = old;
     showError('هذا الحساب مضاف بالفعل في المنصة'); return;
   }
-  const _rc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  let refCode = 'QR-';
-  for (let i = 0; i < 8; i++) refCode += _rc[Math.floor(Math.random() * _rc.length)];
+  const refCode = makeRefCode();
   try {
     await db.collection('registrations').add({
       refCode: refCode,
@@ -605,9 +612,7 @@ async function submitPerson(ev, cfg) {
     btn.disabled = false; btn.innerHTML = old;
     showError('هذا الحساب مضاف بالفعل في المنصة', cfg.errorId); return;
   }
-  const _rc = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-  let refCode = 'QR-';
-  for (let i = 0; i < 8; i++) refCode += _rc[Math.floor(Math.random() * _rc.length)];
+  const refCode = makeRefCode();
   const payload = cfg.buildPayload(refCode);
   try {
     await db.collection('registrations').add(payload);
