@@ -14,10 +14,10 @@
   var r=document.documentElement;
   r.classList.add('instant-session');
   var v=localStorage.getItem('daquran_last_view')||'dashboard';
-  var views=['dashboard','records','centers','govs','stats','courses','teachers','students','sanad','registrations','employees','assistant','aigen','data','settings'];
+  var views=['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','registrations','employees','assistant','aigen','data','settings'];
   if(views.indexOf(v)<0)v='dashboard';
   var granted=!!(s.perms&&s.perms[v]&&s.perms[v]!=='none');
-  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||((v==='aigen'||v==='sanad')&&!granted)))));
+  var allowed=(v==='settings'||v==='employees')?s.role==='admin':(s.role==='admin'||(!((s.perms&&s.perms[v]==='none'))&&!(s.role==='viewer'&&(v==='data'||v==='assistant'||((v==='aigen'||v==='sanad'||v==='certs'||v==='mail'||v==='meetings'||v==='tasks'||v==='archive')&&!granted)))));
   r.dataset.lastView=allowed?v:'dashboard';
 }catch(e){}})();
 </script>
@@ -29,6 +29,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <style>
 /* ================= Metronic-style design system ================= */
 :root{
@@ -78,12 +79,26 @@ html.instant-session[data-last-view="aigen"] #view-dashboard{display:none!import
 html.instant-session[data-last-view="aigen"] #view-aigen{display:block!important}
 html.instant-session[data-last-view="sanad"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="sanad"] #view-sanad{display:block!important}
+html.instant-session[data-last-view="certs"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="certs"] #view-certs{display:block!important}
 html.instant-session[data-last-view="data"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="data"] #view-data{display:block!important}
 html.instant-session[data-last-view="employees"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="employees"] #view-employees{display:block!important}
 html.instant-session[data-last-view="settings"] #view-dashboard{display:none!important}
 html.instant-session[data-last-view="settings"] #view-settings{display:block!important}
+html.instant-session[data-last-view="portal"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="portal"] #view-portal{display:block!important}
+html.instant-session[data-last-view="map"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="map"] #view-map{display:block!important}
+html.instant-session[data-last-view="mail"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="mail"] #view-mail{display:block!important}
+html.instant-session[data-last-view="meetings"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="meetings"] #view-meetings{display:block!important}
+html.instant-session[data-last-view="tasks"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="tasks"] #view-tasks{display:block!important}
+html.instant-session[data-last-view="archive"] #view-dashboard{display:none!important}
+html.instant-session[data-last-view="archive"] #view-archive{display:block!important}
 h1,h2,h3{font-family:'Cairo',Tahoma,sans-serif}
 hr{border:0; border-top:1px solid var(--line)}
 .mut{color:var(--muted); font-size:12.5px}
@@ -378,6 +393,52 @@ section[id^="view-"]{animation:viewIn .3s ease both}
 .poster .p-details div{background:#F5F8FA; border-radius:8px; padding:8px 12px; font-size:14.5px}
 @media(max-width:576px){.poster .p-details{grid-template-columns:1fr} .gen-doc{padding:18px 16px} .cert{padding:22px 14px} .cert h2{font-size:24px} .cert .c-name{font-size:22px}}
 
+/* ---------- 🎓 بوابة الطالبات + 🗺️ خريطة المراكز ---------- */
+.portal-intro{display:flex; gap:14px; align-items:center}
+.portal-intro .p-logo{flex:0 0 auto; background:#fff; border-radius:16px; padding:6px; box-shadow:var(--shadow)}
+.portal-intro .p-logo img{display:block}
+.portal-pick{display:flex; flex-wrap:wrap; gap:8px; margin:0 0 12px}
+.portal-pick button{border:1px solid var(--border); background:var(--card); color:var(--text); border-radius:99px; padding:8px 14px; font-weight:700; font-size:13.5px; transition:.15s}
+.portal-pick button:hover{border-color:var(--primary)}
+.portal-pick button.active{background:linear-gradient(135deg,#7239EA,#009EF7); color:#fff; border-color:transparent}
+.portal-hero{background:linear-gradient(135deg,#7239EA,#009EF7 60%,#50CD89); color:#fff; border-radius:20px; padding:24px; margin-bottom:14px; box-shadow:0 14px 34px rgba(114,57,234,.28)}
+.portal-hero h2{margin:0 0 4px; color:#fff; font-size:clamp(21px,4vw,29px)}
+.portal-hero .mut{color:rgba(255,255,255,.88)}
+.portal-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(230px,1fr)); gap:14px; margin-bottom:14px}
+.portal-ring{--p:0; width:132px; height:132px; border-radius:50%; margin:4px auto 10px; display:flex; align-items:center; justify-content:center; background:conic-gradient(#50CD89 calc(var(--p)*1%), var(--line) 0)}
+.portal-ring .ring-in{width:102px; height:102px; border-radius:50%; background:var(--card); display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1.35}
+.portal-ring .ring-num{font-size:27px; font-weight:900; color:var(--text)}
+.portal-bar{height:12px; border-radius:99px; background:var(--line); overflow:hidden; margin:8px 0 4px}
+.portal-bar>i{display:block; height:100%; border-radius:99px; background:linear-gradient(90deg,#50CD89,#009EF7)}
+.portal-item{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; padding:8px 2px; border-bottom:1px dashed var(--line); line-height:1.8}
+.portal-item:last-child{border-bottom:none}
+.leader-row{display:flex; align-items:center; gap:10px; padding:9px 4px; border-bottom:1px dashed var(--line); cursor:pointer; border-radius:8px}
+.leader-row:hover{background:var(--hover)}
+.leader-row:last-child{border-bottom:none}
+.leader-rank{width:34px; height:34px; flex:0 0 auto; border-radius:50%; display:flex; align-items:center; justify-content:center; font-weight:900; background:var(--input-bg); color:var(--muted)}
+.leader-row.top1 .leader-rank{background:linear-gradient(135deg,#FFC700,#F6A609); color:#fff}
+.leader-row.top2 .leader-rank{background:linear-gradient(135deg,#B5B5C3,#7E8299); color:#fff}
+.leader-row.top3 .leader-rank{background:linear-gradient(135deg,#E8A87C,#C97B4A); color:#fff}
+.map-layout{display:grid; grid-template-columns:minmax(300px,420px) 1fr; gap:14px; align-items:start}
+@media(max-width:900px){.map-layout{grid-template-columns:1fr}}
+.map-strip{position:relative; display:flex; flex-direction:column; gap:8px; padding:14px 14px 14px 34px; border-radius:20px; background:linear-gradient(180deg,rgba(0,158,247,.10),rgba(80,205,137,.08)); border:1px solid var(--line)}
+.map-strip::before{content:"🌊 البحر المتوسط"; position:absolute; top:50%; left:2px; transform:rotate(-90deg) translateX(50%); transform-origin:left center; color:#0095E8; font-weight:800; font-size:12.5px; white-space:nowrap}
+.map-zone{border:2px solid transparent; border-radius:16px; padding:14px 16px; cursor:pointer; color:#181C32; transition:.18s; box-shadow:var(--shadow)}
+.map-zone:hover{transform:translateX(-3px)}
+.map-zone.active{border-color:#181C32; box-shadow:0 12px 28px rgba(24,28,50,.20)}
+.map-zone h3{margin:0 0 6px; color:#181C32; font-size:19px}
+.map-zone .z-chips{display:flex; flex-wrap:wrap; gap:6px}
+.map-zone .z-chip{background:rgba(255,255,255,.72); border-radius:99px; padding:2px 10px; font-size:12.5px; font-weight:800}
+.map-zone.z0{background:linear-gradient(135deg,#CDEFFD,#A7E3F7)}
+.map-zone.z1{background:linear-gradient(135deg,#D8F3DC,#B7E4C7)}
+.map-zone.z2{background:linear-gradient(135deg,#FFF3CD,#FFE69C)}
+.map-zone.z3{background:linear-gradient(135deg,#FFE0D6,#FFC9B3)}
+.map-zone.z4{background:linear-gradient(135deg,#F3D9FA,#E5B8F4)}
+.map-zone.zx{background:linear-gradient(135deg,#E4E6EF,#CDCDDE)}
+.map-center{display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; align-items:center; padding:11px 6px; border-bottom:1px dashed var(--line); cursor:pointer; border-radius:10px}
+.map-center:hover{background:var(--hover)}
+.map-center:last-child{border-bottom:none}
+
 /* ---------- Print ---------- */
 #printArea{display:none}
 @media print{
@@ -578,6 +639,71 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
 .reg-row b{color:var(--text); font-weight:700; text-align:left; overflow-wrap:anywhere}
 .reg-row:last-of-type{border-bottom:none}
 .reg-actions{display:flex; gap:8px; flex-wrap:wrap; margin-top:12px}
+
+/* ================= Stage 1: light luxurious refresh + certificates center ================= */
+:root{--bg:#EEF4F7;--card:#FFFFFF;--line:#E7EEF3;--border:#DCE7EF;--input-bg:#F4F8FB;--shadow:0 12px 32px rgba(24,60,90,.08)}
+body:not(.light){background:radial-gradient(900px 480px at 100% -10%,rgba(0,158,247,.14),transparent 60%),radial-gradient(760px 460px at 0 110%,rgba(114,57,234,.10),transparent 55%),var(--bg)}
+body:not(.light) #appAside{background:linear-gradient(180deg,#FFFFFF 0%,#F7FBFD 100%);border-inline-end:1px solid var(--line);box-shadow:12px 0 34px rgba(24,60,90,.07)}
+body.light #appAside{background:linear-gradient(180deg,#202033,#181826)}
+.aside-logo{flex-direction:column;text-align:center;gap:8px;padding:22px 18px 18px}
+body:not(.light) .aside-logo{border-bottom:1px solid var(--line)}
+.aside-logo-img{width:76px;height:76px;object-fit:contain;background:#fff;border:1px solid var(--line);border-radius:20px;padding:6px;box-shadow:0 10px 24px rgba(24,60,90,.12)}
+body:not(.light) .aside-logo .t1{color:#15324A;font-size:19px}
+body:not(.light) .aside-logo .t2{color:#6B8296;font-size:12px}
+body:not(.light) nav.main .menu-label{color:#8AA0B2}
+body:not(.light) nav.main button{color:#3F5568;border-radius:14px;padding:9px 11px}
+body:not(.light) nav.main button:hover{color:#0B6FA8;background:#EAF5FC}
+nav.main button.active{background:linear-gradient(135deg,#009EF7,#7239EA)!important;color:#fff!important;box-shadow:0 10px 22px rgba(0,158,247,.30)}
+.nav-ic{width:34px;height:34px;flex:0 0 34px;display:inline-flex;align-items:center;justify-content:center;border-radius:11px;font-size:17px;background:#EEF4F8}
+.nav-ic.c-blue{background:#E1F3FE}.nav-ic.c-green{background:#E4F8EE}.nav-ic.c-purple{background:#F0E9FD}.nav-ic.c-orange{background:#FFF1DE}.nav-ic.c-pink{background:#FFE9F1}.nav-ic.c-teal{background:#DFF7F3}.nav-ic.c-gold{background:#FFF6D8}.nav-ic.c-red{background:#FFE7E7}
+nav.main button.active .nav-ic{background:rgba(255,255,255,.22)}
+header.top{backdrop-filter:saturate(1.15) blur(8px)}
+.header-logo-wrap{width:46px;height:46px;flex:0 0 46px;display:flex;align-items:center;justify-content:center;background:#fff;border:1px solid var(--line);border-radius:14px;box-shadow:0 8px 20px rgba(24,60,90,.10);overflow:hidden}
+.header-logo-img{width:42px;height:42px;object-fit:contain;display:block}
+.userchip{border-radius:16px;padding:5px 7px 5px 14px;box-shadow:0 8px 20px rgba(24,60,90,.06)}
+.card,.reg-card,.center-card,.gov-card{border-radius:19px;box-shadow:var(--shadow)}
+.card{padding:24px}
+.btn{border-radius:12px}
+.btn-gold{background:linear-gradient(135deg,#009EF7,#0077D9)}
+.field input,.field select,.field textarea,.toolbar input,.toolbar select,.gsearch input,.chat-in input{border-radius:12px}
+.tablebox{border-radius:18px}
+.modal-box{border-radius:20px}
+.stats{gap:16px}
+.stat{border:none;border-radius:19px;padding:20px;color:#fff;box-shadow:0 14px 30px rgba(24,60,90,.16);overflow:hidden;position:relative}
+.stat>div:first-child{background:rgba(255,255,255,.22)!important;color:#fff;border-radius:14px}
+.stat .num{color:#fff;font-size:32px}
+.stat .lbl{color:rgba(255,255,255,.88);font-weight:700}
+.stats .stat:nth-child(6n+1){background:linear-gradient(135deg,#0E9F6E,#50CD89)}
+.stats .stat:nth-child(6n+2){background:linear-gradient(135deg,#0077D9,#00B7F1)}
+.stats .stat:nth-child(6n+3){background:linear-gradient(135deg,#7239EA,#9B5DE5)}
+.stats .stat:nth-child(6n+4){background:linear-gradient(135deg,#F59E0B,#FFC700)}
+.stats .stat:nth-child(6n+5){background:linear-gradient(135deg,#E11D63,#F1416C)}
+.stats .stat:nth-child(6n){background:linear-gradient(135deg,#0F766E,#14B8A6)}
+.bottomnav button .ic{border-radius:11px;padding:3px 7px}
+.bottomnav button:nth-child(6n+1) .ic{background:#E4F8EE}.bottomnav button:nth-child(6n+2) .ic{background:#E1F3FE}.bottomnav button:nth-child(6n+3) .ic{background:#F0E9FD}.bottomnav button:nth-child(6n+4) .ic{background:#FFF1DE}.bottomnav button:nth-child(6n+5) .ic{background:#FFE9F1}.bottomnav button:nth-child(6n) .ic{background:#DFF7F3}
+.cert-verify{margin:18px auto 0;display:flex;flex-direction:column;align-items:center;gap:5px;color:#555;font-size:12.5px;line-height:1.6}
+.cert-verify img.cert-qr{width:104px;height:104px;max-width:104px;object-fit:contain;background:#fff;padding:5px;border:1px solid #E4D48A;border-radius:10px}
+.cert-serial{font-weight:900;color:#8A6D1A;direction:ltr;unicode-bidi:embed}
+@media(max-width:576px){.header-logo-wrap{width:38px;height:38px;flex-basis:38px;border-radius:11px}.header-logo-img{width:34px;height:34px}.card{padding:17px}}
+@media print{#printArea .cert img.cert-qr{width:96px;height:96px;max-width:96px}}
+
+/* ===== Stage 3: mail / meetings / tasks / archive ===== */
+.mod-warn{border:1px solid var(--warning); background:rgba(255,199,0,.08); border-radius:12px; padding:12px 16px; margin-bottom:14px; line-height:1.9; font-size:13.5px}
+.kanban{display:grid; grid-template-columns:repeat(3,1fr); gap:14px; align-items:start}
+@media(max-width:900px){.kanban{grid-template-columns:1fr}}
+.kanban-col{background:var(--input-bg); border:1px solid var(--border); border-radius:14px; padding:12px; min-height:120px}
+.kanban-col h4{margin:2px 0 10px; font-size:15px}
+.task-card{background:var(--card); border:1px solid var(--border); border-radius:12px; padding:12px 14px; margin-bottom:10px; line-height:1.8}
+.task-card.overdue{border-color:var(--danger); box-shadow:0 0 0 2px rgba(241,65,108,.15)}
+.task-card .tc-actions{display:flex; gap:6px; flex-wrap:wrap; margin-top:8px}
+.pill.p-red{background:rgba(241,65,108,.12); color:var(--danger)}
+.pill.p-green{background:rgba(80,205,137,.15); color:#04A56B}
+.pill.p-blue{background:rgba(0,158,247,.12); color:var(--primary)}
+.pill.p-gold{background:rgba(255,199,0,.16); color:#B58A00}
+.pill.p-purple{background:rgba(114,57,234,.12); color:var(--info)}
+tr.row-upcoming td{background:rgba(80,205,137,.07)}
+tr.row-overdue td{background:rgba(241,65,108,.06)}
+.upcoming-item{display:flex; gap:10px; flex-wrap:wrap; align-items:center; padding:9px 4px; border-bottom:1px dashed var(--line); line-height:1.8}
 </style>
 </head>
 <body>
@@ -641,22 +767,29 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   </div>
   <nav class="main" id="mainNav" onclick="if(event.target.closest('button'))document.body.classList.remove('aside-open')">
     <div class="menu-label">القائمة الرئيسية</div>
-    <button data-view="dashboard" class="active" onclick="showView('dashboard')">📊 لوحة التحكم</button>
-    <button data-view="records" onclick="showView('records')">🗂️ السجلات</button>
-    <button data-view="govs" onclick="showView('govs')">🗺️ المحافظات</button>
-    <button data-view="stats" onclick="showView('stats')">📊 إحصائيات المحافظات</button>
-    <button data-view="centers" onclick="showView('centers')">🕌 المراكز</button>
-    <button data-view="courses" onclick="showView('courses')">📚 الدورات</button>
-    <button data-view="teachers" onclick="showView('teachers')">👩‍🏫 المدرّسات</button>
-    <button data-view="students" onclick="showView('students')">🎓 الطالبات</button>
-    <button data-view="sanad" onclick="showView('sanad')">📜 السند والإجازات</button>
-    <button data-view="registrations" onclick="showView('registrations')">📥 طلبات التسجيل<span class="reg-badge hidden">0</span></button>
+    <button data-view="dashboard" class="active" onclick="showView('dashboard')"><span class="nav-ic c-blue">📊</span>لوحة التحكم</button>
+    <button data-view="records" onclick="showView('records')"><span class="nav-ic c-teal">🗂️</span>السجلات</button>
+    <button data-view="govs" onclick="showView('govs')"><span class="nav-ic c-green">🗺️</span>المحافظات</button>
+    <button data-view="stats" onclick="showView('stats')"><span class="nav-ic c-purple">📊</span>إحصائيات المحافظات</button>
+    <button data-view="centers" onclick="showView('centers')"><span class="nav-ic c-gold">🕌</span>المراكز</button>
+    <button data-view="map" onclick="showView('map')"><span class="nav-ic c-green">🗺️</span>خريطة المراكز</button>
+    <button data-view="courses" onclick="showView('courses')"><span class="nav-ic c-orange">📚</span>الدورات</button>
+    <button data-view="teachers" onclick="showView('teachers')"><span class="nav-ic c-pink">👩‍🏫</span>المدرّسات</button>
+    <button data-view="students" onclick="showView('students')"><span class="nav-ic c-blue">🎓</span>الطالبات</button>
+    <button data-view="portal" onclick="showView('portal')"><span class="nav-ic c-purple">🎓</span>بوابة الطالبات</button>
+    <button data-view="sanad" onclick="showView('sanad')"><span class="nav-ic c-gold">📜</span>السند والإجازات</button>
+    <button data-view="certs" onclick="showView('certs')"><span class="nav-ic c-gold">🏆</span>مركز الشهادات</button>
+    <button data-view="mail" onclick="showView('mail')"><span class="nav-ic c-blue">📨</span>إدارة المراسلات</button>
+    <button data-view="meetings" onclick="showView('meetings')"><span class="nav-ic c-teal">🤝</span>إدارة الاجتماعات</button>
+    <button data-view="tasks" onclick="showView('tasks')"><span class="nav-ic c-green">✅</span>نظام المهام</button>
+    <button data-view="archive" onclick="showView('archive')"><span class="nav-ic c-orange">🗄️</span>الأرشيف الإلكتروني</button>
+    <button data-view="registrations" onclick="showView('registrations')"><span class="nav-ic c-red">📥</span>طلبات التسجيل<span class="reg-badge hidden">0</span></button>
     <div class="menu-label">الإدارة</div>
-    <button data-view="employees" onclick="showView('employees')">👥 الموظفات</button>
-    <button data-view="assistant" onclick="showView('assistant')">🤖 المساعد الذكي</button>
-    <button data-view="aigen" onclick="showView('aigen')">🤖 التوليد بالذكاء الاصطناعي</button>
-    <button data-view="data" onclick="showView('data')">📥 استيراد وتصدير</button>
-    <button data-view="settings" onclick="showView('settings')">⚙️ الإعدادات</button>
+    <button data-view="employees" onclick="showView('employees')"><span class="nav-ic c-purple">👥</span>الموظفات</button>
+    <button data-view="assistant" onclick="showView('assistant')"><span class="nav-ic c-teal">🤖</span>المساعد الذكي</button>
+    <button data-view="aigen" onclick="showView('aigen')"><span class="nav-ic c-purple">🤖</span>التوليد بالذكاء الاصطناعي</button>
+    <button data-view="data" onclick="showView('data')"><span class="nav-ic c-orange">📥</span>استيراد وتصدير</button>
+    <button data-view="settings" onclick="showView('settings')"><span class="nav-ic c-blue">⚙️</span>الإعدادات</button>
   </nav>
 </aside>
 <div class="aside-overlay" onclick="document.body.classList.remove('aside-open')"></div>
@@ -664,7 +797,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
 <header class="top">
   <div class="top-in">
     <button class="iconbtn burger" title="القائمة" onclick="document.body.classList.toggle('aside-open')">☰</button>
-    <div class="page-title"><div class="pt">إدارة قسم القراءات</div><div class="ps">وزارة الأوقاف والشؤون الدينية — دولة فلسطين</div></div>
+    <span id="headerLogoWrap" class="header-logo-wrap" aria-hidden="true"></span><div class="page-title"><div class="pt">إدارة قسم القراءات</div><div class="ps">وزارة الأوقاف والشؤون الدينية — دولة فلسطين</div></div>
     <div class="gsearch" id="gsearchBox">
       <input id="globalQ" placeholder="🔍 بحث شامل في كل الأقسام... ( / )" autocomplete="off">
       <div id="globalResults" class="gsearch-panel hidden"></div>
@@ -682,6 +815,7 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <section id="view-dashboard">
     <div class="stats" id="statCards"></div>
     <div class="stats" id="statCards2"></div>
+    <div class="card hidden" id="tasksDashCard" style="margin-bottom:14px; cursor:pointer" onclick="showView('tasks')" title="فتح نظام المهام"></div>
     <div class="card hidden" id="expiryCard" style="margin-bottom:14px; border-color:var(--warning); cursor:pointer" onclick="showView('courses')" title="فتح الدورات"></div>
     <div class="grid2">
       <div class="card"><h3>📍 التوزيع حسب المحافظة</h3><div id="chartGov"></div></div>
@@ -1056,6 +1190,160 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
     </table></div>
   </section>
 
+  <!-- ===== Smart Certificates Center ===== -->
+  <section id="view-certs" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>🏆 مركز الشهادات الذكي</h3>
+    <p class="mut" style="margin:0">إصدار الشهادات برقم تسلسلي ورمز QR للتحقق، مع أرشيف كامل للشهادات الصادرة وإعادة طباعتها.</p></div>
+    <div class="stats" id="certCards"></div>
+    <div class="grid2">
+      <div class="card"><h3>➕ إصدار شهادة جديدة</h3>
+        <div class="form-grid">
+          <div class="field"><label>اسم صاحبة الشهادة</label><input id="certName" list="dlCertNames" placeholder="الاسم الكامل"><datalist id="dlCertNames"></datalist></div>
+          <div class="field"><label>نوع الشهادة</label><select id="certType"><option>شهادة تقدير</option><option>إجازة بالسند</option><option>شهادة دورة</option><option>أخرى</option></select></div>
+          <div class="field"><label>التفاصيل (الرواية / الدورة / المناسبة)</label><input id="certDetail" placeholder="مثال: إتمام دورة تحفيظ جزء عمّ"></div>
+          <div class="field"><label>الجهة / المُصدرة</label><input id="certIssuer" value="إدارة قسم القراءات — منى الزهار"></div>
+          <div class="field"><label>تاريخ الإصدار</label><input id="certDate" type="date"></div>
+          <div class="field"><label>من سجل سند (اختياري)</label><select id="certSanadPick" onchange="certPickSanad()"><option value="">— إدخال يدوي —</option></select></div>
+        </div>
+        <button class="btn btn-gold" id="certIssueBtn" onclick="issueCertFromForm()">🏆 إصدار وطباعة الشهادة</button>
+        <p class="mut" style="margin:8px 0 0">شهادات السند والتقدير من أقسامهما تُسجَّل هنا تلقائياً برقمها التسلسلي.</p>
+      </div>
+      <div class="card"><h3>📊 الشهادات حسب النوع</h3><div id="certByType"></div></div>
+    </div>
+    <div class="toolbar" style="margin-top:14px">
+      <div class="grow"><input id="certQ" placeholder="🔍 بحث بالاسم أو الرقم التسلسلي..." oninput="renderCerts()"></div>
+      <div class="sel"><select id="certFType" onchange="renderCerts()"><option value="">كل الأنواع</option><option>إجازة بالسند</option><option>شهادة تقدير</option><option>شهادة دورة</option><option>أخرى</option></select></div>
+      <div class="sel"><select id="certFYear" onchange="renderCerts()"><option value="">كل السنوات</option></select></div>
+    </div>
+    <div class="mut" id="certCount" style="margin-bottom:10px"></div>
+    <div class="tablebox"><table style="min-width:860px">
+      <thead><tr><th>الرقم التسلسلي</th><th>الاسم</th><th>النوع</th><th>التفاصيل</th><th>المُصدرة</th><th>التاريخ</th><th>أصدرتها</th><th>إجراءات</th></tr></thead>
+      <tbody id="certBody"></tbody>
+    </table></div>
+  </section>
+
+
+  <!-- ===== Student portal ===== -->
+  <section id="view-portal" class="hidden">
+    <div class="card portal-intro" style="margin-bottom:12px">
+      <span class="p-logo" id="portalLogo"></span>
+      <div><h3 style="margin:0 0 4px">🎓 بوابة الطالبات</h3>
+      <p class="mut" style="margin:0">لوحة شخصية لكل طالبة: تقدم الحفظ، السورة الحالية، الحضور، دوراتها، شهاداتها وإجازاتها — معاينة للموظفات كما ستراها الطالبة. تُحرَّر بيانات التقدم من بطاقة الطالبة في قسم الطالبات.</p></div>
+    </div>
+    <div class="toolbar">
+      <div class="grow"><input id="portalQ" placeholder="🔍 ابحثي عن طالبة بالاسم أو المركز..." oninput="renderPortal()"></div>
+      <div class="sel" style="flex:1 1 220px"><select id="portalStudent" onchange="selectPortalStudent(this.value)"><option value="">— اختاري طالبة —</option></select></div>
+      <button class="btn btn-ghost" onclick="showView('assistant')">🤖 المساعد الذكي</button>
+    </div>
+    <div class="portal-pick" id="portalPick"></div>
+    <div id="portalDash"></div>
+    <div class="grid2">
+      <div class="card"><h3>🏆 أوائل الحافظات</h3><div id="portalLeaders"></div></div>
+      <div class="card"><h3>📖 كيف يُحدَّث التقدم؟</h3>
+        <p class="mut" style="line-height:2">افتحي بطاقة الطالبة من قسم <b>الطالبات</b> وعبّئي: أجزاء الحفظ (٠–٣٠)، السورة الحالية، نسبة الحضور، وملاحظات التقدم — وستنعكس هنا فوراً في لوحتها وفي ترتيب أوائل الحافظات.</p>
+        <button class="btn btn-gold btn-sm" onclick="showView('students')">🎓 فتح قسم الطالبات</button>
+        <button class="btn btn-ghost btn-sm" onclick="showView('assistant')">🤖 اسألي المساعد الذكي</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ===== Centers map ===== -->
+  <section id="view-map" class="hidden">
+    <div class="card portal-intro" style="margin-bottom:12px">
+      <span class="p-logo" id="mapLogo"></span>
+      <div><h3 style="margin:0 0 4px">🗺️ خريطة المراكز — وزارة الأوقاف والشؤون الدينية</h3>
+      <p class="mut" style="margin:0">مراكز التحفيظ موزعة على محافظات قطاع غزة من الشمال إلى رفح. اضغطي أي محافظة لعرض مراكزها، واضغطي أي مركز لتفاصيله.</p></div>
+    </div>
+    <div class="toolbar">
+      <div class="grow"><input id="mapQ" placeholder="🔍 بحث باسم المركز أو المشرفة..." oninput="renderMap()"></div>
+    </div>
+    <div class="map-layout">
+      <div class="map-strip" id="mapZones"></div>
+      <div class="card"><h3 id="mapCentersTitle">🕌 المراكز</h3><div id="mapCenters"></div></div>
+    </div>
+  </section>
+
+
+  <!-- ===== Mail ===== -->
+  <section id="view-mail" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>📨 إدارة المراسلات</h3>
+    <p class="mut" style="margin:0">تسجيل الكتب الصادرة والواردة: رقم الكتاب، الجهة، الموضوع وحالة المتابعة — مع اختصار لإنشاء كتاب رسمي من قسم التوليد.</p></div>
+    <div class="stats" id="mailCards"></div>
+    <div class="toolbar">
+      <div class="grow"><input id="mailQ" placeholder="🔍 بحث بالموضوع أو الجهة أو رقم الكتاب..." oninput="renderMail()"></div>
+      <button class="btn btn-gold" id="mailAddBtn" onclick="openMail()">➕ إضافة مراسلة</button>
+    </div>
+    <div class="toolbar">
+      <div class="sel"><select id="mailFDir" onchange="renderMail()"><option value="">كل الاتجاهات</option><option>صادر</option><option>وارد</option></select></div>
+      <div class="sel"><select id="mailFStatus" onchange="renderMail()"><option value="">كل الحالات</option><option>جديد</option><option>قيد المتابعة</option><option>منجز</option><option>مؤرشف</option></select></div>
+    </div>
+    <div class="mut" id="mailCount" style="margin-bottom:10px"></div>
+    <div class="tablebox"><table style="min-width:860px">
+      <thead><tr><th>الاتجاه</th><th>رقم الكتاب</th><th>التاريخ</th><th>الجهة</th><th>الموضوع</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="mailBody"></tbody>
+    </table></div>
+  </section>
+
+  <!-- ===== Meetings ===== -->
+  <section id="view-meetings" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>🤝 إدارة الاجتماعات</h3>
+    <p class="mut" style="margin:0">جدولة الاجتماعات وتوثيق الحضور وجدول الأعمال والقرارات — مع محضر اجتماع جاهز للطباعة بشعار الوزارة.</p></div>
+    <div class="stats" id="meetingsCards"></div>
+    <div class="card" style="margin-bottom:14px"><h3>📅 الاجتماعات القادمة</h3><div id="meetingsUpcoming"></div></div>
+    <div class="toolbar">
+      <div class="grow"><input id="meetingsQ" placeholder="🔍 بحث بعنوان الاجتماع أو المكان أو الحضور..." oninput="renderMeetings()"></div>
+      <button class="btn btn-gold" id="meetingsAddBtn" onclick="openMeeting()">➕ إضافة اجتماع</button>
+    </div>
+    <div class="toolbar">
+      <div class="sel"><select id="meetingsFStatus" onchange="renderMeetings()"><option value="">كل الحالات</option><option>مجدول</option><option>منعقد</option><option>ملغي</option></select></div>
+    </div>
+    <div class="mut" id="meetingsCount" style="margin-bottom:10px"></div>
+    <div class="tablebox"><table style="min-width:860px">
+      <thead><tr><th>العنوان</th><th>التاريخ</th><th>الوقت</th><th>المكان</th><th>الحالة</th><th>إجراءات</th></tr></thead>
+      <tbody id="meetingsBody"></tbody>
+    </table></div>
+  </section>
+
+  <!-- ===== Tasks ===== -->
+  <section id="view-tasks" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>✅ نظام المهام</h3>
+    <p class="mut" style="margin:0">مهام الفريق حسب الحالة والأولوية وتاريخ الاستحقاق — المتأخرة مظللة بالأحمر، وبأزرار سريعة للبدء والإنجاز وإعادة الفتح.</p></div>
+    <div class="stats" id="tasksCards"></div>
+    <div class="toolbar">
+      <div class="grow"><input id="tasksQ" placeholder="🔍 بحث بعنوان المهمة أو المكلفة أو الملاحظات..." oninput="renderTasks()"></div>
+      <button class="btn btn-gold" id="tasksAddBtn" onclick="openTask()">➕ إضافة مهمة</button>
+    </div>
+    <div class="toolbar">
+      <div class="sel" style="flex:0 1 200px"><select id="tasksFAssignee" onchange="renderTasks()"><option value="">كل المكلفات</option></select></div>
+      <div class="sel"><select id="tasksFStatus" onchange="renderTasks()"><option value="">كل الحالات</option><option>جديدة</option><option>قيد التنفيذ</option><option>منجزة</option></select></div>
+    </div>
+    <div class="mut" id="tasksCount" style="margin-bottom:10px"></div>
+    <div class="kanban" id="tasksBoard"></div>
+  </section>
+
+  <!-- ===== Archive ===== -->
+  <section id="view-archive" class="hidden">
+    <div class="card" style="margin-bottom:12px"><h3>🗄️ الأرشيف الإلكتروني</h3>
+    <p class="mut" style="margin:0">أرشفة الكتب الرسمية والشهادات والتقارير والصور حسب التصنيف والمحافظة والمركز.</p></div>
+    <div class="mod-warn">⚠️ <b>الملفات الكبيرة تُحفظ برابط خارجي</b> (Google Drive ونحوه): المرفق داخل المنصة يُقبل فقط إذا كان أصغر من 700KB، لأن المرفقات تُحفظ ضمن بيانات المنصة السحابية. ما زاد عن ذلك الصقي رابطه الخارجي في حقل الرابط.</div>
+    <div id="archiveSizeWarn"></div>
+    <div class="stats" id="archiveCards"></div>
+    <div class="card" style="margin-bottom:14px"><h3>📊 الأرشيف حسب التصنيف</h3><div id="archiveByCat"></div></div>
+    <div class="toolbar">
+      <div class="grow"><input id="archiveQ" placeholder="🔍 بحث بالعنوان أو المركز أو الملاحظات..." oninput="renderArchive()"></div>
+      <button class="btn btn-gold" id="archiveAddBtn" onclick="openArchive()">➕ إضافة للأرشيف</button>
+    </div>
+    <div class="toolbar">
+      <div class="sel" style="flex:0 1 190px"><select id="archiveFCat" onchange="renderArchive()"><option value="">كل التصنيفات</option><option>كتب رسمية</option><option>شهادات</option><option>تقارير</option><option>صور</option><option>أخرى</option></select></div>
+      <div class="sel"><select id="archiveFGov" onchange="renderArchive()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+    </div>
+    <div class="mut" id="archiveCount" style="margin-bottom:10px"></div>
+    <div class="tablebox"><table style="min-width:860px">
+      <thead><tr><th>العنوان</th><th>التصنيف</th><th>التاريخ</th><th>المحافظة</th><th>المركز</th><th>الملف / الرابط</th><th>إجراءات</th></tr></thead>
+      <tbody id="archiveBody"></tbody>
+    </table></div>
+  </section>
+
   <p class="foot">إدارة قسم القراءات — وزارة الأوقاف والشؤون الدينية</p>
 </div>
 </div><!-- /app-main -->
@@ -1064,12 +1352,19 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   <button data-view="dashboard" class="active" onclick="showView('dashboard')"><span class="ic">📊</span>الرئيسية</button>
   <button data-view="records" onclick="showView('records')"><span class="ic">🗂️</span>السجلات</button>
   <button data-view="centers" onclick="showView('centers')"><span class="ic">🕌</span>المراكز</button>
+  <button data-view="map" onclick="showView('map')"><span class="ic">🗺️</span>الخريطة</button>
   <button data-view="govs" onclick="showView('govs')"><span class="ic">🗺️</span>المحافظات</button>
   <button data-view="stats" onclick="showView('stats')"><span class="ic">📊</span>الإحصائيات</button>
   <button data-view="courses" onclick="showView('courses')"><span class="ic">📚</span>الدورات</button>
   <button data-view="teachers" onclick="showView('teachers')"><span class="ic">👩‍🏫</span>المدرّسات</button>
   <button data-view="students" onclick="showView('students')"><span class="ic">🎓</span>الطالبات</button>
+  <button data-view="portal" onclick="showView('portal')"><span class="ic">🎓</span>البوابة</button>
   <button data-view="sanad" onclick="showView('sanad')"><span class="ic">📜</span>السند</button>
+  <button data-view="certs" onclick="showView('certs')"><span class="ic">🏆</span>الشهادات</button>
+  <button data-view="mail" onclick="showView('mail')"><span class="ic">📨</span>المراسلات</button>
+  <button data-view="meetings" onclick="showView('meetings')"><span class="ic">🤝</span>الاجتماعات</button>
+  <button data-view="tasks" onclick="showView('tasks')"><span class="ic">✅</span>المهام</button>
+  <button data-view="archive" onclick="showView('archive')"><span class="ic">🗄️</span>الأرشيف</button>
   <button data-view="registrations" onclick="showView('registrations')"><span class="ic">📥</span>التسجيل<span class="reg-badge hidden">0</span></button>
   <button data-view="employees" onclick="showView('employees')"><span class="ic">👥</span>الموظفات</button>
   <button data-view="assistant" onclick="showView('assistant')"><span class="ic">🤖</span>المساعد</button>
@@ -1204,7 +1499,11 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
       <div class="field"><label>المحافظة</label><select id="s_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="field"><label>الدورة المسجلة</label><select id="s_courseId"><option value="">— بدون دورة —</option></select></div>
       <div class="field"><label>المستوى / الجزء</label><input id="s_level" placeholder="مثال: الجزء الخامس / مستوى مبتدئ"></div>
+      <div class="field"><label>📖 أجزاء الحفظ (٠–٣٠)</label><input id="s_memorizedJuz" type="number" min="0" max="30" step="1" inputmode="numeric" placeholder="مثال: 12"></div>
+      <div class="field"><label>📗 السورة الحالية</label><input id="s_currentSurah" placeholder="مثال: سورة الكهف"></div>
+      <div class="field"><label>✅ نسبة الحضور %</label><input id="s_attendancePct" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="مثال: 92"></div>
     </div>
+    <div class="field"><label>📈 ملاحظات التقدم</label><textarea id="s_progressNotes" placeholder="مثال: أتمّت جزء عمّ وتبارك، وتحتاج مراجعة في المتشابهات"></textarea></div>
     <div class="field"><label>ملاحظات</label><textarea id="s_notes"></textarea></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap">
       <button class="btn btn-gold" onclick="withLoading(this, saveStudent)">💾 حفظ</button>
@@ -1214,6 +1513,18 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   </div>
 </div>
 
+
+
+<!-- ================= MAP CENTER MODAL ================= -->
+<div id="mapCenterModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="mapCenterTitle">🕌 مركز</h3>
+    <div id="mapCenterBody"></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap; margin-top:14px">
+      <button class="btn btn-ghost" onclick="closeMapCenter()">إغلاق</button>
+    </div>
+  </div>
+</div>
 
 <!-- ================= SANAD MODAL ================= -->
 <div id="sanadModal" class="modal hidden">
@@ -1266,6 +1577,100 @@ body.light .st-new{background:rgba(255,199,0,.16); color:var(--warning)}
   </div>
 </div>
 
+
+
+<!-- ================= MAIL MODAL ================= -->
+<div id="mailModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="mailModalTitle">إضافة مراسلة</h3>
+    <input type="hidden" id="ml_id">
+    <div class="form-grid">
+      <div class="field"><label>الاتجاه</label><select id="ml_dir"><option>صادر</option><option>وارد</option></select></div>
+      <div class="field"><label>رقم الكتاب</label><input id="ml_num" placeholder="مثال: وق/قر/2026/15"></div>
+      <div class="field"><label>التاريخ</label><input id="ml_date" type="date"></div>
+      <div class="field"><label>الجهة (من / إلى)</label><input id="ml_fromTo" placeholder="الجهة المرسلة أو المرسل إليها"></div>
+      <div class="field"><label>الحالة</label><select id="ml_status"><option>جديد</option><option>قيد المتابعة</option><option>منجز</option><option>مؤرشف</option></select></div>
+    </div>
+    <div class="field"><label>الموضوع *</label><input id="ml_subject" placeholder="موضوع الكتاب"></div>
+    <div class="field"><label>ملخص</label><textarea id="ml_summary" placeholder="ملخص محتوى الكتاب..."></textarea></div>
+    <div class="field"><label>ملاحظات</label><textarea id="ml_notes"></textarea></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button class="btn btn-gold" id="mlSaveBtn" onclick="withLoading(this, saveMailForm)">💾 حفظ</button>
+      <button class="btn btn-danger hidden" id="mlDelBtn" onclick="deleteMail()">🗑️ حذف</button>
+      <button class="btn btn-ghost" onclick="closeMailModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= MEETING MODAL ================= -->
+<div id="meetingModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="meetingModalTitle">إضافة اجتماع</h3>
+    <input type="hidden" id="mt_id">
+    <div class="field"><label>عنوان الاجتماع *</label><input id="mt_title" placeholder="مثال: اجتماع مشرفات محافظة غزة"></div>
+    <div class="form-grid">
+      <div class="field"><label>التاريخ</label><input id="mt_date" type="date"></div>
+      <div class="field"><label>الوقت</label><input id="mt_time" type="time"></div>
+      <div class="field"><label>المكان</label><input id="mt_place" placeholder="مقر الوزارة / مركز..."></div>
+      <div class="field"><label>الحالة</label><select id="mt_status"><option>مجدول</option><option>منعقد</option><option>ملغي</option></select></div>
+    </div>
+    <div class="field"><label>الحضور</label><textarea id="mt_attendees" placeholder="أسماء الحاضرات، كل اسم في سطر..."></textarea></div>
+    <div class="field"><label>جدول الأعمال</label><textarea id="mt_agenda" placeholder="بنود الاجتماع..."></textarea></div>
+    <div class="field"><label>القرارات</label><textarea id="mt_decisions" placeholder="القرارات والتوصيات..."></textarea></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button class="btn btn-gold" id="mtSaveBtn" onclick="withLoading(this, saveMeetingForm)">💾 حفظ</button>
+      <button class="btn btn-danger hidden" id="mtDelBtn" onclick="deleteMeeting()">🗑️ حذف</button>
+      <button class="btn btn-ghost" onclick="closeMeetingModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= TASK MODAL ================= -->
+<div id="taskModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="taskModalTitle">إضافة مهمة</h3>
+    <input type="hidden" id="tk_id">
+    <div class="field"><label>عنوان المهمة *</label><input id="tk_title" placeholder="مثال: حصر دورات محافظة غزة"></div>
+    <div class="form-grid">
+      <div class="field"><label>المكلفة</label><input id="tk_assignee" list="dlTaskAssignees" placeholder="اسم الموظفة / المدرّسة"><datalist id="dlTaskAssignees"></datalist></div>
+      <div class="field"><label>تاريخ الاستحقاق</label><input id="tk_dueDate" type="date"></div>
+      <div class="field"><label>الأولوية</label><select id="tk_priority"><option>عالية</option><option selected>متوسطة</option><option>منخفضة</option></select></div>
+      <div class="field"><label>الحالة</label><select id="tk_status"><option>جديدة</option><option>قيد التنفيذ</option><option>منجزة</option></select></div>
+    </div>
+    <div class="field"><label>ملاحظات</label><textarea id="tk_notes"></textarea></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button class="btn btn-gold" id="tkSaveBtn" onclick="withLoading(this, saveTaskForm)">💾 حفظ</button>
+      <button class="btn btn-danger hidden" id="tkDelBtn" onclick="deleteTask()">🗑️ حذف</button>
+      <button class="btn btn-ghost" onclick="closeTaskModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
+
+<!-- ================= ARCHIVE MODAL ================= -->
+<div id="archiveModal" class="modal hidden">
+  <div class="modal-box">
+    <h3 id="archiveModalTitle">إضافة للأرشيف</h3>
+    <input type="hidden" id="ar_id">
+    <div class="field"><label>العنوان *</label><input id="ar_title" placeholder="عنوان المستند المؤرشف"></div>
+    <div class="form-grid">
+      <div class="field"><label>التصنيف</label><select id="ar_category"><option>كتب رسمية</option><option>شهادات</option><option>تقارير</option><option>صور</option><option>أخرى</option></select></div>
+      <div class="field"><label>التاريخ</label><input id="ar_date" type="date"></div>
+      <div class="field"><label>المحافظة</label><select id="ar_gov"><option value="">— غير محددة —</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
+      <div class="field"><label>المركز</label><input id="ar_center" list="dlCenters"></div>
+    </div>
+    <div class="field"><label>رابط خارجي للملف (اختياري)</label><input id="ar_link" placeholder="https://drive.google.com/..."></div>
+    <div class="field"><label>إرفاق ملف صغير (أصغر من 700KB فقط)</label><input id="ar_file" type="file" onchange="onArchiveFile(this)">
+      <div class="mut" id="ar_fileInfo" style="margin-top:6px">⚠️ الملفات الكبيرة تُحفظ برابط خارجي — المرفق هنا للملفات الصغيرة فقط، ويُحفظ ضمن بيانات المنصة السحابية.</div>
+      <button class="btn btn-ghost btn-sm hidden" id="arRemoveFileBtn" onclick="removeArchiveFile()" style="margin-top:6px">🗑️ إزالة المرفق الحالي</button>
+    </div>
+    <div class="field"><label>ملاحظات</label><textarea id="ar_notes"></textarea></div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap">
+      <button class="btn btn-gold" id="arSaveBtn" onclick="withLoading(this, saveArchiveForm)">💾 حفظ</button>
+      <button class="btn btn-danger hidden" id="arDelBtn" onclick="deleteArchive()">🗑️ حذف</button>
+      <button class="btn btn-ghost" onclick="closeArchiveModal()">إلغاء</button>
+    </div>
+  </div>
+</div>
 
 <!-- ================= TOASTS ================= -->
 <div id="toastWrap" class="toast-wrap" aria-live="polite"></div>
@@ -1540,13 +1945,14 @@ function setSession(u) {
     try { if (u) sessionStorage.setItem('daquran_session', JSON.stringify(u)); else sessionStorage.removeItem('daquran_session'); } catch (e2) {}
   }
 }
-const SECTIONS = ['dashboard','records','govs','stats','centers','courses','teachers','students','sanad','registrations','assistant','aigen','data'];
-const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', sanad:'السند والإجازات', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
+const SECTIONS = ['dashboard','records','govs','stats','centers','map','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','registrations','assistant','aigen','data'];
+const SECTION_LABELS = { dashboard:'لوحة التحكم', records:'السجلات', govs:'المحافظات', stats:'إحصائيات المحافظات', centers:'المراكز', map:'خريطة المراكز', courses:'الدورات', teachers:'المدرّسات', students:'الطالبات', portal:'بوابة الطالبات', sanad:'السند والإجازات', certs:'مركز الشهادات', mail:'إدارة المراسلات', meetings:'إدارة الاجتماعات', tasks:'نظام المهام', archive:'الأرشيف الإلكتروني', registrations:'طلبات التسجيل', assistant:'المساعد الذكي', aigen:'التوليد بالذكاء الاصطناعي', data:'استيراد وتصدير' };
 function defaultPerm(role, section) {
   if (role === 'admin') return 'edit';
-  if (section === 'stats') return 'view'; // الإحصائيات متاحة لكل الأدوار افتراضياً
+  if (section === 'stats' || section === 'map') return 'view'; // الإحصائيات والخريطة متاحة لكل الأدوار افتراضياً
+  if (section === 'portal' && role === 'viewer') return 'view'; // بوابة الطالبات: مشاهدة للمشاهدة، وتعديل للمديرة/المحرّرة
   if (role === 'editor') return (section === 'data' || section === 'assistant') ? 'view' : 'edit';
-  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen' || section === 'sanad') ? 'none' : 'view';
+  if (role === 'viewer') return (section === 'data' || section === 'assistant' || section === 'aigen' || section === 'sanad' || section === 'certs' || section === 'mail' || section === 'meetings' || section === 'tasks' || section === 'archive') ? 'none' : 'view';
   return 'none';
 }
 function permOf(section) {
@@ -1603,6 +2009,11 @@ function renderActivity() {
 /* ---------- سجل دخول الموظفات (للمديرة) ---------- */
 state.loginLog = normObjArray(LS.get('daquran_login_log', []));
 state.sanad = normObjArray(LS.get('daquran_sanad', []));
+state.certificates = normObjArray(LS.get('daquran_certificates', []));
+state.mail = normObjArray(LS.get('daquran_mail', []));
+state.meetings = normObjArray(LS.get('daquran_meetings', []));
+state.tasks = normObjArray(LS.get('daquran_tasks', []));
+state.archive = normObjArray(LS.get('daquran_archive', []));
 let _currentLoginId = null, _loginHeartbeatStarted = false, _loginCloudPushedAt = 0;
 function fmtDuration(ms) {
   const mins = Math.max(0, Math.floor((Number(ms) || 0) / 60000));
@@ -1726,6 +2137,18 @@ async function renderEmployees() {
     '<span class="mut" style="margin-inline-start:auto">🗓️ تاريخ فتح الحساب: ' + fmtAccountDate(u.createdAt) + '</span></div>'
   ).join('') : '<p class="mut">لا توجد حسابات بعد.</p>';
 }
+function ensureHeaderLogo() {
+  try {
+    const wrap = $('headerLogoWrap'); if (!wrap || wrap.querySelector('img')) return;
+    const src = (typeof genLogoSrc === 'function') ? genLogoSrc() : '';
+    const aside = $('asideLogo');
+    const url = src || (aside && aside.getAttribute('src')) || '';
+    if (!url) return;
+    const img = document.createElement('img');
+    img.className = 'header-logo-img'; img.alt = 'شعار وزارة الأوقاف والشؤون الدينية'; img.src = url;
+    wrap.appendChild(img);
+  } catch (e) {}
+}
 function setUserChip(name, role) {
   const nl = $('userNameLbl'), rl = $('userRoleLbl');
   if (nl) nl.textContent = name || '—';
@@ -1778,7 +2201,7 @@ async function doLogout() {
   try { sessionStorage.removeItem('daquran_login_logged'); sessionStorage.removeItem('daquran_login_entry_id'); } catch (e) {}
   setSession(null); clearProfileCache(); if (Cloud.enabled && Cloud.auth) Cloud.auth.signOut().catch(() => {}); location.reload();
 }
-const LAST_VIEWS = ['dashboard','records','centers','govs','stats','courses','teachers','students','sanad','registrations','employees','assistant','aigen','data','settings'];
+const LAST_VIEWS = ['dashboard','records','centers','map','govs','stats','courses','teachers','students','portal','sanad','certs','mail','meetings','tasks','archive','registrations','employees','assistant','aigen','data','settings'];
 function restoreLastView() {
   let v = 'dashboard';
   try { v = localStorage.getItem('daquran_last_view') || 'dashboard'; } catch (e) {}
@@ -1811,6 +2234,7 @@ function enterApp() {
   $('loginView').classList.add('hidden');
   $('appView').classList.remove('hidden');
   setUserChip(s.username, s.role);
+  safeStep('ensureHeaderLogo', ensureHeaderLogo);
   $('addBtn').style.display = canEdit('records') ? '' : 'none';
   document.querySelectorAll('#mainNav button, #bottomNav button').forEach(b => {
     const v = b.dataset.view;
@@ -2061,12 +2485,12 @@ async function loginWithFingerprint() {
 }
 
 /* ---------- Views ---------- */
-const VIEWS = ['dashboard', 'records', 'centers', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'sanad', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
+const VIEWS = ['dashboard', 'records', 'centers', 'map', 'govs', 'gov', 'stats', 'courses', 'teachers', 'students', 'portal', 'sanad', 'certs', 'mail', 'meetings', 'tasks', 'archive', 'registrations', 'employees', 'assistant', 'aigen', 'data', 'settings'];
 function renderViewData(v) {
   const jobs = {
     records: renderRecords, centers: renderCenters, dashboard: renderDashboard,
     govs: renderGovs, gov: renderGovs, courses: renderCourses, teachers: renderTeachers,
-    students: renderStudents, sanad: renderSanad, registrations: renderRegistrations, stats: renderStats,
+    students: renderStudents, portal: renderPortal, map: renderMap, sanad: renderSanad, certs: renderCerts, mail: renderMail, meetings: renderMeetings, tasks: renderTasks, archive: renderArchive, registrations: renderRegistrations, stats: renderStats,
     aigen: renderAiGen, employees: renderEmployees,
     settings: () => { safeStep('renderActivity', renderActivity); safeStep('renderBackups', renderBackups); safeStep('renderUsers', renderUsers); }
   };
@@ -2147,6 +2571,7 @@ function renderDashboard() {
   }
   const top = centerAgg().filter(c => c.center !== 'بدون مركز').sort((a, b) => b.students - a.students).slice(0, 5);
   renderExpiryCard();
+  if (typeof renderTasksDashCard === 'function') renderTasksDashCard();
   $('topCenters').innerHTML = top.length ? top.map((c, i) => '<li><span>' + (i + 1) + '. ' + esc(c.center) + '</span><b>' + c.students + ' طالبة</b></li>').join('') : '<li class="mut">لا توجد بيانات بعد</li>';
 }
 /* ---------- تنبيه انتهاء الدورات ---------- */
@@ -2635,10 +3060,10 @@ function renderStudents() {
     return true;
   });
   $('studentsCount').textContent = 'عدد الطالبات: ' + list.length;
-  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="المستوى / الجزء">' + esc(s.level) + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
+  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="المستوى / الجزء">' + esc(s.level) + (studentJuz(s) > 0 ? ' <span class="pill waj">📖 ' + studentJuz(s) + '/٣٠ جزء</span>' : '') + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد طالبات بعد</td></tr>';
 }
-const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'notes'];
+const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'memorizedJuz', 'currentSurah', 'attendancePct', 'progressNotes', 'notes'];
 function fillCourseSelect(sel, val) {
   sel.innerHTML = '<option value="">— بدون دورة —</option>' + courses.map(c => '<option value="' + c.id + '"' + (c.id === val ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
 }
@@ -2647,7 +3072,7 @@ function openStudent(id, presetCourse) {
   if (!s && !canEdit()) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الإضافة');
   $('studentModalTitle').textContent = s ? '✏️ تعديل طالبة' : '➕ إضافة طالبة';
   $('s_id').value = s ? s.id : '';
-  STUDENT_FIELDS.forEach(f => { if (f !== 'courseId') { const el = $('s_' + f); el.value = s ? (s[f] || '') : (f === 'gov' ? 'غزة' : ''); el.disabled = !canEdit(); } });
+  STUDENT_FIELDS.forEach(f => { if (f !== 'courseId') { const el = $('s_' + f); if (!el) return; el.value = s ? (s[f] == null ? '' : s[f]) : (f === 'gov' ? 'غزة' : ''); el.disabled = !canEdit(); } });
   fillCourseSelect($('s_courseId'), s ? s.courseId : (presetCourse || ''));
   $('s_courseId').disabled = !canEdit();
   $('sDelBtn').classList.toggle('hidden', !s || !canEdit());
@@ -2658,6 +3083,8 @@ function saveStudent() {
   if (!canEdit('students')) return;
   const id = $('s_id').value;
   const d = {}; STUDENT_FIELDS.forEach(f => d[f] = $('s_' + f).value.trim());
+  d.memorizedJuz = clampNum(d.memorizedJuz, 0, 30, 0);
+  d.attendancePct = d.attendancePct === '' ? '' : clampNum(d.attendancePct, 0, 100, '');
   if (!d.name) { markInvalid($('s_name'), 'الاسم مطلوب'); focusInvalid($('s_name')); return; }
   if (isDuplicatePerson(students, d, 'id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('s_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('s_name')); return; }
   const oldStudent = id ? Object.assign({}, students.find(x => x.id === id)) : null;
@@ -2682,6 +3109,236 @@ async function deleteStudent() {
   closeStudentModal(); renderStudents(); renderCourses(); renderDashboard();
   toast('success', 'تم', 'تم الحذف');
 }
+
+/* ---------- 🎓 بوابة الطالبات: تقدم الحفظ والحضور والشهادات والإجازات ---------- */
+function clampNum(v, min, max, def) {
+  const n = Number(String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+  if (!isFinite(n)) return def;
+  return Math.min(max, Math.max(min, Math.round(n)));
+}
+function studentJuz(s) { return clampNum(s && s.memorizedJuz, 0, 30, 0); }
+function studentAttendance(s) {
+  if (!s || s.attendancePct === '' || s.attendancePct == null) return null;
+  return clampNum(s.attendancePct, 0, 100, null);
+}
+function portalLeaders(limit) {
+  return (Array.isArray(students) ? students.slice() : [])
+    .sort((a, b) => (studentJuz(b) - studentJuz(a)) ||
+      ((studentAttendance(b) || 0) - (studentAttendance(a) || 0)) ||
+      String(a.name || '').localeCompare(String(b.name || ''), 'ar'))
+    .slice(0, limit || 10);
+}
+function portalStudentCourses(s) {
+  const all = Array.isArray(courses) ? courses : [];
+  const enrolled = s && s.courseId ? all.filter(c => String(c.id) === String(s.courseId)) : [];
+  if (enrolled.length) return { list: enrolled, enrolled: true };
+  const byCenter = s && s.center ? all.filter(c => String(c.center || '').trim() === String(s.center).trim()) : [];
+  if (byCenter.length) return { list: byCenter, enrolled: false };
+  const byGov = s && s.gov ? all.filter(c => String(c.gov || '').trim() === String(s.gov).trim()) : [];
+  return { list: byGov, enrolled: false };
+}
+function portalCerts(s) {
+  const list = (typeof certList === 'function') ? certList() : [];
+  return list.filter(c => normName(c.name) === normName(s && s.name));
+}
+function portalSanad(s) {
+  const list = (typeof sanadList === 'function') ? sanadList() : [];
+  return list.filter(x => normName(x.name) === normName(s && s.name));
+}
+function portalFillLogo(id) {
+  try {
+    const el = $(id);
+    if (el && !el.querySelector('img') && typeof genLogoHtml === 'function') el.innerHTML = genLogoHtml(54);
+  } catch (e) {}
+}
+function selectPortalStudent(id) {
+  state.portalStudentId = id || '';
+  renderPortal();
+}
+function renderPortal() {
+  try {
+    if (!$('portalDash')) return;
+    portalFillLogo('portalLogo');
+    const all = Array.isArray(students) ? students : [];
+    const q = (($('portalQ') && $('portalQ').value) || '').trim().toLowerCase();
+    const sel = $('portalStudent');
+    if (sel) {
+      const cur = state.portalStudentId || sel.value || '';
+      sel.innerHTML = '<option value="">— اختاري طالبة —</option>' + all.map(s =>
+        '<option value="' + esc(s.id) + '"' + (String(s.id) === String(cur) ? ' selected' : '') + '>' +
+        esc(s.name) + (s.center ? ' — ' + esc(s.center) : '') + '</option>').join('');
+    }
+    let cur = all.find(s => String(s.id) === String(state.portalStudentId || (sel && sel.value) || ''));
+    if (!cur && all.length) {
+      cur = portalLeaders(1)[0] || all[0];
+      state.portalStudentId = cur.id;
+      if (sel) sel.value = cur.id;
+    }
+    const matches = all.filter(s => !q || [s.name, s.center, s.gov, s.currentSurah].join(' ').toLowerCase().includes(q)).slice(0, 12);
+    $('portalPick').innerHTML = matches.map(s =>
+      '<button type="button" class="' + (cur && String(s.id) === String(cur.id) ? 'active' : '') +
+      '" onclick="selectPortalStudent(\'' + escJs(s.id) + '\')">🎓 ' + esc(s.name) +
+      (studentJuz(s) ? ' • 📖 ' + studentJuz(s) + '/٣٠' : '') + '</button>').join('') ||
+      '<span class="mut">لا توجد طالبات مطابقة — أضيفي طالبة من قسم الطالبات أولاً.</span>';
+    const leaders = portalLeaders(10).filter(s => studentJuz(s) > 0);
+    $('portalLeaders').innerHTML = leaders.length ? leaders.map((s, i) =>
+      '<div class="leader-row top' + (i + 1) + '" onclick="selectPortalStudent(\'' + escJs(s.id) + '\')">' +
+      '<span class="leader-rank">' + (i + 1) + '</span><b>' + esc(s.name) + '</b>' +
+      '<span class="mut">' + esc(s.center || s.gov || '') + '</span>' +
+      '<b style="margin-inline-start:auto">📖 ' + studentJuz(s) + ' جزء</b></div>').join('')
+      : '<p class="mut">لا توجد بيانات حفظ بعد — عبّئي «أجزاء الحفظ» في بطاقة الطالبة لتظهر هنا أوائل الحافظات.</p>';
+    if (!cur) {
+      $('portalDash').innerHTML = '<div class="card" style="margin-bottom:14px"><h3>🎓 لا توجد طالبات بعد</h3><p class="mut">أضيفي أول طالبة من قسم الطالبات، وعبّئي تقدم حفظها وحضورها، وستظهر لوحتها الشخصية هنا.</p></div>';
+      return;
+    }
+    const juz = studentJuz(cur), pct = Math.round(juz / 30 * 100), att = studentAttendance(cur);
+    const crs = portalStudentCourses(cur), certs = portalCerts(cur), san = portalSanad(cur);
+    const courseHtml = crs.list.length ? crs.list.map(c =>
+      '<div class="portal-item"><span>📚 <b>' + esc(c.title) + '</b>' +
+      (c.teacher ? ' <span class="mut">مع ' + esc(c.teacher) + '</span>' : '') + '</span>' +
+      '<span class="mut">' + esc(courseStatus(c)) + (c.schedule ? ' • ' + esc(c.schedule) : '') + (c.center ? ' • 🕌 ' + esc(c.center) : '') + '</span></div>').join('')
+      : '<p class="mut">لا توجد دورات مرتبطة بعد.</p>';
+    const certHtml = certs.length ? certs.map(c =>
+      '<div class="portal-item"><span>🏆 <b>' + esc(c.type) + '</b> ' + esc(c.detail || '') + '</span>' +
+      '<span class="mut">' + esc(c.serial || '') + (c.date ? ' • ' + esc(fmtSanadDate(c.date)) : '') + '</span></div>').join('')
+      : '<p class="mut">لا توجد شهادات صادرة بعد.</p>';
+    const sanHtml = san.length ? san.map(x =>
+      '<div class="portal-item"><span>📜 <b>' + esc(x.riwaya) + '</b> — ' + esc(x.ijazaType || '') + '</span>' +
+      '<span class="mut">' + (x.sheikh ? 'عن ' + esc(x.sheikh) : '') + (x.date ? ' • ' + esc(fmtSanadDate(x.date)) : '') + '</span></div>').join('')
+      : '<p class="mut">لا توجد إجازات مسجلة بعد.</p>';
+    $('portalDash').innerHTML =
+      '<div class="portal-hero"><h2>أهلاً وسهلاً، ' + esc(cur.name) + ' 👋</h2>' +
+      '<div class="mut">🎓 بوابة الطالبة — إدارة قسم القراءات، وزارة الأوقاف والشؤون الدينية' +
+      (cur.center ? ' • 🕌 ' + esc(cur.center) : '') + (cur.gov ? ' • محافظة ' + esc(cur.gov) : '') + '</div></div>' +
+      '<div class="portal-grid">' +
+        '<div class="card" style="text-align:center"><h3>📖 تقدم الحفظ</h3>' +
+          '<div class="portal-ring" style="--p:' + pct + '"><div class="ring-in"><span class="ring-num">' + juz + '/٣٠</span><span class="mut">جزء • ' + pct + '%</span></div></div>' +
+          '<div class="portal-bar"><i style="width:' + pct + '%"></i></div>' +
+          '<p class="mut">' + (juz >= 30 ? '🎉 ختمت القرآن الكريم كاملاً، ما شاء الله!' : 'بقي ' + (30 - juz) + ' جزء لإتمام الختمة بإذن الله') + '</p></div>' +
+        '<div class="card"><h3>📗 موضعها الحالي</h3>' +
+          '<div class="portal-item"><span>السورة الحالية</span><b>' + esc(cur.currentSurah || '—') + '</b></div>' +
+          '<div class="portal-item"><span>المستوى / الجزء</span><b>' + esc(cur.level || '—') + '</b></div>' +
+          '<div class="portal-item"><span>✅ نسبة الحضور</span><b>' + (att == null ? '—' : att + '%') + '</b></div>' +
+          (att == null ? '' : '<div class="portal-bar"><i style="width:' + att + '%"></i></div>') +
+          (cur.progressNotes ? '<p class="mut" style="line-height:2">📈 ' + esc(cur.progressNotes) + '</p>' : '') +
+          (canEdit('students') ? '<button class="btn btn-gold btn-sm" onclick="openStudent(\'' + escJs(cur.id) + '\')">✏️ تحديث التقدم</button> ' : '') +
+          '<button class="btn btn-ghost btn-sm" onclick="showView(\'assistant\')">🤖 اسألي المساعد الذكي</button></div>' +
+        '<div class="card"><h3>📚 ' + (crs.enrolled ? 'دورتها المسجلة' : 'دورات في مركزها / محافظتها') + '</h3>' + courseHtml + '</div>' +
+      '</div>' +
+      '<div class="grid2" style="margin-bottom:14px">' +
+        '<div class="card"><h3>🏆 شهاداتي</h3>' + certHtml + '</div>' +
+        '<div class="card"><h3>📜 إجازاتي بالسند</h3>' + sanHtml + '</div>' +
+      '</div>';
+  } catch (e) { console.warn('renderPortal failed', e); }
+}
+
+/* ---------- 🗺️ خريطة المراكز: محافظات غزة من الشمال إلى رفح ---------- */
+const MAP_GOVS = ['الشمال', 'غزة', 'الوسطى', 'خانيونس', 'رفح'];
+function mapCenterAgg() {
+  const m = {};
+  const centerGov = {};
+  (Array.isArray(records) ? records : []).forEach(r => {
+    const c = String((r && r.center) || '').trim();
+    if (c && r.gov && !centerGov[c]) centerGov[c] = String(r.gov).trim();
+  });
+  const bucket = (center, gov) => {
+    center = String(center || '').trim();
+    if (!center) return null;
+    gov = String(gov || '').trim() || centerGov[center] || 'غير محددة';
+    const k = gov + '|' + center;
+    if (!m[k]) m[k] = { center: center, gov: gov, records: [], students: [], teachers: [], courses: [], studentsTotal: 0 };
+    return m[k];
+  };
+  (Array.isArray(records) ? records : []).forEach(r => { const b = bucket(r.center, r.gov); if (b) { b.records.push(r); b.studentsTotal += num(r.students); } });
+  (Array.isArray(students) ? students : []).forEach(s => { const b = bucket(s.center, s.gov); if (b) b.students.push(s); });
+  (Array.isArray(teachers) ? teachers : []).forEach(t => { const b = bucket(t.center, t.gov); if (b) b.teachers.push(t); });
+  (Array.isArray(courses) ? courses : []).forEach(c => { const b = bucket(c.center, c.gov); if (b) b.courses.push(c); });
+  return Object.values(m);
+}
+function mapGovAgg() {
+  const centers = mapCenterAgg();
+  const m = {};
+  const bucket = g => {
+    g = String(g || '').trim() || 'غير محددة';
+    if (!m[g]) m[g] = { gov: g, centers: 0, records: 0, teachers: 0, registered: 0, studentsTotal: 0, courses: 0 };
+    return m[g];
+  };
+  MAP_GOVS.forEach(g => bucket(g));
+  centers.forEach(c => {
+    const b = bucket(c.gov);
+    b.centers++; b.records += c.records.length; b.teachers += c.teachers.length;
+    b.registered += c.students.length; b.studentsTotal += c.studentsTotal; b.courses += c.courses.length;
+  });
+  return Object.values(m).sort((a, b) => {
+    const ia = MAP_GOVS.indexOf(a.gov), ib = MAP_GOVS.indexOf(b.gov);
+    if (a.gov === 'غير محددة') return 1;
+    if (b.gov === 'غير محددة') return -1;
+    return (ia < 0 ? 90 : ia) - (ib < 0 ? 90 : ib);
+  }).filter(g => MAP_GOVS.includes(g.gov) || g.centers);
+}
+function selectMapGov(gov) { state.mapGov = gov; renderMap(); }
+function renderMap() {
+  try {
+    if (!$('mapZones')) return;
+    portalFillLogo('mapLogo');
+    const govs = mapGovAgg();
+    if (!state.mapGov || !govs.some(g => g.gov === state.mapGov)) {
+      const first = govs.find(g => g.centers > 0) || govs[0];
+      state.mapGov = first ? first.gov : 'الشمال';
+    }
+    $('mapZones').innerHTML = govs.map((g, i) =>
+      '<div class="map-zone z' + (MAP_GOVS.includes(g.gov) ? MAP_GOVS.indexOf(g.gov) : 'x') + (g.gov === state.mapGov ? ' active' : '') +
+      '" onclick="selectMapGov(\'' + escJs(g.gov) + '\')">' +
+      '<h3>🗺️ محافظة ' + esc(g.gov) + '</h3><div class="z-chips">' +
+      '<span class="z-chip">🕌 ' + g.centers + ' مركز</span>' +
+      '<span class="z-chip">🎓 ' + g.studentsTotal + ' طالبة</span>' +
+      '<span class="z-chip">👩‍🏫 ' + g.teachers + ' مدرّسة</span>' +
+      '<span class="z-chip">🧕 ' + g.records + ' عاملة/مشرفة</span>' +
+      '<span class="z-chip">📚 ' + g.courses + ' دورة</span>' +
+      '</div></div>').join('');
+    const q = (($('mapQ') && $('mapQ').value) || '').trim().toLowerCase();
+    let list = mapCenterAgg().filter(c => c.gov === state.mapGov);
+    if (q) list = list.filter(c => [c.center, c.gov]
+      .concat(c.records.map(r => r.supervisor || ''))
+      .concat(c.teachers.map(t => t.name || ''))
+      .join(' ').toLowerCase().includes(q));
+    list.sort((a, b) => (b.studentsTotal - a.studentsTotal) || (b.students.length - a.students.length));
+    $('mapCentersTitle').textContent = '🕌 مراكز محافظة ' + state.mapGov + ' (' + list.length + ')';
+    $('mapCenters').innerHTML = list.length ? list.map(c =>
+      '<div class="map-center" onclick="openMapCenter(\'' + escJs(c.gov) + '\',\'' + escJs(c.center) + '\')">' +
+      '<span>🕌 <b>' + esc(c.center) + '</b>' +
+      (c.records[0] && c.records[0].supervisor ? ' <span class="mut">• المشرفة: ' + esc(c.records[0].supervisor) + '</span>' : '') + '</span>' +
+      '<span class="mut">🎓 ' + c.studentsTotal + ' طالبة • 🧕 ' + c.records.length + ' سجل • 👩‍🏫 ' + c.teachers.length + ' مدرّسة • 📚 ' + c.courses.length + ' دورة</span></div>').join('')
+      : '<p class="mut">لا توجد مراكز مطابقة في هذه المحافظة بعد.</p>';
+  } catch (e) { console.warn('renderMap failed', e); }
+}
+function openMapCenter(gov, center) {
+  try {
+    const c = mapCenterAgg().find(x => x.gov === gov && x.center === center);
+    if (!c) return;
+    $('mapCenterTitle').textContent = '🕌 ' + c.center + ' — محافظة ' + c.gov;
+    const names = (arr, label) => arr.length
+      ? '<div class="portal-item"><span>' + label + '</span><span>' + arr.map(esc).join('، ') + '</span></div>' : '';
+    $('mapCenterBody').innerHTML =
+      '<div class="stats" style="margin-bottom:10px">' +
+      [['🎓', c.studentsTotal, 'مجموع الطالبات'], ['🎓', c.students.length, 'طالبات مسجلات'],
+       ['🧕', c.records.length, 'عاملات / مشرفات'], ['👩‍🏫', c.teachers.length, 'مدرّسات'],
+       ['📚', c.courses.length, 'دورات بالمركز']]
+        .map(x => '<div class="stat"><div>' + x[0] + '</div><div class="num">' + esc(x[1]) + '</div><div class="lbl">' + x[2] + '</div></div>').join('') +
+      '</div>' +
+      names(Array.from(new Set(c.records.map(r => String(r.supervisor || '').trim()).filter(Boolean))), '👩‍🏫 المشرفات') +
+      names(c.records.map(r => String(r.name || '').trim()).filter(Boolean), '🧕 العاملات / السجلات') +
+      names(c.teachers.map(t => String(t.name || '').trim()).filter(Boolean), '👩‍🏫 المدرّسات') +
+      names(c.courses.map(x => String(x.title || '').trim()).filter(Boolean), '📚 الدورات') +
+      (c.students.length ? '<p class="mut" style="line-height:2">🎓 طالبات مسجلات: ' +
+        c.students.slice(0, 20).map(s => esc(s.name)).join('، ') + (c.students.length > 20 ? ' …' : '') + '</p>' : '') +
+      '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px">' +
+      '<button class="btn btn-gold btn-sm" onclick="closeMapCenter();state.centerFilter=\'' + escJs(c.center) + '\';state.page=1;showView(\'records\')">🗂️ سجلات المركز</button>' +
+      '<button class="btn btn-ghost btn-sm" onclick="closeMapCenter();showView(\'centers\')">🕌 كل المراكز</button></div>';
+    $('mapCenterModal').classList.remove('hidden');
+  } catch (e) { console.warn('openMapCenter failed', e); }
+}
+function closeMapCenter() { const m = $('mapCenterModal'); if (m) m.classList.add('hidden'); }
 
 /* ---------- 📜 السند والإجازات: إجازات القراءات بالسند المتصل ---------- */
 const SANAD_RIWAYAT = ['حفص عن عاصم', 'شعبة عن عاصم', 'ورش عن نافع', 'قالون عن نافع', 'الدوري عن أبي عمرو', 'السوسي عن أبي عمرو', 'البزي عن ابن كثير', 'قنبل عن ابن كثير', 'هشام عن ابن عامر', 'ابن ذكوان عن ابن عامر', 'خلف عن حمزة', 'خلاد عن حمزة', 'أبو الحارث عن الكسائي', 'الدوري عن الكسائي', 'القراءات العشر', 'أخرى'];
@@ -2876,7 +3533,237 @@ function openSanadChain(id) {
   $('sanadChainModal').classList.remove('hidden');
 }
 function closeSanadChain() { $('sanadChainModal').classList.add('hidden'); }
-function sanadCertHtml(rec) {
+
+/* ---------- 🏆 مركز الشهادات الذكي: أرشيف + رقم تسلسلي + QR تحقق ---------- */
+const CERT_TYPES = ['إجازة بالسند', 'شهادة تقدير', 'شهادة دورة', 'أخرى'];
+function certList() { return (state && Array.isArray(state.certificates)) ? state.certificates : []; }
+function saveCertificates() { try { LS.set('daquran_certificates', state.certificates); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
+function applyCertificates(list) {
+  if (!Array.isArray(list)) return;
+  state.certificates = normObjArray(list);
+  try { LS.set('daquran_certificates', state.certificates); } catch (e) {}
+}
+function nextCertSerial(dateIso) {
+  const year = String(dateIso || todayStr()).slice(0, 4) || String(new Date().getFullYear());
+  let max = 0;
+  certList().forEach(c => {
+    const m = String((c && c.serial) || '').match(/^QRT-(\d{4})-(\d+)$/);
+    if (m && m[1] === year) max = Math.max(max, parseInt(m[2], 10) || 0);
+  });
+  return 'QRT-' + year + '-' + String(max + 1).padStart(4, '0');
+}
+function certB64UrlEncode(obj) {
+  const json = JSON.stringify(obj);
+  return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+}
+function certVerifyPayload(entry) {
+  return { serial: entry.serial || '', name: entry.name || '', type: entry.type || '', detail: entry.detail || '', date: entry.date || '', issuer: entry.issuer || '' };
+}
+function certVerifyUrl(entry) {
+  return 'https://qiraat-awkaf.mnea2026.workers.dev/verify.html#' + certB64UrlEncode(certVerifyPayload(entry));
+}
+const _certQrCache = {};
+function certQrDataUrl(entry) {
+  try {
+    if (!entry || !entry.serial) return '';
+    if (_certQrCache[entry.serial]) return _certQrCache[entry.serial];
+    if (typeof QRCode === 'undefined') return '';
+    const holder = document.createElement('div');
+    holder.style.cssText = 'position:fixed;left:-9999px;top:-9999px;width:180px;height:180px';
+    document.body.appendChild(holder);
+    new QRCode(holder, { text: certVerifyUrl(entry), width: 180, height: 180, correctLevel: (QRCode.CorrectLevel && QRCode.CorrectLevel.M) });
+    let url = '';
+    const img = holder.querySelector('img');
+    const canvas = holder.querySelector('canvas');
+    if (img && img.src && img.src.indexOf('data:image') === 0) url = img.src;
+    else if (canvas && canvas.toDataURL) url = canvas.toDataURL('image/png');
+    holder.remove();
+    if (url) _certQrCache[entry.serial] = url;
+    return url;
+  } catch (e) { return ''; }
+}
+function certVerifyHtml(entry) {
+  if (!entry || !entry.serial) return '';
+  const qr = certQrDataUrl(entry);
+  return '<div class="cert-verify">' +
+    (qr ? '<img class="cert-qr" src="' + qr + '" alt="رمز QR للتحقق من الشهادة">' : '') +
+    '<div>الرقم التسلسلي: <span class="cert-serial">' + esc(entry.serial) + '</span></div>' +
+    '<div>امسحي رمز QR للتحقق من صحة الشهادة</div></div>';
+}
+function issueCertificate(data, allow) {
+  try {
+    if (allow === false) return null;
+    data = data || {};
+    const name = String(data.name || '').trim();
+    if (!name) return null;
+    const fields = {
+      name: name,
+      type: CERT_TYPES.includes(data.type) ? data.type : 'أخرى',
+      detail: String(data.detail || '').trim(),
+      issuer: String(data.issuer || 'إدارة قسم القراءات — منى الزهار').trim(),
+      date: String(data.date || todayStr()).slice(0, 10),
+      sourceRef: String(data.sourceRef || '')
+    };
+    if (fields.sourceRef) {
+      const existing = certList().find(c => c.sourceRef === fields.sourceRef);
+      if (existing) {
+        const changed = ['name','type','detail','issuer','date'].some(k => String(existing[k] || '') !== String(fields[k] || ''));
+        if (changed) { Object.assign(existing, fields); saveCertificates(); }
+        return existing;
+      }
+    }
+    const s = session();
+    const entry = Object.assign({ id: uid(), serial: nextCertSerial(fields.date),
+      issuedBy: (s && (s.username || s.email)) || '—', issuedAt: Date.now() }, fields);
+    if (!Array.isArray(state.certificates)) state.certificates = [];
+    state.certificates.unshift(entry);
+    saveCertificates();
+    logActivity('إصدار شهادة', entry.serial + ' — ' + entry.name + ' — ' + entry.type);
+    if (typeof renderCerts === 'function') safeStep('renderCerts', renderCerts);
+    return entry;
+  } catch (e) { console.warn('issueCertificate failed', e); return null; }
+}
+function genericCertHtml(entry) {
+  const dateStr = entry.date ? ((typeof genDateAr === 'function') ? genDateAr(entry.date) : fmtSanadDate(entry.date)) : fmtSanadDate(todayStr());
+  const logo = (typeof genLogoHtml === 'function') ? genLogoHtml(70) : '';
+  const title = entry.type === 'إجازة بالسند' ? '📜 شهادة إجازة بالسند' : (entry.type === 'شهادة دورة' ? '🎓 شهادة دورة' : '🏆 ' + esc(entry.type || 'شهادة تقدير'));
+  return '<div class="cert gen-page">' + logo +
+    '<div class="c-ministry">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>' +
+    '<div class="c-dept">إدارة قسم القراءات</div>' +
+    '<h2>' + title + '</h2>' +
+    '<p>تتقدّم إدارة قسم القراءات بخالص الشكر والتقدير إلى</p>' +
+    '<div class="c-name">' + esc(entry.name) + '</div>' +
+    (entry.detail ? '<p class="c-body c-occ">' + esc(entry.detail) + '</p>' : '') +
+    '<p class="c-body">سائلين الله لها دوام التوفيق والسداد وأن ينفع بها.</p>' +
+    '<div class="c-foot"><span>تاريخ الإصدار: ' + esc(dateStr) + '</span>' +
+    '<span>' + esc(entry.issuer || 'إدارة قسم القراءات — منى الزهار') + '<br>التوقيع: ....................</span>' +
+    '<span>رئيس قسم القراءات: منى الزهار<br>التوقيع: ....................</span></div>' +
+    certVerifyHtml(entry) + '</div>';
+}
+function certEntryHtml(entry) {
+  if (entry && entry.sourceRef && String(entry.sourceRef).indexOf('sanad:') === 0) {
+    const rec = sanadList().find(x => x.id === String(entry.sourceRef).slice(6));
+    if (rec) return sanadCertHtml(rec, entry);
+  }
+  return genericCertHtml(entry);
+}
+function printCertificate(id) {
+  const entry = certList().find(c => c.id === id);
+  if (!entry) return;
+  $('printArea').innerHTML = certEntryHtml(entry);
+  if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
+}
+function wordCertificate(id) {
+  const entry = certList().find(c => c.id === id);
+  if (!entry) return;
+  const title = (entry.type || 'شهادة') + ' — ' + entry.name + ' — ' + entry.serial;
+  const html = certEntryHtml(entry);
+  const data = { title: title, html: html, wordHtml: html, noWordTitle: true };
+  const body = (typeof genWordHtml === 'function') ? genWordHtml(data)
+    : '<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + esc(title) + '</title></head><body dir="rtl">' + html + '</body></html>';
+  download((typeof genFileName === 'function') ? genFileName(title) : title + '.doc', '﻿' + body, 'application/msword;charset=utf-8');
+  toast('success', 'تم التنزيل ⬇️', title);
+}
+async function deleteCertificate(id) {
+  if (!canEdit('certs')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  const entry = certList().find(c => c.id === id);
+  if (!entry) return;
+  const okDel = await confirmDialog({ title: 'حذف الشهادة من الأرشيف؟', text: 'سيُحذف قيد ' + entry.serial + ' — ' + entry.name + ' من الأرشيف.', icon: '🗑️', confirmText: 'حذف' });
+  if (!okDel) return;
+  state.certificates = certList().filter(c => c.id !== id);
+  saveCertificates();
+  logActivity('حذف شهادة من الأرشيف', entry.serial + ' — ' + entry.name);
+  renderCerts();
+  toast('success', 'تم الحذف', entry.serial);
+}
+function certPickSanad() {
+  const sel = $('certSanadPick'); if (!sel || !sel.value) return;
+  const rec = sanadList().find(x => x.id === sel.value);
+  if (!rec) return;
+  $('certName').value = rec.name || '';
+  $('certType').value = 'إجازة بالسند';
+  $('certDetail').value = [rec.riwaya, rec.ijazaType].filter(Boolean).join(' — ');
+  $('certIssuer').value = rec.sheikh || 'إدارة قسم القراءات — منى الزهار';
+  if (rec.date) $('certDate').value = rec.date;
+}
+function issueCertFromForm() {
+  if (!canEdit('certs')) return toast('error', 'غير مصرح ⛔', 'إصدار الشهادات للمديرة والمحرّرة فقط');
+  const name = $('certName').value.trim();
+  if (!name) { markInvalid($('certName'), 'اسم صاحبة الشهادة مطلوب'); focusInvalid($('certName')); return; }
+  const sanadId = $('certSanadPick') ? $('certSanadPick').value : '';
+  const entry = issueCertificate({
+    name: name, type: $('certType').value, detail: $('certDetail').value,
+    issuer: $('certIssuer').value, date: $('certDate').value || todayStr(),
+    sourceRef: sanadId ? 'sanad:' + sanadId : ''
+  }, true);
+  if (!entry) return toast('error', 'تعذّر الإصدار', 'تحققي من البيانات وحاولي مجدداً');
+  toast('success', 'تم إصدار الشهادة 🏆', 'الرقم التسلسلي: ' + entry.serial);
+  printCertificate(entry.id);
+}
+function renderCerts() {
+  try {
+    if (!$('certBody')) return;
+    const list = certList();
+    const dl = $('dlCertNames');
+    if (dl) {
+      const names = new Set();
+      [students, teachers, records].forEach(a => (Array.isArray(a) ? a : []).forEach(x => { const n = String((x && x.name) || '').trim(); if (n) names.add(n); }));
+      sanadList().forEach(x => { const n = String(x.name || '').trim(); if (n) names.add(n); });
+      dl.innerHTML = Array.from(names).sort((a, b) => a.localeCompare(b, 'ar')).map(n => '<option value="' + esc(n) + '">').join('');
+    }
+    const pick = $('certSanadPick');
+    if (pick) {
+      const cur = pick.value;
+      pick.innerHTML = '<option value="">— إدخال يدوي —</option>' + sanadList().map(x =>
+        '<option value="' + esc(x.id) + '"' + (x.id === cur ? ' selected' : '') + '>' + esc(x.name) + ' — ' + esc(x.riwaya) + '</option>').join('');
+    }
+    const dateEl = $('certDate'); if (dateEl && !dateEl.value) dateEl.value = todayStr();
+    const yearSel = $('certFYear');
+    if (yearSel) {
+      const curY = yearSel.value;
+      const years = Array.from(new Set(list.map(c => String(c.date || '').slice(0, 4)).filter(y => /^\d{4}$/.test(y)))).sort().reverse();
+      yearSel.innerHTML = '<option value="">كل السنوات</option>' + years.map(y => '<option' + (y === curY ? ' selected' : '') + '>' + y + '</option>').join('');
+    }
+    const thisYear = String(new Date().getFullYear());
+    const byType = {};
+    list.forEach(c => { const k = c.type || 'أخرى'; byType[k] = (byType[k] || 0) + 1; });
+    $('certCards').innerHTML =
+      [['🏆', list.length, 'إجمالي الشهادات الصادرة'],
+       ['🗓️', list.filter(c => String(c.date || '').slice(0, 4) === thisYear).length, 'شهادات هذا العام'],
+       ['📜', byType['إجازة بالسند'] || 0, 'إجازات بالسند'],
+       ['🎓', (byType['شهادة دورة'] || 0) + (byType['شهادة تقدير'] || 0), 'شهادات دورات وتقدير']]
+      .map(x => '<div class="stat"><div>' + x[0] + '</div><div class="num">' + esc(x[1]) + '</div><div class="lbl">' + esc(x[2]) + '</div></div>').join('');
+    $('certByType').innerHTML = list.length ? barsHtml(Object.entries(byType).sort((a, b) => b[1] - a[1]), list.length) : '<p class="mut">لا توجد شهادات صادرة بعد.</p>';
+    const issueBtn = $('certIssueBtn'); if (issueBtn) issueBtn.style.display = canEdit('certs') ? '' : 'none';
+    const q = (($('certQ') && $('certQ').value) || '').trim().toLowerCase();
+    const ft = $('certFType') ? $('certFType').value : '';
+    const fy = $('certFYear') ? $('certFYear').value : '';
+    const rows = list.filter(c => {
+      if (ft && c.type !== ft) return false;
+      if (fy && String(c.date || '').slice(0, 4) !== fy) return false;
+      if (q && ![c.name, c.serial, c.type, c.detail].join(' ').toLowerCase().includes(q)) return false;
+      return true;
+    });
+    $('certCount').textContent = 'عدد الشهادات: ' + rows.length + (rows.length !== list.length ? ' من أصل ' + list.length : '');
+    const edit = canEdit('certs');
+    $('certBody').innerHTML = rows.map(c =>
+      '<tr><td data-label="الرقم التسلسلي"><b class="cert-serial">' + esc(c.serial) + '</b></td>' +
+      '<td data-label="الاسم"><b>' + esc(c.name) + '</b></td>' +
+      '<td data-label="النوع">' + esc(c.type) + '</td>' +
+      '<td data-label="التفاصيل">' + esc(c.detail || '—') + '</td>' +
+      '<td data-label="المُصدرة">' + esc(c.issuer || '—') + '</td>' +
+      '<td data-label="التاريخ">' + esc(fmtSanadDate(c.date)) + '</td>' +
+      '<td data-label="أصدرتها">' + esc(c.issuedBy || '—') + '</td>' +
+      '<td data-label="إجراءات" style="white-space:nowrap">' +
+      '<button class="btn btn-ghost btn-sm" onclick="printCertificate(\'' + escJs(c.id) + '\')">🖨️ طباعة</button> ' +
+      '<button class="btn btn-ghost btn-sm" onclick="wordCertificate(\'' + escJs(c.id) + '\')">⬇️ Word</button>' +
+      (edit ? ' <button class="btn btn-danger btn-sm" onclick="deleteCertificate(\'' + escJs(c.id) + '\')">🗑️</button>' : '') +
+      '</td></tr>').join('') ||
+      '<tr><td colspan="8" style="text-align:center" class="mut">' + (list.length ? 'لا توجد شهادات مطابقة للبحث/الفلاتر' : 'لا توجد شهادات صادرة بعد — أصدري أول شهادة من النموذج أعلاه') + '</td></tr>';
+  } catch (e) { console.warn('renderCerts failed', e); }
+}
+
+function sanadCertHtml(rec, certEntry) {
   const dateStr = rec.date ? ((typeof genDateAr === 'function') ? genDateAr(rec.date) : fmtSanadDate(rec.date)) : fmtSanadDate(todayStr());
   const logo = (typeof genLogoHtml === 'function') ? genLogoHtml(70) : '';
   return '<div class="cert sanad-cert gen-page">' + logo +
@@ -2891,12 +3778,19 @@ function sanadCertHtml(rec) {
     '، سائلين الله لها دوام التوفيق والسداد وأن ينفع بها.</p>' +
     '<div class="c-foot"><span>تاريخ الإجازة: ' + esc(dateStr) + '</span>' +
     '<span>الشيخ/الشيخة المُجيز/ة: ' + esc(rec.sheikh || '....................') + '<br>التوقيع: ....................</span>' +
-    '<span>رئيس قسم القراءات: منى الزهار<br>التوقيع: ....................</span></div></div>';
+    '<span>رئيس قسم القراءات: منى الزهار<br>التوقيع: ....................</span></div>' + certVerifyHtml(certEntry) + '</div>';
+}
+function issueSanadCertificate(rec) {
+  return issueCertificate({ name: rec.name, type: 'إجازة بالسند',
+    detail: [rec.riwaya, rec.ijazaType].filter(Boolean).join(' — '),
+    issuer: rec.sheikh || 'إدارة قسم القراءات — منى الزهار',
+    date: rec.date || todayStr(), sourceRef: 'sanad:' + rec.id },
+    canEdit('certs') || canEdit('sanad'));
 }
 function printSanadCert(id) {
   const rec = sanadList().find(x => x.id === id);
   if (!rec) return;
-  $('printArea').innerHTML = sanadCertHtml(rec);
+  $('printArea').innerHTML = sanadCertHtml(rec, issueSanadCertificate(rec));
   logActivity('طباعة شهادة إجازة', rec.name + ' — ' + rec.riwaya);
   if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
 }
@@ -2904,7 +3798,7 @@ function wordSanadCert(id) {
   const rec = sanadList().find(x => x.id === id);
   if (!rec) return;
   const title = 'شهادة إجازة بالسند — ' + rec.name;
-  const html = sanadCertHtml(rec);
+  const html = sanadCertHtml(rec, issueSanadCertificate(rec));
   const data = { title: title, html: html, wordHtml: html, noWordTitle: true };
   const body = (typeof genWordHtml === 'function') ? genWordHtml(data)
     : '<html dir="rtl" lang="ar"><head><meta charset="utf-8"><title>' + esc(title) + '</title></head><body dir="rtl">' + html + '</body></html>';
@@ -3509,8 +4403,8 @@ function exportExcel(all) {
     const ts = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'القسم', 'التخصص', 'ملاحظات']]
       .concat(teachers.map(t => [t.name, t.idNo, t.phone, t.center, t.gov, t.dept, t.specialty, t.notes]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ts), 'المدرسات');
-    const ss = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'الدورة', 'المستوى', 'ملاحظات']]
-      .concat(students.map(s => [s.name, s.idNo, s.phone, s.center, s.gov, courseTitle(s.courseId), s.level, s.notes]));
+    const ss = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'الدورة', 'المستوى', 'أجزاء الحفظ', 'السورة الحالية', 'نسبة الحضور', 'ملاحظات التقدم', 'ملاحظات']]
+      .concat(students.map(s => [s.name, s.idNo, s.phone, s.center, s.gov, courseTitle(s.courseId), s.level, studentJuz(s), s.currentSurah || '', s.attendancePct == null ? '' : s.attendancePct, s.progressNotes || '', s.notes]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ss), 'الطالبات');
   }
   XLSX.writeFile(wb, 'سجلات-دار-القرآن-' + todayStr() + '.xlsx');
@@ -3532,7 +4426,7 @@ function printReport() {
   if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
 }
 function exportBackup() {
-  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
+  const data = { app: 'daquran', version: 1, exportedAt: new Date().toISOString(), records: records, users: [], courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive }; // لا نصدّر كلمات مرور/بصمات الحسابات المحلية
   download('نسخة-احتياطية-دار-القرآن-' + todayStr() + '.json', JSON.stringify(data, null, 1), 'application/json');
 }
 function importBackup() {
@@ -3547,9 +4441,14 @@ function importBackup() {
     if (Array.isArray(data.activity)) { activity = normObjArray(data.activity).slice(0, 500); LS.set('daquran_activity', activity); }
     if (Array.isArray(data.loginLog)) applyLoginLog(data.loginLog);
     if (Array.isArray(data.sanad)) applySanad(data.sanad);
+    if (Array.isArray(data.certificates)) applyCertificates(data.certificates);
+    if (Array.isArray(data.mail)) applyMail(data.mail);
+    if (Array.isArray(data.meetings)) applyMeetings(data.meetings);
+    if (Array.isArray(data.tasks)) applyTasks(data.tasks);
+    if (Array.isArray(data.archive)) applyArchive(data.archive);
     records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
     if (Array.isArray(data.users) && data.users.length) DB.saveUsers(data.users);
-    DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents(); saveSanad();
+    DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents(); saveSanad(); saveCertificates(); saveMail(); saveMeetings(); saveTasks(); saveArchive(); saveCertificates(); saveMail(); saveMeetings(); saveTasks(); saveArchive();
     syncPersonIndex('مشرفة', oldRecords, records);
     syncPersonIndex('مدرّسة', oldTeachers, teachers);
     syncPersonIndex('طالبة', oldStudents, students);
@@ -4323,7 +5222,7 @@ function setGenResult(kind, data) {
   const box = $(pre + 'Result'), act = $(pre + 'Actions');
   if (box) { box.innerHTML = data.previewHtml || data.html; box.classList.remove('hidden'); }
   if (act) act.classList.remove('hidden');
-  if (box) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+  if (box && box.scrollIntoView) box.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
 async function runGen(btn, fn) {
   if (!btn || btn.dataset.busy) return;
@@ -4463,7 +5362,7 @@ async function genReport(btn) {
     toast('success', 'تم التوليد ✨', 'التقرير جاهز للطباعة أو التنزيل');
   });
 }
-function certPageHtml(name, occasion, dateStr, body) {
+function certPageHtml(name, occasion, dateStr, body, certEntry) {
   return '<div class="cert gen-page">' + genLogoHtml(70) +
     '<div class="c-ministry">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>' +
     '<div class="c-dept">إدارة قسم القراءات</div>' +
@@ -4473,7 +5372,7 @@ function certPageHtml(name, occasion, dateStr, body) {
     '<p class="c-body">' + esc(body) + '</p>' +
     '<p class="c-occ">وذلك بمناسبة: ' + esc(occasion) + '</p>' +
     '<div class="c-foot"><span>التاريخ: ' + esc(dateStr) + '</span>' +
-    '<span>رئيس قسم القراءات: منى الزهار<br>التوقيع: ....................</span></div></div>';
+    '<span>رئيس قسم القراءات: منى الزهار<br>التوقيع: ....................</span></div>' + certVerifyHtml(certEntry) + '</div>';
 }
 async function genCerts(btn) {
   const source = $('genCertSource').value;
@@ -4484,7 +5383,8 @@ async function genCerts(btn) {
     return;
   }
   const occasion = genRequire('genCertOccasion', 'نص المناسبة مطلوب'); if (!occasion) return;
-  const dateStr = genDateAr($('genCertDate').value || todayStr());
+  const dateIso = $('genCertDate').value || todayStr();
+  const dateStr = genDateAr(dateIso);
   await runGen(btn, async () => {
     let body = 'تقديراً لجهودها المباركة وعطائها المتميّز، سائلين الله لها دوام التوفيق والسداد.';
     if ($('genCertSmart').checked) {
@@ -4497,7 +5397,11 @@ async function genCerts(btn) {
         else toast('warning', 'تعذّرت الصياغة الذكية', 'تم استخدام نص الشهادة الجاهز');
       }
     }
-    const pages = names.map(nm => certPageHtml(nm, occasion, dateStr, body));
+    const pages = names.map((nm, i) => certPageHtml(nm, occasion, dateStr, body,
+      issueCertificate({ name: nm, type: 'شهادة تقدير', detail: occasion,
+        issuer: 'إدارة قسم القراءات — منى الزهار', date: dateIso,
+        sourceRef: 'aigen:' + source + ':' + courseId + ':' + dateIso + ':' + occasion + ':' + i + ':' + nm },
+        canEdit('certs') || canEdit('aigen'))));
     const preview = pages.slice(0, 3).map(p => '<div style="margin-bottom:14px">' + p + '</div>').join('') +
       (names.length > 3 ? '<p class="mut">… ومعاينة أول 3 شهادات من أصل ' + names.length + ' — الطباعة والتنزيل يشملان الكل.</p>' : '');
     const title = 'شهادات تقدير — ' + occasion;
@@ -4569,6 +5473,7 @@ const GEN_WORD_CSS = 'body{font-family:Cairo,Tahoma,sans-serif;direction:rtl;tex
   '.cert img{width:84px;height:84px;object-fit:contain}.cert .c-ministry{font-weight:bold}.cert .c-dept{color:#555;font-size:13px}' +
   '.cert h2{font-size:28px;color:#8a6d1a}.cert .c-name{font-size:25px;font-weight:bold;color:#0095E8}' +
   '.cert .c-occ{font-weight:bold}.cert .c-foot{margin-top:34px}' +
+  '.cert-verify{margin-top:18px;text-align:center;color:#555;font-size:12px}.cert-verify img.cert-qr{width:96px;height:96px;object-fit:contain}.cert-serial{font-weight:bold;color:#8a6d1a}' +
   '.poster .p-top{background:#009EF7;color:#fff;text-align:center;padding:24px}.poster .p-top h2{color:#fff}' +
   '.poster .p-details div{background:#F5F8FA;padding:8px 12px;margin:6px 0}';
 function genWordHtml(data) {
@@ -4620,7 +5525,7 @@ function fillSettings() {
 }
 /* ---------- النسخ الاحتياطية التلقائية الأسبوعية (سحابة) ---------- */
 function hasRealData() {
-  return records.some(r => !(r && r._sample)) || courses.length > 0 || teachers.length > 0 || students.length > 0 || sanadList().length > 0;
+  return records.some(r => !(r && r._sample)) || courses.length > 0 || teachers.length > 0 || students.length > 0 || sanadList().length > 0 || mailList().length > 0 || meetingsList().length > 0 || tasksList().length > 0 || archiveList().length > 0;
 }
 function backupDue(lastAt, now, hasData) {
   if (!hasData) return false;
@@ -4643,7 +5548,7 @@ async function maybeAutoBackup() {
     const id = 'backup-' + new Date(now).toISOString().slice(0, 10);
     await Cloud.db.collection('daquran').doc(id).set({
       records: records, courses: courses, teachers: teachers, students: students,
-      activity: activity, loginLog: state.loginLog, sanad: state.sanad, updatedAt: now, kind: 'auto'
+      activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: now, kind: 'auto'
     });
     const ids = (Array.isArray(meta.ids) ? meta.ids : []).filter(x => x !== id);
     ids.push(id);
@@ -4684,13 +5589,18 @@ async function restoreCloudBackup(id) {
     if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
     if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
     if (Array.isArray(d.sanad)) applySanad(d.sanad);
+    if (Array.isArray(d.certificates)) applyCertificates(d.certificates);
+    if (Array.isArray(d.mail)) applyMail(d.mail);
+    if (Array.isArray(d.meetings)) applyMeetings(d.meetings);
+    if (Array.isArray(d.tasks)) applyTasks(d.tasks);
+    if (Array.isArray(d.archive)) applyArchive(d.archive);
     records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
     logActivity('استعادة نسخة احتياطية', id);
     DB.saveRecords(records); saveCourses(); saveTeachers(); saveStudents(); saveSanad();
     syncPersonIndex('مشرفة', oldRecords, records);
     syncPersonIndex('مدرّسة', oldTeachers, teachers);
     syncPersonIndex('طالبة', oldStudents, students);
-    buildFilterOptions(); buildDatalists(); renderAll(); renderTeachers(); renderStudents(); renderCourses(); renderSanad();
+    buildFilterOptions(); buildDatalists(); renderAll(); renderTeachers(); renderStudents(); renderCourses(); renderSanad(); renderCerts(); renderMail(); renderMeetings(); renderTasks(); renderArchive();
     toast('success', 'تم ✔️', 'تمت استعادة النسخة الاحتياطية');
   } catch (e) { toast('error', 'خطأ', 'تعذّرت الاستعادة — تحققي من الاتصال'); }
 }
@@ -5032,6 +5942,11 @@ const Cloud = {
           if (Array.isArray(d.activity)) { activity = normObjArray(d.activity).slice(0, 500); LS.set('daquran_activity', activity); }
           if (Array.isArray(d.loginLog)) applyLoginLog(d.loginLog);
           if (Array.isArray(d.sanad)) applySanad(d.sanad);
+          if (Array.isArray(d.certificates)) applyCertificates(d.certificates);
+          if (Array.isArray(d.mail)) applyMail(d.mail);
+          if (Array.isArray(d.meetings)) applyMeetings(d.meetings);
+          if (Array.isArray(d.tasks)) applyTasks(d.tasks);
+          if (Array.isArray(d.archive)) applyArchive(d.archive);
           records = normObjArray(records); courses = normObjArray(courses); teachers = normObjArray(teachers); students = normObjArray(students);
         } finally { this._suppress = false; _applyingCloud = false; }
         syncPersonIndex('مشرفة', oldRecords, records);
@@ -5050,7 +5965,7 @@ const Cloud = {
     clearTimeout(this._pushTimer);
     this._pushTimer = setTimeout(() => {
       const ts = Date.now();
-      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, updatedAt: ts })
+      this.db.collection('daquran').doc('main').set({ records: records, courses: courses, teachers: teachers, students: students, activity: activity, loginLog: state.loginLog, sanad: state.sanad, certificates: state.certificates, mail: state.mail, meetings: state.meetings, tasks: state.tasks, archive: state.archive, updatedAt: ts })
         .then(() => { try { localStorage.setItem('daquran_synced_at', String(ts)); localStorage.removeItem('daquran_local_dirty'); } catch (e) {} })
         .catch(e => console.warn('cloud push failed', e));
     }, 600);
@@ -5291,6 +6206,551 @@ async function deleteRegistration(btn, fid) {
     logActivity('رفض/حذف طلب تسجيل', r ? (r.studentName || '') : '');
     toast('success', 'تم', 'تم حذف الطلب');
   });
+}
+
+
+/* =====================================================================
+   📨🤝✅🗄️ Stage 3: المراسلات + الاجتماعات + المهام + الأرشيف الإلكتروني
+   نفس نمط السند/الشهادات: مصفوفة في state + localStorage + daquran/main
+   سحابياً + نسخ احتياطية + صلاحية قسم مستقلة + سجل نشاط.
+   ===================================================================== */
+function modList(key) { return (state && Array.isArray(state[key])) ? state[key] : []; }
+function modSave(key, lsKey) { try { LS.set(lsKey, state[key]); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
+function modApply(key, lsKey, list) {
+  if (!Array.isArray(list)) return;
+  state[key] = normObjArray(list);
+  try { LS.set(lsKey, state[key]); } catch (e) {}
+}
+function modCards(cards) {
+  return cards.map(x => '<div class="stat"><div style="font-size:19px">' + x[0] + '</div><div class="num">' + esc(x[1]) + '</div><div class="lbl">' + esc(x[2]) + '</div></div>').join('');
+}
+function modPill(text, cls) { return '<span class="pill ' + (cls || '') + '">' + esc(text || '—') + '</span>'; }
+function modOpenModal(prefix, modalId, titleId, title, rec, fields, defaults, perm) {
+  $(titleId).textContent = title;
+  $(prefix + 'id').value = rec ? rec.id : '';
+  fields.forEach(f => {
+    const el = $(prefix + f); if (!el) return;
+    el.value = rec ? (rec[f] == null ? '' : rec[f]) : ((defaults && defaults[f]) || '');
+    el.disabled = !canEdit(perm);
+  });
+  const btnBase = prefix.replace(/_$/, '');
+  $(btnBase + 'DelBtn').classList.toggle('hidden', !rec || !canEdit(perm));
+  $(btnBase + 'SaveBtn').style.display = canEdit(perm) ? '' : 'none';
+  clearAllInvalid($(modalId));
+  $(modalId).classList.remove('hidden');
+}
+function modReadForm(prefix, fields) {
+  const d = {};
+  fields.forEach(f => { const el = $(prefix + f); if (el) d[f] = String(el.value || '').trim(); });
+  return d;
+}
+async function modDelete(perm, key, saveFn, renderFn, closeFn, id, label, name) {
+  if (!canEdit(perm)) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  const okDel = await confirmDialog({ title: 'حذف ' + label + '؟', text: 'سيتم حذف «' + (name || '') + '» نهائياً.', confirmText: 'نعم، حذف', danger: true });
+  if (!okDel) return;
+  state[key] = modList(key).filter(x => x.id !== id);
+  saveFn();
+  logActivity('حذف ' + label, name || '');
+  closeFn(); renderFn();
+  toast('success', 'تم', 'تم الحذف');
+}
+function modUpsert(key, id, d) {
+  if (id) { const cur = modList(key).find(x => x.id === id); if (cur) { Object.assign(cur, d); return cur; } }
+  d.id = uid(); if (!Array.isArray(state[key])) state[key] = [];
+  state[key].unshift(d); return d;
+}
+
+/* ---------- 📨 إدارة المراسلات ---------- */
+const MAIL_FIELDS = ['dir', 'num', 'date', 'fromTo', 'subject', 'summary', 'status', 'notes'];
+function mailList() { return modList('mail'); }
+function saveMail() { modSave('mail', 'daquran_mail'); }
+function applyMail(list) { modApply('mail', 'daquran_mail', list); }
+function mailStatusPill(st) {
+  return modPill(st, st === 'منجز' ? 'p-green' : (st === 'قيد المتابعة' ? 'p-gold' : (st === 'مؤرشف' ? '' : 'p-blue')));
+}
+function filteredMail() {
+  const q = (($('mailQ') && $('mailQ').value) || '').trim().toLowerCase();
+  const fd = $('mailFDir') ? $('mailFDir').value : '';
+  const fs = $('mailFStatus') ? $('mailFStatus').value : '';
+  return mailList().filter(x => {
+    if (fd && x.dir !== fd) return false;
+    if (fs && x.status !== fs) return false;
+    if (q && ![x.subject, x.fromTo, x.num, x.summary].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  }).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+function renderMail() {
+  try {
+    if (!$('mailBody')) return;
+    const list = mailList();
+    $('mailCards').innerHTML = modCards([
+      ['📤', list.filter(x => x.dir === 'صادر').length, 'كتب صادرة'],
+      ['📥', list.filter(x => x.dir === 'وارد').length, 'كتب واردة'],
+      ['🔄', list.filter(x => x.status === 'قيد المتابعة').length, 'قيد المتابعة'],
+      ['📨', list.length, 'إجمالي المراسلات']
+    ]);
+    const addBtn = $('mailAddBtn'); if (addBtn) addBtn.style.display = canEdit('mail') ? '' : 'none';
+    const rows = filteredMail(), edit = canEdit('mail');
+    $('mailCount').textContent = 'عدد المراسلات: ' + rows.length + (rows.length !== list.length ? ' من أصل ' + list.length : '');
+    $('mailBody').innerHTML = rows.map(x =>
+      '<tr' + (edit ? ' onclick="openMail(\'' + escJs(x.id) + '\')"' : '') + '>' +
+      '<td data-label="الاتجاه">' + modPill(x.dir, x.dir === 'صادر' ? 'p-blue' : 'p-purple') + '</td>' +
+      '<td data-label="رقم الكتاب">' + esc(x.num || '—') + '</td>' +
+      '<td data-label="التاريخ">' + esc(fmtSanadDate(x.date)) + '</td>' +
+      '<td data-label="الجهة">' + esc(x.fromTo || '—') + '</td>' +
+      '<td data-label="الموضوع"><b>' + esc(x.subject) + '</b>' + (x.summary ? '<div class="mut">' + esc(x.summary) + '</div>' : '') + '</td>' +
+      '<td data-label="الحالة">' + mailStatusPill(x.status) + '</td>' +
+      '<td data-label="إجراءات" style="white-space:nowrap">' +
+      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();mailToLetter(\'' + escJs(x.id) + '\')">✉️ إنشاء كتاب</button>' +
+      (edit ? ' <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMail(\'' + escJs(x.id) + '\')">✏️</button>' : '') +
+      '</td></tr>').join('') ||
+      '<tr><td colspan="7" style="text-align:center" class="mut">' + (list.length ? 'لا توجد مراسلات مطابقة للبحث/الفلاتر' : 'لا توجد مراسلات بعد — اضغطي «➕ إضافة مراسلة»') + '</td></tr>';
+  } catch (e) { console.warn('renderMail failed', e); }
+}
+function openMail(id) {
+  const t = id ? mailList().find(x => x.id === id) : null;
+  if (!t && !canEdit('mail')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الإضافة');
+  modOpenModal('ml_', 'mailModal', 'mailModalTitle', t ? '✏️ تعديل مراسلة' : '➕ إضافة مراسلة', t, MAIL_FIELDS,
+    { dir: 'صادر', date: todayStr(), status: 'جديد' }, 'mail');
+}
+function closeMailModal() { $('mailModal').classList.add('hidden'); }
+function saveMailForm() {
+  if (!canEdit('mail')) return;
+  const id = $('ml_id').value, d = modReadForm('ml_', MAIL_FIELDS);
+  if (!d.subject) { markInvalid($('ml_subject'), 'الموضوع مطلوب'); focusInvalid($('ml_subject')); return; }
+  modUpsert('mail', id, d); saveMail();
+  logActivity(id ? 'تعديل مراسلة' : 'إضافة مراسلة', d.dir + ' — ' + d.subject);
+  closeMailModal(); renderMail();
+  toast('success', 'تم ✔️', 'تم حفظ المراسلة');
+}
+function deleteMail() {
+  const id = $('ml_id').value, old = mailList().find(x => x.id === id);
+  return modDelete('mail', 'mail', saveMail, renderMail, closeMailModal, id, 'مراسلة', old ? old.subject : '');
+}
+function mailToLetter(id) {
+  const x = mailList().find(m => m.id === id);
+  if (!canView('aigen')) return toast('error', 'غير مصرح ⛔', 'ليس لديك صلاحية قسم التوليد بالذكاء الاصطناعي');
+  if (x) {
+    if ($('genLetterSubject')) $('genLetterSubject').value = x.subject || '';
+    if ($('genLetterTo')) $('genLetterTo').value = x.fromTo || '';
+    if ($('genLetterPoints') && x.summary) $('genLetterPoints').value = x.summary;
+  }
+  showView('aigen');
+  toast('info', '✉️ كتاب رسمي', 'تم تعبئة الموضوع والجهة من المراسلة — أكملي النقاط ثم اضغطي «توليد»');
+}
+
+/* ---------- 🤝 إدارة الاجتماعات ---------- */
+const MEETING_FIELDS = ['title', 'date', 'time', 'place', 'attendees', 'agenda', 'decisions', 'status'];
+function meetingsList() { return modList('meetings'); }
+function saveMeetings() { modSave('meetings', 'daquran_meetings'); }
+function applyMeetings(list) { modApply('meetings', 'daquran_meetings', list); }
+function upcomingMeetings() {
+  const today = todayStr();
+  return meetingsList().filter(x => x.status === 'مجدول' && x.date && String(x.date) >= today)
+    .slice().sort((a, b) => (String(a.date) + String(a.time || '')).localeCompare(String(b.date) + String(b.time || '')));
+}
+function meetingStatusPill(st) {
+  return modPill(st, st === 'منعقد' ? 'p-green' : (st === 'ملغي' ? 'p-red' : 'p-blue'));
+}
+function filteredMeetings() {
+  const q = (($('meetingsQ') && $('meetingsQ').value) || '').trim().toLowerCase();
+  const fs = $('meetingsFStatus') ? $('meetingsFStatus').value : '';
+  return meetingsList().filter(x => {
+    if (fs && x.status !== fs) return false;
+    if (q && ![x.title, x.place, x.attendees, x.agenda].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  }).slice().sort((a, b) => (String(b.date || '') + String(b.time || '')).localeCompare(String(a.date || '') + String(a.time || '')));
+}
+function renderMeetings() {
+  try {
+    if (!$('meetingsBody')) return;
+    const list = meetingsList(), up = upcomingMeetings(), today = todayStr();
+    $('meetingsCards').innerHTML = modCards([
+      ['📅', up.length, 'اجتماعات قادمة'],
+      ['✅', list.filter(x => x.status === 'منعقد').length, 'اجتماعات منعقدة'],
+      ['🚫', list.filter(x => x.status === 'ملغي').length, 'اجتماعات ملغية'],
+      ['🤝', list.length, 'إجمالي الاجتماعات']
+    ]);
+    $('meetingsUpcoming').innerHTML = up.length ? up.map(x =>
+      '<div class="upcoming-item"><b>📅 ' + esc(x.title) + '</b>' +
+      '<span class="mut">' + esc(fmtSanadDate(x.date)) + (x.time ? ' — ' + esc(x.time) : '') + (x.place ? ' • 📍 ' + esc(x.place) : '') + '</span>' +
+      (String(x.date) === today ? modPill('اليوم', 'p-gold') : '') +
+      '<button class="btn btn-ghost btn-sm" style="margin-inline-start:auto" onclick="printMeeting(\'' + escJs(x.id) + '\')">🖨️ محضر</button></div>'
+    ).join('') : '<p class="mut" style="margin:0">لا توجد اجتماعات قادمة مجدولة.</p>';
+    const addBtn = $('meetingsAddBtn'); if (addBtn) addBtn.style.display = canEdit('meetings') ? '' : 'none';
+    const rows = filteredMeetings(), edit = canEdit('meetings');
+    const upIds = new Set(up.map(x => x.id));
+    $('meetingsCount').textContent = 'عدد الاجتماعات: ' + rows.length + (rows.length !== list.length ? ' من أصل ' + list.length : '');
+    $('meetingsBody').innerHTML = rows.map(x =>
+      '<tr' + (upIds.has(x.id) ? ' class="row-upcoming"' : '') + (edit ? ' onclick="openMeeting(\'' + escJs(x.id) + '\')"' : '') + '>' +
+      '<td data-label="العنوان"><b>' + esc(x.title) + '</b>' + (upIds.has(x.id) ? ' ' + modPill('قادم', 'p-green') : '') + '</td>' +
+      '<td data-label="التاريخ">' + esc(fmtSanadDate(x.date)) + '</td>' +
+      '<td data-label="الوقت">' + esc(x.time || '—') + '</td>' +
+      '<td data-label="المكان">' + esc(x.place || '—') + '</td>' +
+      '<td data-label="الحالة">' + meetingStatusPill(x.status) + '</td>' +
+      '<td data-label="إجراءات" style="white-space:nowrap">' +
+      '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();printMeeting(\'' + escJs(x.id) + '\')">🖨️ محضر اجتماع</button>' +
+      (edit ? ' <button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openMeeting(\'' + escJs(x.id) + '\')">✏️</button>' : '') +
+      '</td></tr>').join('') ||
+      '<tr><td colspan="6" style="text-align:center" class="mut">' + (list.length ? 'لا توجد اجتماعات مطابقة للبحث/الفلاتر' : 'لا توجد اجتماعات بعد — اضغطي «➕ إضافة اجتماع»') + '</td></tr>';
+  } catch (e) { console.warn('renderMeetings failed', e); }
+}
+function openMeeting(id) {
+  const t = id ? meetingsList().find(x => x.id === id) : null;
+  if (!t && !canEdit('meetings')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الإضافة');
+  modOpenModal('mt_', 'meetingModal', 'meetingModalTitle', t ? '✏️ تعديل اجتماع' : '➕ إضافة اجتماع', t, MEETING_FIELDS,
+    { date: todayStr(), status: 'مجدول' }, 'meetings');
+}
+function closeMeetingModal() { $('meetingModal').classList.add('hidden'); }
+function saveMeetingForm() {
+  if (!canEdit('meetings')) return;
+  const id = $('mt_id').value, d = modReadForm('mt_', MEETING_FIELDS);
+  if (!d.title) { markInvalid($('mt_title'), 'عنوان الاجتماع مطلوب'); focusInvalid($('mt_title')); return; }
+  modUpsert('meetings', id, d); saveMeetings();
+  logActivity(id ? 'تعديل اجتماع' : 'إضافة اجتماع', d.title + (d.date ? ' — ' + d.date : ''));
+  closeMeetingModal(); renderMeetings();
+  toast('success', 'تم ✔️', 'تم حفظ الاجتماع');
+}
+function deleteMeeting() {
+  const id = $('mt_id').value, old = meetingsList().find(x => x.id === id);
+  return modDelete('meetings', 'meetings', saveMeetings, renderMeetings, closeMeetingModal, id, 'اجتماع', old ? old.title : '');
+}
+function meetingMinutesHtml(x) {
+  const logo = (typeof genLogoHtml === 'function') ? genLogoHtml(72) : '';
+  const block = (label, text) => '<h3 style="margin:16px 0 6px">' + label + '</h3><p style="margin:0; line-height:2; white-space:pre-wrap">' + esc(text || '—') + '</p>';
+  return '<div class="p-head">' + logo +
+    '<p>دولة فلسطين — وزارة الأوقاف والشؤون الدينية</p><h2>إدارة قسم القراءات</h2>' +
+    '<p><b>محضر اجتماع</b></p></div>' +
+    '<div style="line-height:2.1; font-size:15px">' +
+    '<p style="margin:0"><b>عنوان الاجتماع:</b> ' + esc(x.title) + '</p>' +
+    '<p style="margin:0"><b>التاريخ:</b> ' + esc(fmtSanadDate(x.date)) + (x.time ? ' &nbsp; <b>الوقت:</b> ' + esc(x.time) : '') +
+    (x.place ? ' &nbsp; <b>المكان:</b> ' + esc(x.place) : '') + ' &nbsp; <b>الحالة:</b> ' + esc(x.status || '—') + '</p>' +
+    block('👥 الحضور', x.attendees) +
+    block('📋 جدول الأعمال', x.agenda) +
+    block('✅ القرارات', x.decisions) +
+    '</div>' +
+    '<div class="p-foot"><span>رئيس قسم القراءات: منى الزهار</span><span>التوقيع: ....................</span></div>';
+}
+function printMeeting(id) {
+  const x = meetingsList().find(m => m.id === id);
+  if (!x) return;
+  $('printArea').innerHTML = meetingMinutesHtml(x);
+  logActivity('طباعة محضر اجتماع', x.title);
+  if (typeof printWhenReady === 'function') printWhenReady(); else window.print();
+}
+
+/* ---------- ✅ نظام المهام ---------- */
+const TASK_FIELDS = ['title', 'assignee', 'dueDate', 'priority', 'status', 'notes'];
+const TASK_STATUSES = ['جديدة', 'قيد التنفيذ', 'منجزة'];
+function tasksList() { return modList('tasks'); }
+function saveTasks() { modSave('tasks', 'daquran_tasks'); }
+function applyTasks(list) { modApply('tasks', 'daquran_tasks', list); }
+function taskIsOverdue(t, today) { return !!(t && t.dueDate && t.status !== 'منجزة' && String(t.dueDate) < (today || todayStr())); }
+function taskDueToday(t, today) { return !!(t && t.dueDate && t.status !== 'منجزة' && String(t.dueDate) === (today || todayStr())); }
+function taskStats() {
+  const list = tasksList(), today = todayStr();
+  return {
+    total: list.length,
+    done: list.filter(t => t.status === 'منجزة').length,
+    overdue: list.filter(t => taskIsOverdue(t, today)).length,
+    dueToday: list.filter(t => taskDueToday(t, today)).length
+  };
+}
+function taskPriorityPill(p) {
+  return modPill(p || 'متوسطة', p === 'عالية' ? 'p-red' : (p === 'منخفضة' ? '' : 'p-gold'));
+}
+function filteredTasks() {
+  const q = (($('tasksQ') && $('tasksQ').value) || '').trim().toLowerCase();
+  const fa = $('tasksFAssignee') ? $('tasksFAssignee').value : '';
+  const fs = $('tasksFStatus') ? $('tasksFStatus').value : '';
+  return tasksList().filter(t => {
+    if (fa && t.assignee !== fa) return false;
+    if (fs && t.status !== fs) return false;
+    if (q && ![t.title, t.assignee, t.notes].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  });
+}
+function fillTaskAssignees() {
+  const names = new Set();
+  const add = a => (Array.isArray(a) ? a : []).forEach(x => {
+    [x && x.name, x && x.username, x && x.supervisor].forEach(n => { n = String(n || '').trim(); if (n) names.add(n); });
+  });
+  try { add(teachers); add(records); } catch (e) {}
+  try { add(DB.loadUsers()); } catch (e) {}
+  try { add(_cloudUsersCache); } catch (e) {}
+  tasksList().forEach(t => { const n = String(t.assignee || '').trim(); if (n) names.add(n); });
+  const dl = $('dlTaskAssignees');
+  if (dl) dl.innerHTML = Array.from(names).sort((a, b) => a.localeCompare(b, 'ar')).map(n => '<option value="' + esc(n) + '">').join('');
+  return Array.from(names).sort((a, b) => a.localeCompare(b, 'ar'));
+}
+function taskCardHtml(t, edit) {
+  const overdue = taskIsOverdue(t), dueToday = taskDueToday(t);
+  let actions = '';
+  if (edit) {
+    if (t.status === 'جديدة') actions += '<button class="btn btn-ghost btn-sm" onclick="setTaskStatus(\'' + escJs(t.id) + '\',\'قيد التنفيذ\')">▶️ بدء</button>';
+    if (t.status !== 'منجزة') actions += '<button class="btn btn-gold btn-sm" onclick="setTaskStatus(\'' + escJs(t.id) + '\',\'منجزة\')">✅ إنجاز</button>';
+    if (t.status === 'منجزة') actions += '<button class="btn btn-ghost btn-sm" onclick="setTaskStatus(\'' + escJs(t.id) + '\',\'جديدة\')">↩️ إعادة فتح</button>';
+    actions += '<button class="btn btn-ghost btn-sm" onclick="openTask(\'' + escJs(t.id) + '\')">✏️ تعديل</button>';
+  }
+  return '<div class="task-card' + (overdue ? ' overdue' : '') + '">' +
+    '<b>' + esc(t.title) + '</b> ' + taskPriorityPill(t.priority) +
+    (overdue ? ' ' + modPill('⚠️ متأخرة', 'p-red') : (dueToday ? ' ' + modPill('⏰ تستحق اليوم', 'p-gold') : '')) +
+    '<div class="mut">' +
+    (t.assignee ? '👤 ' + esc(t.assignee) + ' • ' : '') +
+    (t.dueDate ? '📅 الاستحقاق: ' + esc(fmtSanadDate(t.dueDate)) : 'بدون تاريخ استحقاق') +
+    (t.createdBy ? '<br>أنشأتها: ' + esc(t.createdBy) : '') +
+    (t.status === 'منجزة' && t.doneAt ? '<br>✅ أُنجزت: ' + esc(fmtSanadDate(String(t.doneAt).slice(0, 10))) : '') +
+    '</div>' +
+    (t.notes ? '<div style="white-space:pre-wrap">' + esc(t.notes) + '</div>' : '') +
+    (actions ? '<div class="tc-actions">' + actions + '</div>' : '') +
+    '</div>';
+}
+function renderTasks() {
+  try {
+    if (!$('tasksBoard')) return;
+    const st = taskStats();
+    $('tasksCards').innerHTML = modCards([
+      ['✅', st.done, 'مهام منجزة'],
+      ['⚠️', st.overdue, 'مهام متأخرة'],
+      ['⏰', st.dueToday, 'تستحق اليوم'],
+      ['🗂️', st.total, 'إجمالي المهام']
+    ]);
+    const sel = $('tasksFAssignee');
+    if (sel) {
+      const cur = sel.value;
+      const assignees = Array.from(new Set(tasksList().map(t => String(t.assignee || '').trim()).filter(Boolean))).sort((a, b) => a.localeCompare(b, 'ar'));
+      sel.innerHTML = '<option value="">كل المكلفات</option>' + assignees.map(n => '<option' + (n === cur ? ' selected' : '') + '>' + esc(n) + '</option>').join('');
+      if (cur && !assignees.includes(cur)) sel.value = '';
+    }
+    const addBtn = $('tasksAddBtn'); if (addBtn) addBtn.style.display = canEdit('tasks') ? '' : 'none';
+    const rows = filteredTasks(), edit = canEdit('tasks');
+    $('tasksCount').textContent = 'عدد المهام: ' + rows.length + (rows.length !== st.total ? ' من أصل ' + st.total : '');
+    const icons = { 'جديدة': '🆕', 'قيد التنفيذ': '🔄', 'منجزة': '✅' };
+    $('tasksBoard').innerHTML = TASK_STATUSES.map(status => {
+      const col = rows.filter(t => (t.status || 'جديدة') === status)
+        .slice().sort((a, b) => String(a.dueDate || '9999').localeCompare(String(b.dueDate || '9999')));
+      return '<div class="kanban-col"><h4>' + icons[status] + ' ' + status + ' (' + col.length + ')</h4>' +
+        (col.length ? col.map(t => taskCardHtml(t, edit)).join('') : '<p class="mut" style="margin:0">لا مهام هنا.</p>') + '</div>';
+    }).join('');
+  } catch (e) { console.warn('renderTasks failed', e); }
+}
+function renderTasksDashCard() {
+  const card = $('tasksDashCard'); if (!card) return;
+  if (!canView('tasks')) { card.classList.add('hidden'); card.innerHTML = ''; return; }
+  const st = taskStats();
+  card.classList.remove('hidden');
+  card.innerHTML = '<h3 style="margin:0 0 6px">✅ نظام المهام</h3>' +
+    '<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center">' +
+    modPill('⚠️ مهام متأخرة: ' + st.overdue, st.overdue ? 'p-red' : 'p-green') +
+    modPill('⏰ تستحق اليوم: ' + st.dueToday, st.dueToday ? 'p-gold' : 'p-green') +
+    modPill('✅ منجزة: ' + st.done, 'p-blue') +
+    '<span class="mut" style="margin-inline-start:auto">اضغطي لفتح نظام المهام ⬅</span></div>';
+}
+function openTask(id) {
+  const t = id ? tasksList().find(x => x.id === id) : null;
+  if (!t && !canEdit('tasks')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الإضافة');
+  fillTaskAssignees();
+  modOpenModal('tk_', 'taskModal', 'taskModalTitle', t ? '✏️ تعديل مهمة' : '➕ إضافة مهمة', t, TASK_FIELDS,
+    { priority: 'متوسطة', status: 'جديدة' }, 'tasks');
+}
+function closeTaskModal() { $('taskModal').classList.add('hidden'); }
+function saveTaskForm() {
+  if (!canEdit('tasks')) return;
+  const id = $('tk_id').value, d = modReadForm('tk_', TASK_FIELDS);
+  if (!d.title) { markInvalid($('tk_title'), 'عنوان المهمة مطلوب'); focusInvalid($('tk_title')); return; }
+  const old = id ? tasksList().find(x => x.id === id) : null;
+  if (!old) { const s = session(); d.createdBy = (s && (s.name || s.username || s.email)) || ''; }
+  d.doneAt = d.status === 'منجزة' ? ((old && old.doneAt) || new Date().toISOString()) : '';
+  modUpsert('tasks', id, d); saveTasks();
+  logActivity(id ? 'تعديل مهمة' : 'إضافة مهمة', d.title + (d.assignee ? ' — ' + d.assignee : ''));
+  closeTaskModal(); renderTasks(); renderTasksDashCard();
+  toast('success', 'تم ✔️', 'تم حفظ المهمة');
+}
+function deleteTask() {
+  const id = $('tk_id').value, old = tasksList().find(x => x.id === id);
+  return modDelete('tasks', 'tasks', saveTasks, () => { renderTasks(); renderTasksDashCard(); }, closeTaskModal, id, 'مهمة', old ? old.title : '');
+}
+function setTaskStatus(id, status) {
+  if (!canEdit('tasks')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه تعديل المهام');
+  const t = tasksList().find(x => x.id === id);
+  if (!t || !TASK_STATUSES.includes(status)) return;
+  t.status = status;
+  t.doneAt = status === 'منجزة' ? new Date().toISOString() : '';
+  saveTasks();
+  logActivity('تغيير حالة مهمة', t.title + ' ← ' + status);
+  renderTasks(); renderTasksDashCard();
+  toast('success', 'تم ✔️', 'أصبحت المهمة «' + status + '»');
+}
+
+/* ---------- 🗄️ الأرشيف الإلكتروني ---------- */
+const ARCHIVE_FIELDS = ['title', 'category', 'date', 'gov', 'center', 'link', 'notes'];
+const ARCHIVE_CATS = ['كتب رسمية', 'شهادات', 'تقارير', 'صور', 'أخرى'];
+const ARCHIVE_MAX_FILE = 700 * 1024;        /* المرفق داخل المنصة: أصغر من 700KB فقط */
+const ARCHIVE_WARN_TOTAL = 3 * 1024 * 1024; /* تحذير إذا تجاوز مجموع المرفقات 3MB */
+let _archivePendingFile = null;             /* {fileName, fileSize, fileData} بانتظار الحفظ */
+let _archiveRemoveFile = false;
+function archiveList() { return modList('archive'); }
+function saveArchive() { modSave('archive', 'daquran_archive'); }
+function applyArchive(list) { modApply('archive', 'daquran_archive', list); }
+function archiveAttachBytes(list) {
+  return (list || archiveList()).reduce((a, x) => a + (x && x.fileData ? (Number(x.fileSize) || Math.round(String(x.fileData).length * 3 / 4)) : 0), 0);
+}
+function fmtFileSize(n) {
+  n = Number(n) || 0;
+  if (n < 1024) return n + ' B';
+  if (n < 1024 * 1024) return Math.round(n / 1024) + ' KB';
+  return (n / (1024 * 1024)).toFixed(1) + ' MB';
+}
+function archiveFileCheck(file) {
+  if (!file) return { ok: false, msg: 'لم يتم اختيار ملف' };
+  if (Number(file.size) >= ARCHIVE_MAX_FILE) {
+    return { ok: false, msg: 'الملف كبير (' + fmtFileSize(file.size) + ') — المرفق داخل المنصة يجب أن يكون أصغر من 700KB. الملفات الكبيرة تُحفظ برابط خارجي: ارفعي الملف إلى Google Drive (أو نحوه) والصقي رابطه في حقل «رابط خارجي للملف».' };
+  }
+  return { ok: true, msg: '' };
+}
+function onArchiveFile(input) {
+  const file = input && input.files && input.files[0];
+  _archivePendingFile = null;
+  if (!file) return;
+  const chk = archiveFileCheck(file);
+  if (!chk.ok) {
+    input.value = '';
+    markInvalid(input, 'الملف أكبر من 700KB — استخدمي رابطاً خارجياً');
+    toast('error', 'الملف كبير جداً ⚠️', chk.msg);
+    const info = $('ar_fileInfo');
+    if (info) info.innerHTML = '⚠️ <b>رُفض الملف «' + esc(file.name) + '» (' + fmtFileSize(file.size) + ')</b> — الملفات الكبيرة تُحفظ برابط خارجي (Drive ونحوه)، الصقي الرابط في حقل الرابط الخارجي.';
+    return;
+  }
+  clearInvalid(input);
+  const reader = new FileReader();
+  reader.onload = () => {
+    _archivePendingFile = { fileName: file.name, fileSize: file.size, fileData: String(reader.result || '') };
+    _archiveRemoveFile = false;
+    const info = $('ar_fileInfo');
+    if (info) info.innerHTML = '📎 سيُرفق عند الحفظ: <b>' + esc(file.name) + '</b> (' + fmtFileSize(file.size) + ') — يُحفظ ضمن بيانات المنصة السحابية.';
+    toast('success', 'تم اختيار الملف 📎', file.name + ' (' + fmtFileSize(file.size) + ') — اضغطي «حفظ» لإتمام الأرشفة');
+  };
+  reader.onerror = () => toast('error', 'خطأ', 'تعذّرت قراءة الملف — حاولي مجدداً أو استخدمي رابطاً خارجياً');
+  reader.readAsDataURL(file);
+}
+function removeArchiveFile() {
+  _archivePendingFile = null;
+  _archiveRemoveFile = true;
+  if ($('ar_file')) $('ar_file').value = '';
+  const info = $('ar_fileInfo');
+  if (info) info.innerHTML = 'سيُزال المرفق الحالي عند الحفظ. ⚠️ الملفات الكبيرة تُحفظ برابط خارجي.';
+  const btn = $('arRemoveFileBtn'); if (btn) btn.classList.add('hidden');
+}
+function filteredArchive() {
+  const q = (($('archiveQ') && $('archiveQ').value) || '').trim().toLowerCase();
+  const fc = $('archiveFCat') ? $('archiveFCat').value : '';
+  const fg = $('archiveFGov') ? $('archiveFGov').value : '';
+  return archiveList().filter(x => {
+    if (fc && x.category !== fc) return false;
+    if (fg && x.gov !== fg) return false;
+    if (q && ![x.title, x.center, x.notes, x.fileName].join(' ').toLowerCase().includes(q)) return false;
+    return true;
+  }).slice().sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')));
+}
+function renderArchive() {
+  try {
+    if (!$('archiveBody')) return;
+    const list = archiveList(), totalBytes = archiveAttachBytes(list);
+    $('archiveCards').innerHTML = modCards([
+      ['🗄️', list.length, 'إجمالي المؤرشف'],
+      ['📎', list.filter(x => x.fileData).length, 'بمرفق داخلي'],
+      ['🔗', list.filter(x => x.link).length, 'برابط خارجي'],
+      ['💾', fmtFileSize(totalBytes), 'حجم المرفقات الداخلية']
+    ]);
+    const warn = $('archiveSizeWarn');
+    if (warn) warn.innerHTML = totalBytes > ARCHIVE_WARN_TOTAL
+      ? '<div class="mod-warn">⚠️ <b>تنبيه:</b> مجموع المرفقات الداخلية تجاوز 3MB (' + fmtFileSize(totalBytes) + ') — هذا يثقل المزامنة السحابية. يُفضّل نقل الملفات الكبيرة إلى روابط خارجية (Drive) وحذف مرفقاتها الداخلية.</div>'
+      : '';
+    const byCat = ARCHIVE_CATS.map(c => [c, list.filter(x => x.category === c).length]).filter(e => e[1] > 0);
+    $('archiveByCat').innerHTML = list.length ? barsHtml(byCat, list.length) : '<p class="mut">لا توجد مستندات مؤرشفة بعد.</p>';
+    const addBtn = $('archiveAddBtn'); if (addBtn) addBtn.style.display = canEdit('archive') ? '' : 'none';
+    const rows = filteredArchive(), edit = canEdit('archive');
+    $('archiveCount').textContent = 'عدد المستندات: ' + rows.length + (rows.length !== list.length ? ' من أصل ' + list.length : '');
+    $('archiveBody').innerHTML = rows.map(x =>
+      '<tr' + (edit ? ' onclick="openArchive(\'' + escJs(x.id) + '\')"' : '') + '>' +
+      '<td data-label="العنوان"><b>' + esc(x.title) + '</b>' + (x.notes ? '<div class="mut">' + esc(x.notes) + '</div>' : '') + '</td>' +
+      '<td data-label="التصنيف">' + modPill(x.category, 'p-purple') + '</td>' +
+      '<td data-label="التاريخ">' + esc(fmtSanadDate(x.date)) + '</td>' +
+      '<td data-label="المحافظة">' + esc(x.gov || '—') + '</td>' +
+      '<td data-label="المركز">' + esc(x.center || '—') + '</td>' +
+      '<td data-label="الملف / الرابط" style="white-space:nowrap">' +
+      (x.fileData ? '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();downloadArchive(\'' + escJs(x.id) + '\')">⬇️ ' + esc(x.fileName || 'تنزيل المرفق') + (x.fileSize ? ' (' + fmtFileSize(x.fileSize) + ')' : '') + '</button> ' : '') +
+      (x.link ? '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openArchiveLink(\'' + escJs(x.id) + '\')">🔗 فتح الرابط</button>' : '') +
+      (!x.fileData && !x.link ? '<span class="mut">—</span>' : '') +
+      '</td>' +
+      '<td data-label="إجراءات" style="white-space:nowrap">' +
+      (edit ? '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();openArchive(\'' + escJs(x.id) + '\')">✏️</button> ' +
+              '<button class="btn btn-ghost btn-sm" onclick="event.stopPropagation();deleteArchiveById(\'' + escJs(x.id) + '\')">🗑️</button>' : '') +
+      '</td></tr>').join('') ||
+      '<tr><td colspan="7" style="text-align:center" class="mut">' + (list.length ? 'لا توجد مستندات مطابقة للبحث/الفلاتر' : 'الأرشيف فارغ بعد — اضغطي «➕ إضافة للأرشيف»') + '</td></tr>';
+  } catch (e) { console.warn('renderArchive failed', e); }
+}
+function openArchive(id) {
+  const t = id ? archiveList().find(x => x.id === id) : null;
+  if (!t && !canEdit('archive')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الإضافة');
+  _archivePendingFile = null; _archiveRemoveFile = false;
+  modOpenModal('ar_', 'archiveModal', 'archiveModalTitle', t ? '✏️ تعديل مستند مؤرشف' : '➕ إضافة للأرشيف', t, ARCHIVE_FIELDS,
+    { category: 'كتب رسمية', date: todayStr() }, 'archive');
+  const fileInp = $('ar_file');
+  if (fileInp) { fileInp.value = ''; fileInp.disabled = !canEdit('archive'); }
+  const info = $('ar_fileInfo');
+  if (info) info.innerHTML = (t && t.fileData)
+    ? '📎 المرفق الحالي: <b>' + esc(t.fileName || 'ملف مرفق') + '</b>' + (t.fileSize ? ' (' + fmtFileSize(t.fileSize) + ')' : '') + ' — اختيار ملف جديد يستبدله. ⚠️ الملفات الكبيرة تُحفظ برابط خارجي.'
+    : '⚠️ الملفات الكبيرة تُحفظ برابط خارجي — المرفق هنا للملفات الصغيرة فقط (أصغر من 700KB)، ويُحفظ ضمن بيانات المنصة السحابية.';
+  const rm = $('arRemoveFileBtn');
+  if (rm) rm.classList.toggle('hidden', !(t && t.fileData && canEdit('archive')));
+}
+function closeArchiveModal() { $('archiveModal').classList.add('hidden'); }
+function saveArchiveForm() {
+  if (!canEdit('archive')) return;
+  const id = $('ar_id').value, d = modReadForm('ar_', ARCHIVE_FIELDS);
+  if (!d.title) { markInvalid($('ar_title'), 'العنوان مطلوب'); focusInvalid($('ar_title')); return; }
+  if (d.link && !/^https?:\/\//i.test(d.link)) { markInvalid($('ar_link'), 'الرابط يجب أن يبدأ بـ https://'); focusInvalid($('ar_link')); return; }
+  const old = id ? archiveList().find(x => x.id === id) : null;
+  if (_archivePendingFile) {
+    d.fileName = _archivePendingFile.fileName; d.fileSize = _archivePendingFile.fileSize; d.fileData = _archivePendingFile.fileData;
+  } else if (_archiveRemoveFile) {
+    d.fileName = ''; d.fileSize = 0; d.fileData = '';
+  } else if (old) {
+    d.fileName = old.fileName || ''; d.fileSize = old.fileSize || 0; d.fileData = old.fileData || '';
+  } else { d.fileName = ''; d.fileSize = 0; d.fileData = ''; }
+  modUpsert('archive', id, d); saveArchive();
+  _archivePendingFile = null; _archiveRemoveFile = false;
+  logActivity(id ? 'تعديل مستند أرشيف' : 'إضافة مستند أرشيف', d.title + ' — ' + d.category);
+  closeArchiveModal(); renderArchive();
+  const totalBytes = archiveAttachBytes();
+  if (totalBytes > ARCHIVE_WARN_TOTAL) {
+    toast('warning', 'تنبيه حجم المرفقات ⚠️', 'تم الحفظ، لكن مجموع المرفقات الداخلية تجاوز 3MB (' + fmtFileSize(totalBytes) + ') — يُفضّل نقل الملفات الكبيرة إلى روابط خارجية (Drive).');
+  } else {
+    toast('success', 'تم ✔️', 'تم حفظ المستند في الأرشيف');
+  }
+}
+function deleteArchive() {
+  const id = $('ar_id').value, old = archiveList().find(x => x.id === id);
+  return modDelete('archive', 'archive', saveArchive, renderArchive, closeArchiveModal, id, 'مستند أرشيف', old ? old.title : '');
+}
+function deleteArchiveById(id) {
+  const old = archiveList().find(x => x.id === id);
+  return modDelete('archive', 'archive', saveArchive, renderArchive, () => {}, id, 'مستند أرشيف', old ? old.title : '');
+}
+function downloadArchive(id) {
+  const x = archiveList().find(a => a.id === id);
+  if (!x || !x.fileData) return toast('error', 'لا يوجد مرفق', 'هذا المستند بلا ملف مرفق داخلي');
+  const a = document.createElement('a');
+  a.href = x.fileData;
+  a.download = x.fileName || 'archive-file';
+  document.body.appendChild(a); a.click(); a.remove();
+  logActivity('تنزيل مرفق أرشيف', x.title);
+}
+function openArchiveLink(id) {
+  const x = archiveList().find(a => a.id === id);
+  if (!x || !x.link || !/^https?:\/\//i.test(x.link)) return toast('error', 'لا يوجد رابط', 'هذا المستند بلا رابط خارجي صالح');
+  window.open(x.link, '_blank', 'noopener');
 }
 
 

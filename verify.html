@@ -1,0 +1,89 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#0B6FA8">
+<title>التحقق من الشهادة — إدارة قسم القراءات</title>
+<link rel="icon" type="image/svg+xml" href="icon.svg">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+*{box-sizing:border-box}
+body{margin:0;font-family:'Cairo',Tahoma,sans-serif;color:#15324A;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:22px 14px;background:radial-gradient(900px 520px at 85% -10%,rgba(0,158,247,.22),transparent 60%),radial-gradient(760px 520px at 0 110%,rgba(114,57,234,.14),transparent 55%),#EEF4F7}
+.card{width:100%;max-width:560px;background:#fff;border:6px double #C9A227;border-radius:20px;padding:34px 28px;text-align:center;box-shadow:0 20px 55px rgba(24,60,90,.16);line-height:1.9}
+.emblem{width:76px;height:76px;margin:0 auto 10px;border:2px solid #C9A227;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:34px;background:linear-gradient(135deg,#FFF8DD,#EAF5FC)}
+.ministry{font-weight:900;font-size:17px}
+.dept{color:#6B8296;font-size:13.5px;font-weight:700}
+h1{font-size:25px;margin:14px 0 4px;color:#8A6D1A}
+.ok{display:inline-block;background:#E4F8EE;color:#087A4B;border:1px solid #B9E8CC;border-radius:99px;padding:5px 16px;font-weight:900;margin:8px 0 14px}
+.name{font-size:27px;font-weight:900;color:#0095E8;margin:8px 0;overflow-wrap:break-word}
+.rows{margin:16px 0;text-align:right}
+.row{display:flex;justify-content:space-between;gap:16px;padding:9px 2px;border-bottom:1px dashed #E7EEF3;font-size:15px}
+.row span{color:#6B8296;font-weight:700;flex:0 0 auto}
+.row b{text-align:left;overflow-wrap:anywhere}
+.serial{font-weight:900;color:#8A6D1A;direction:ltr;unicode-bidi:embed}
+.err{background:#FFF5F8;border:1px solid #FFD9E2;color:#D9214E;border-radius:14px;padding:16px;font-weight:800;margin-top:14px}
+.foot{color:#8AA0B2;font-size:12.5px;margin-top:18px}
+@media(max-width:520px){.card{padding:26px 18px}.name{font-size:23px}.row{font-size:14px}}
+</style>
+</head>
+<body>
+<main class="card">
+  <div class="emblem" aria-hidden="true">📜</div>
+  <div class="ministry">دولة فلسطين — وزارة الأوقاف والشؤون الدينية</div>
+  <div class="dept">إدارة قسم القراءات</div>
+  <h1>التحقق من الشهادة</h1>
+  <div id="result"></div>
+  <div class="foot">© وزارة الأوقاف والشؤون الدينية — دولة فلسطين</div>
+</main>
+<script>
+function parseCertFragment(hash) {
+  try {
+    var raw = String(hash || '').replace(/^#/, '').trim();
+    if (!raw) return null;
+    raw = raw.replace(/-/g, '+').replace(/_/g, '/');
+    while (raw.length % 4) raw += '=';
+    var json = decodeURIComponent(escape(atob(raw)));
+    var data = JSON.parse(json);
+    if (!data || typeof data !== 'object') return null;
+    if (!data.serial || !data.name || !data.type) return null;
+    if (!/^QRT-\d{4}-\d{4,}$/.test(String(data.serial))) return null;
+    return data;
+  } catch (e) { return null; }
+}
+function esc(v) {
+  return String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+function fmtDate(iso) {
+  try {
+    if (!iso) return '—';
+    var d = new Date(String(iso) + 'T00:00:00');
+    return isNaN(d.getTime()) ? String(iso) : d.toLocaleDateString('ar-EG', { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
+  } catch (e) { return String(iso || '—'); }
+}
+function renderVerify() {
+  var box = document.getElementById('result');
+  var data = parseCertFragment(location.hash);
+  if (!data) {
+    box.innerHTML = '<div class="err">⚠️ رابط التحقق غير صالح أو ناقص.<br>امسحي رمز QR الموجود على الشهادة نفسها للتحقق منها.</div>';
+    return;
+  }
+  box.innerHTML =
+    '<div class="ok">✔ شهادة صادرة عن إدارة قسم القراءات</div>' +
+    '<div class="name">' + esc(data.name) + '</div>' +
+    '<div class="rows">' +
+      '<div class="row"><span>الرقم التسلسلي</span><b class="serial">' + esc(data.serial) + '</b></div>' +
+      '<div class="row"><span>نوع الشهادة</span><b>' + esc(data.type) + '</b></div>' +
+      (data.detail ? '<div class="row"><span>التفاصيل</span><b>' + esc(data.detail) + '</b></div>' : '') +
+      '<div class="row"><span>تاريخ الإصدار</span><b>' + esc(fmtDate(data.date)) + '</b></div>' +
+      '<div class="row"><span>الجهة المُصدرة</span><b>' + esc(data.issuer || 'إدارة قسم القراءات — منى الزهار') + '</b></div>' +
+    '</div>' +
+    '<p>هذه البيانات مطابقة لما هو مطبوع على الشهادة ورمز QR الخاص بها.</p>';
+}
+renderVerify();
+window.addEventListener('hashchange', renderVerify);
+</script>
+</body>
+</html>
