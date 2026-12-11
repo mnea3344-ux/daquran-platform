@@ -1,7 +1,7 @@
 /* Service worker — إدارة قسم القراءات — وزارة الأوقاف ⚡
    Cache-first for same-origin app files; network fallback for CDN assets.
    Best-effort: if anything fails, the app simply works online as before. */
-const CACHE = 'daquran-v43';
+const CACHE = 'daquran-v44';
 const CORE = ['./', './index.html', './register.html', './verify.html', './manifest.webmanifest', './icon.svg'];
 
 self.addEventListener('install', event => {

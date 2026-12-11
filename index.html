@@ -905,7 +905,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
           <option value="manual">إدخال يدوي</option></select></div>
         <div class="field" id="genCertCourseWrap"><label>الدورة</label><select id="genCertCourse"></select></div>
         <div class="field hidden" id="genCertNamesWrap"><label>الأسماء (اسم في كل سطر)</label><textarea id="genCertNames" placeholder="فاطمة محمد أحمد&#10;مريم خالد حسن"></textarea></div>
-        <div class="field"><label>نص المناسبة</label><input id="genCertOccasion" placeholder="مثال: إتمام دورة تحفيظ جزء عمّ"></div>
+        <div class="field"><label>نص المناسبة</label><input id="genCertOccasion" placeholder="مثال: إتمام دورة تجويد المستوى الأول"></div>
         <div class="field"><label>التاريخ</label><input type="date" id="genCertDate"></div>
         <div class="field"><label style="display:flex; gap:8px; align-items:center; cursor:pointer"><input type="checkbox" id="genCertSmart" style="width:auto"> صياغة ذكية لنص الشهادة بالذكاء الاصطناعي</label></div>
         <button class="btn btn-gold" onclick="genCerts(this)">✨ توليد</button>
@@ -913,7 +913,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       </div>
       <div class="card">
         <h3>📣 إعلان دورة</h3>
-        <div class="field"><label>اسم الدورة</label><input id="genAdTitle" placeholder="مثال: دورة تحفيظ جزء تبارك"></div>
+        <div class="field"><label>اسم الدورة</label><input id="genAdTitle" placeholder="مثال: دورة قراءات المستوى الثاني"></div>
         <div class="form-grid">
           <div class="field"><label>المدرّسة</label><input id="genAdTeacher"></div>
           <div class="field"><label>المكان</label><input id="genAdPlace" placeholder="اسم المركز / المسجد"></div>
@@ -928,14 +928,14 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
         <div class="field"><label>الموضوع / السورة أو الجزء</label><input id="genExamTopic" placeholder="مثال: سورة الكهف — أحكام التجويد"></div>
         <div class="form-grid">
           <div class="field"><label>عدد الأسئلة</label><input type="number" id="genExamCount" value="10" min="1" max="50"></div>
-          <div class="field"><label>المستوى</label><select id="genExamLevel"><option>مبتدئ</option><option selected>متوسط</option><option>متقدم</option><option>حافظات</option></select></div>
+          <div class="field"><label>المستوى</label><select id="genExamLevel"><option>مبتدئ</option><option selected>متوسط</option><option>متقدم</option><option>قراءات وإسناد</option></select></div>
         </div>
         <button class="btn btn-gold" onclick="genExam(this)">✨ توليد</button>
         <div class="gen-actions hidden" id="genExamActions"><button class="btn btn-gold btn-sm" onclick="printGen('exam')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('exam')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('exam')">📋 نسخ</button></div><div class="gen-result hidden" id="genExamResult"></div>
       </div>
       <div class="card">
         <h3>💡 توليد حر</h3>
-        <div class="field"><label>اكتبي طلبك</label><textarea id="genFreePrompt" placeholder="مثال: اكتبي خطة أسبوعية لتشجيع الطالبات على الحفظ..."></textarea></div>
+        <div class="field"><label>اكتبي طلبك</label><textarea id="genFreePrompt" placeholder="مثال: اكتبي خطة أسبوعية لتشجيع الطالبات على الالتزام بالدورات..."></textarea></div>
         <button class="btn btn-gold" onclick="genFree(this)">✨ توليد</button>
         <div class="gen-actions hidden" id="genFreeActions"><button class="btn btn-gold btn-sm" onclick="printGen('free')">🖨️ طباعة / PDF</button><button class="btn btn-ghost btn-sm" onclick="wordGen('free')">⬇️ تنزيل Word</button><button class="btn btn-ghost btn-sm" onclick="copyGen('free')">📋 نسخ</button></div><div class="gen-result hidden" id="genFreeResult"></div>
       </div>
@@ -1144,7 +1144,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     </div>
     <div class="mut" id="studentsCount" style="margin-bottom:10px"></div>
     <div class="tablebox"><table style="min-width:720px">
-      <thead><tr><th>الاسم</th><th>الهوية</th><th>الجوال</th><th>المركز</th><th>المحافظة</th><th>الدورة المسجلة</th><th>المستوى / الجزء</th><th>ملاحظات</th></tr></thead>
+      <thead><tr><th>الاسم</th><th>الهوية</th><th>الجوال</th><th>المركز</th><th>المحافظة</th><th>الدورة المسجلة</th><th>مستوى الدورة</th><th>ملاحظات</th></tr></thead>
       <tbody id="studentBody"></tbody>
     </table></div>
   </section>
@@ -1180,7 +1180,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="toolbar">
       <div class="sel"><select id="sanadFRiwaya" onchange="renderSanad()"><option value="">كل الروايات</option></select></div>
       <div class="sel"><select id="sanadFGov" onchange="renderSanad()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
-      <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالحفظ</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
+      <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
     </div>
     <div class="mut" id="sanadCount" style="margin-bottom:10px"></div>
     <div id="sanadEmpty"></div>
@@ -1200,7 +1200,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
         <div class="form-grid">
           <div class="field"><label>اسم صاحبة الشهادة</label><input id="certName" list="dlCertNames" placeholder="الاسم الكامل"><datalist id="dlCertNames"></datalist></div>
           <div class="field"><label>نوع الشهادة</label><select id="certType"><option>شهادة تقدير</option><option>إجازة بالسند</option><option>شهادة دورة</option><option>أخرى</option></select></div>
-          <div class="field"><label>التفاصيل (الرواية / الدورة / المناسبة)</label><input id="certDetail" placeholder="مثال: إتمام دورة تحفيظ جزء عمّ"></div>
+          <div class="field"><label>التفاصيل (الرواية / الدورة / المناسبة)</label><input id="certDetail" placeholder="مثال: إتمام دورة تجويد المستوى الأول"></div>
           <div class="field"><label>الجهة / المُصدرة</label><input id="certIssuer" value="إدارة قسم القراءات — منى الزهار"></div>
           <div class="field"><label>تاريخ الإصدار</label><input id="certDate" type="date"></div>
           <div class="field"><label>من سجل سند (اختياري)</label><select id="certSanadPick" onchange="certPickSanad()"><option value="">— إدخال يدوي —</option></select></div>
@@ -1228,7 +1228,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="card portal-intro" style="margin-bottom:12px">
       <span class="p-logo" id="portalLogo"></span>
       <div><h3 style="margin:0 0 4px">🎓 بوابة الطالبات</h3>
-      <p class="mut" style="margin:0">لوحة شخصية لكل طالبة: تقدم الحفظ، السورة الحالية، الحضور، دوراتها، شهاداتها وإجازاتها — معاينة للموظفات كما ستراها الطالبة. تُحرَّر بيانات التقدم من بطاقة الطالبة في قسم الطالبات.</p></div>
+      <p class="mut" style="margin:0">لوحة شخصية لكل طالبة: حضورها، مستوى دورتها، دوراتها، شهاداتها وإجازاتها بالسند — معاينة للموظفات كما ستراها الطالبة. تُحرَّر بيانات التقدم من بطاقة الطالبة في قسم الطالبات.</p></div>
     </div>
     <div class="toolbar">
       <div class="grow"><input id="portalQ" placeholder="🔍 ابحثي عن طالبة بالاسم أو المركز..." oninput="renderPortal()"></div>
@@ -1238,9 +1238,9 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="portal-pick" id="portalPick"></div>
     <div id="portalDash"></div>
     <div class="grid2">
-      <div class="card"><h3>🏆 أوائل الحافظات</h3><div id="portalLeaders"></div></div>
+      <div class="card"><h3>🏆 أوائل الطالبات</h3><div id="portalLeaders"></div></div>
       <div class="card"><h3>📖 كيف يُحدَّث التقدم؟</h3>
-        <p class="mut" style="line-height:2">افتحي بطاقة الطالبة من قسم <b>الطالبات</b> وعبّئي: أجزاء الحفظ (٠–٣٠)، السورة الحالية، نسبة الحضور، وملاحظات التقدم — وستنعكس هنا فوراً في لوحتها وفي ترتيب أوائل الحافظات.</p>
+        <p class="mut" style="line-height:2">افتحي بطاقة الطالبة من قسم <b>الطالبات</b> وعبّئي: مستوى الدورة، نسبة الحضور، وملاحظات المتابعة — وستنعكس هنا فوراً في لوحتها وفي ترتيب أوائل الطالبات.</p>
         <button class="btn btn-gold btn-sm" onclick="showView('students')">🎓 فتح قسم الطالبات</button>
         <button class="btn btn-ghost btn-sm" onclick="showView('assistant')">🤖 اسألي المساعد الذكي</button>
       </div>
@@ -1252,7 +1252,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="card portal-intro" style="margin-bottom:12px">
       <span class="p-logo" id="mapLogo"></span>
       <div><h3 style="margin:0 0 4px">🗺️ خريطة المراكز — وزارة الأوقاف والشؤون الدينية</h3>
-      <p class="mut" style="margin:0">مراكز التحفيظ موزعة على محافظات قطاع غزة من الشمال إلى رفح. اضغطي أي محافظة لعرض مراكزها، واضغطي أي مركز لتفاصيله.</p></div>
+      <p class="mut" style="margin:0">مراكز دورات القراءات موزعة على محافظات قطاع غزة من الشمال إلى رفح. اضغطي أي محافظة لعرض مراكزها، واضغطي أي مركز لتفاصيله.</p></div>
     </div>
     <div class="toolbar">
       <div class="grow"><input id="mapQ" placeholder="🔍 بحث باسم المركز أو المشرفة..." oninput="renderMap()"></div>
@@ -1388,7 +1388,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="field"><label>عدد الطالبات</label><input id="f_students" type="number" min="0"></div>
       <div class="field"><label>مشرفة المركز</label><input id="f_supervisor" list="dlSups"><datalist id="dlSups"></datalist></div>
       <div class="field"><label>نوع العقد</label><input id="f_contract" list="dlContracts"><datalist id="dlContracts"></datalist></div>
-      <div class="field"><label>موعد التحفيظ</label><input id="f_schedule"></div>
+      <div class="field"><label>موعد الدورة</label><input id="f_schedule"></div>
       <div class="field"><label>النمط</label><select id="f_mode"><option>وجاهي</option><option>الكتروني</option></select></div>
       <div class="field"><label>القسم</label><input id="f_dept" list="dlDepts"><datalist id="dlDepts"></datalist></div>
       <div class="field"><label>المحافظة</label><select id="f_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
@@ -1462,7 +1462,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="field"><label>رقم الهوية</label><input id="t_idNo" inputmode="numeric"></div>
       <div class="field"><label>رقم الجوال</label><input id="t_phone" inputmode="tel"></div>
       <div class="field"><label>تاريخ الميلاد</label><input id="t_birthDate" type="date"></div>
-      <div class="field"><label>نوع الدورة</label><input id="t_courseType" placeholder="مثال: تجويد، قراءات، تحفيظ"></div>
+      <div class="field"><label>نوع الدورة</label><input id="t_courseType" placeholder="مثال: تجويد، قراءات، إسناد"></div>
       <div class="field"><label>تاريخ بداية الدورة</label><input id="t_courseStart" type="date"></div>
       <div class="field"><label>مكان انعقاد الدورة</label><input id="t_coursePlace" placeholder="مكان انعقاد الدورة"></div>
       <div class="field"><label>آخر دورة حصلت عليها</label><input id="t_lastCourse"></div>
@@ -1498,12 +1498,10 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="field"><label>المركز</label><input id="s_center" list="dlCenters"></div>
       <div class="field"><label>المحافظة</label><select id="s_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="field"><label>الدورة المسجلة</label><select id="s_courseId"><option value="">— بدون دورة —</option></select></div>
-      <div class="field"><label>المستوى / الجزء</label><input id="s_level" placeholder="مثال: الجزء الخامس / مستوى مبتدئ"></div>
-      <div class="field"><label>📖 أجزاء الحفظ (٠–٣٠)</label><input id="s_memorizedJuz" type="number" min="0" max="30" step="1" inputmode="numeric" placeholder="مثال: 12"></div>
-      <div class="field"><label>📗 السورة الحالية</label><input id="s_currentSurah" placeholder="مثال: سورة الكهف"></div>
+      <div class="field"><label>مستوى الدورة</label><select id="s_level"><option value="">— اختاري المستوى —</option><option>مبتدئ</option><option>متوسط</option><option>متقدم</option></select></div>
       <div class="field"><label>✅ نسبة الحضور %</label><input id="s_attendancePct" type="number" min="0" max="100" step="1" inputmode="numeric" placeholder="مثال: 92"></div>
     </div>
-    <div class="field"><label>📈 ملاحظات التقدم</label><textarea id="s_progressNotes" placeholder="مثال: أتمّت جزء عمّ وتبارك، وتحتاج مراجعة في المتشابهات"></textarea></div>
+    <div class="field"><label>📈 ملاحظات المتابعة</label><textarea id="s_progressNotes" placeholder="مثال: أتمّت دورة التجويد الأولى، وملتزمة بالحضور"></textarea></div>
     <div class="field"><label>ملاحظات</label><textarea id="s_notes"></textarea></div>
     <div style="display:flex; gap:8px; flex-wrap:wrap">
       <button class="btn btn-gold" onclick="withLoading(this, saveStudent)">💾 حفظ</button>
@@ -1535,7 +1533,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="field"><label>اسم المجازة *</label><input id="sn_name" list="dlSanadNames" placeholder="الاسم الرباعي للمجازة"></div>
       <div class="field"><label>الصفة</label><select id="sn_personType"><option>مدرّسة</option><option>مشرفة</option><option>طالبة</option><option>أخرى</option></select></div>
       <div class="field"><label>الرواية *</label><select id="sn_riwaya"><option>حفص عن عاصم</option><option>شعبة عن عاصم</option><option>ورش عن نافع</option><option>قالون عن نافع</option><option>الدوري عن أبي عمرو</option><option>السوسي عن أبي عمرو</option><option>البزي عن ابن كثير</option><option>قنبل عن ابن كثير</option><option>هشام عن ابن عامر</option><option>ابن ذكوان عن ابن عامر</option><option>خلف عن حمزة</option><option>خلاد عن حمزة</option><option>أبو الحارث عن الكسائي</option><option>الدوري عن الكسائي</option><option>القراءات العشر</option><option>أخرى</option></select></div>
-      <div class="field"><label>نوع الإجازة</label><select id="sn_ijazaType"><option>إجازة بالحفظ</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
+      <div class="field"><label>نوع الإجازة</label><select id="sn_ijazaType"><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
       <div class="field"><label>الشيخ/الشيخة المُجيز/ة</label><input id="sn_sheikh" list="dlSanadNames" placeholder="اسم من أجازها"></div>
       <div class="field"><label>تاريخ الإجازة</label><input id="sn_date" type="date"></div>
       <div class="field"><label>المحافظة</label><select id="sn_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
@@ -3060,10 +3058,10 @@ function renderStudents() {
     return true;
   });
   $('studentsCount').textContent = 'عدد الطالبات: ' + list.length;
-  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="المستوى / الجزء">' + esc(s.level) + (studentJuz(s) > 0 ? ' <span class="pill waj">📖 ' + studentJuz(s) + '/٣٠ جزء</span>' : '') + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
+  $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + s.id + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="مستوى الدورة">' + esc(s.level || '—') + (studentAttendance(s) != null ? ' <span class="pill waj">✅ حضور ' + studentAttendance(s) + '%</span>' : '') + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
     '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد طالبات بعد</td></tr>';
 }
-const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'memorizedJuz', 'currentSurah', 'attendancePct', 'progressNotes', 'notes'];
+const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'attendancePct', 'progressNotes', 'notes'];
 function fillCourseSelect(sel, val) {
   sel.innerHTML = '<option value="">— بدون دورة —</option>' + courses.map(c => '<option value="' + c.id + '"' + (c.id === val ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
 }
@@ -3073,6 +3071,7 @@ function openStudent(id, presetCourse) {
   $('studentModalTitle').textContent = s ? '✏️ تعديل طالبة' : '➕ إضافة طالبة';
   $('s_id').value = s ? s.id : '';
   STUDENT_FIELDS.forEach(f => { if (f !== 'courseId') { const el = $('s_' + f); if (!el) return; el.value = s ? (s[f] == null ? '' : s[f]) : (f === 'gov' ? 'غزة' : ''); el.disabled = !canEdit(); } });
+  if (s && s.level && $('s_level').value !== s.level) { const o = document.createElement('option'); o.textContent = s.level; $('s_level').appendChild(o); $('s_level').value = s.level; }
   fillCourseSelect($('s_courseId'), s ? s.courseId : (presetCourse || ''));
   $('s_courseId').disabled = !canEdit();
   $('sDelBtn').classList.toggle('hidden', !s || !canEdit());
@@ -3083,7 +3082,7 @@ function saveStudent() {
   if (!canEdit('students')) return;
   const id = $('s_id').value;
   const d = {}; STUDENT_FIELDS.forEach(f => d[f] = $('s_' + f).value.trim());
-  d.memorizedJuz = clampNum(d.memorizedJuz, 0, 30, 0);
+  
   d.attendancePct = d.attendancePct === '' ? '' : clampNum(d.attendancePct, 0, 100, '');
   if (!d.name) { markInvalid($('s_name'), 'الاسم مطلوب'); focusInvalid($('s_name')); return; }
   if (isDuplicatePerson(students, d, 'id', id)) { toast('info', 'مضاف بالفعل', 'هذا الحساب مضاف بالفعل في المنصة'); markInvalid($('s_name'), 'هذا الحساب مضاف بالفعل'); focusInvalid($('s_name')); return; }
@@ -3110,21 +3109,21 @@ async function deleteStudent() {
   toast('success', 'تم', 'تم الحذف');
 }
 
-/* ---------- 🎓 بوابة الطالبات: تقدم الحفظ والحضور والشهادات والإجازات ---------- */
+/* ---------- 🎓 بوابة الطالبات: الحضور والدورات والشهادات والإجازات ---------- */
 function clampNum(v, min, max, def) {
   const n = Number(String(v == null ? '' : v).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
   if (!isFinite(n)) return def;
   return Math.min(max, Math.max(min, Math.round(n)));
 }
-function studentJuz(s) { return clampNum(s && s.memorizedJuz, 0, 30, 0); }
+
 function studentAttendance(s) {
   if (!s || s.attendancePct === '' || s.attendancePct == null) return null;
   return clampNum(s.attendancePct, 0, 100, null);
 }
 function portalLeaders(limit) {
   return (Array.isArray(students) ? students.slice() : [])
-    .sort((a, b) => (studentJuz(b) - studentJuz(a)) ||
-      ((studentAttendance(b) || 0) - (studentAttendance(a) || 0)) ||
+    .sort((a, b) => ((studentAttendance(b) || 0) - (studentAttendance(a) || 0)) ||
+      (portalCerts(b).length - portalCerts(a).length) ||
       String(a.name || '').localeCompare(String(b.name || ''), 'ar'))
     .slice(0, limit || 10);
 }
@@ -3174,24 +3173,24 @@ function renderPortal() {
       state.portalStudentId = cur.id;
       if (sel) sel.value = cur.id;
     }
-    const matches = all.filter(s => !q || [s.name, s.center, s.gov, s.currentSurah].join(' ').toLowerCase().includes(q)).slice(0, 12);
+    const matches = all.filter(s => !q || [s.name, s.center, s.gov, s.level].join(' ').toLowerCase().includes(q)).slice(0, 12);
     $('portalPick').innerHTML = matches.map(s =>
       '<button type="button" class="' + (cur && String(s.id) === String(cur.id) ? 'active' : '') +
       '" onclick="selectPortalStudent(\'' + escJs(s.id) + '\')">🎓 ' + esc(s.name) +
-      (studentJuz(s) ? ' • 📖 ' + studentJuz(s) + '/٣٠' : '') + '</button>').join('') ||
+      (studentAttendance(s) != null ? ' • ✅ حضور ' + studentAttendance(s) + '%' : '') + '</button>').join('') ||
       '<span class="mut">لا توجد طالبات مطابقة — أضيفي طالبة من قسم الطالبات أولاً.</span>';
-    const leaders = portalLeaders(10).filter(s => studentJuz(s) > 0);
+    const leaders = portalLeaders(10).filter(s => studentAttendance(s) != null);
     $('portalLeaders').innerHTML = leaders.length ? leaders.map((s, i) =>
       '<div class="leader-row top' + (i + 1) + '" onclick="selectPortalStudent(\'' + escJs(s.id) + '\')">' +
       '<span class="leader-rank">' + (i + 1) + '</span><b>' + esc(s.name) + '</b>' +
       '<span class="mut">' + esc(s.center || s.gov || '') + '</span>' +
-      '<b style="margin-inline-start:auto">📖 ' + studentJuz(s) + ' جزء</b></div>').join('')
-      : '<p class="mut">لا توجد بيانات حفظ بعد — عبّئي «أجزاء الحفظ» في بطاقة الطالبة لتظهر هنا أوائل الحافظات.</p>';
+      '<b style="margin-inline-start:auto">✅ حضور ' + studentAttendance(s) + '%</b></div>').join('')
+      : '<p class="mut">لا توجد بيانات حضور بعد — عبّئي «نسبة الحضور» في بطاقة الطالبة لتظهر هنا أوائل الطالبات.</p>';
     if (!cur) {
-      $('portalDash').innerHTML = '<div class="card" style="margin-bottom:14px"><h3>🎓 لا توجد طالبات بعد</h3><p class="mut">أضيفي أول طالبة من قسم الطالبات، وعبّئي تقدم حفظها وحضورها، وستظهر لوحتها الشخصية هنا.</p></div>';
+      $('portalDash').innerHTML = '<div class="card" style="margin-bottom:14px"><h3>🎓 لا توجد طالبات بعد</h3><p class="mut">أضيفي أول طالبة من قسم الطالبات، وعبّئي مستوى دورتها وحضورها، وستظهر لوحتها الشخصية هنا.</p></div>';
       return;
     }
-    const juz = studentJuz(cur), pct = Math.round(juz / 30 * 100), att = studentAttendance(cur);
+    const att = studentAttendance(cur), pct = att == null ? 0 : att;
     const crs = portalStudentCourses(cur), certs = portalCerts(cur), san = portalSanad(cur);
     const courseHtml = crs.list.length ? crs.list.map(c =>
       '<div class="portal-item"><span>📚 <b>' + esc(c.title) + '</b>' +
@@ -3203,7 +3202,7 @@ function renderPortal() {
       '<span class="mut">' + esc(c.serial || '') + (c.date ? ' • ' + esc(fmtSanadDate(c.date)) : '') + '</span></div>').join('')
       : '<p class="mut">لا توجد شهادات صادرة بعد.</p>';
     const sanHtml = san.length ? san.map(x =>
-      '<div class="portal-item"><span>📜 <b>' + esc(x.riwaya) + '</b> — ' + esc(x.ijazaType || '') + '</span>' +
+      '<div class="portal-item"><span>📜 <b>' + esc(x.riwaya) + '</b> — ' + esc(sanadTypeLabel(x.ijazaType)) + '</span>' +
       '<span class="mut">' + (x.sheikh ? 'عن ' + esc(x.sheikh) : '') + (x.date ? ' • ' + esc(fmtSanadDate(x.date)) : '') + '</span></div>').join('')
       : '<p class="mut">لا توجد إجازات مسجلة بعد.</p>';
     $('portalDash').innerHTML =
@@ -3211,15 +3210,15 @@ function renderPortal() {
       '<div class="mut">🎓 بوابة الطالبة — إدارة قسم القراءات، وزارة الأوقاف والشؤون الدينية' +
       (cur.center ? ' • 🕌 ' + esc(cur.center) : '') + (cur.gov ? ' • محافظة ' + esc(cur.gov) : '') + '</div></div>' +
       '<div class="portal-grid">' +
-        '<div class="card" style="text-align:center"><h3>📖 تقدم الحفظ</h3>' +
-          '<div class="portal-ring" style="--p:' + pct + '"><div class="ring-in"><span class="ring-num">' + juz + '/٣٠</span><span class="mut">جزء • ' + pct + '%</span></div></div>' +
+        '<div class="card" style="text-align:center"><h3>✅ نسبة الحضور</h3>' +
+          '<div class="portal-ring" style="--p:' + pct + '"><div class="ring-in"><span class="ring-num">' + (att == null ? '—' : pct + '%') + '</span><span class="mut">حضور الدورات</span></div></div>' +
           '<div class="portal-bar"><i style="width:' + pct + '%"></i></div>' +
-          '<p class="mut">' + (juz >= 30 ? '🎉 ختمت القرآن الكريم كاملاً، ما شاء الله!' : 'بقي ' + (30 - juz) + ' جزء لإتمام الختمة بإذن الله') + '</p></div>' +
-        '<div class="card"><h3>📗 موضعها الحالي</h3>' +
-          '<div class="portal-item"><span>السورة الحالية</span><b>' + esc(cur.currentSurah || '—') + '</b></div>' +
-          '<div class="portal-item"><span>المستوى / الجزء</span><b>' + esc(cur.level || '—') + '</b></div>' +
-          '<div class="portal-item"><span>✅ نسبة الحضور</span><b>' + (att == null ? '—' : att + '%') + '</b></div>' +
-          (att == null ? '' : '<div class="portal-bar"><i style="width:' + att + '%"></i></div>') +
+          '<p class="mut">' + (att == null ? 'لم تُعبَّأ نسبة الحضور بعد في بطاقتها' : (att >= 90 ? '🌟 التزام ممتاز بالحضور، ما شاء الله!' : 'واصلي الالتزام بالحضور للوصول إلى التميز بإذن الله')) + '</p></div>' +
+        '<div class="card"><h3>🎓 ملفها في القسم</h3>' +
+          '<div class="portal-item"><span>مستوى الدورة</span><b>' + esc(cur.level || '—') + '</b></div>' +
+          '<div class="portal-item"><span>📚 الدورات المرتبطة</span><b>' + crs.list.length + '</b></div>' +
+          '<div class="portal-item"><span>🏆 الشهادات الصادرة</span><b>' + certs.length + '</b></div>' +
+          '<div class="portal-item"><span>📜 الإجازات بالسند</span><b>' + san.length + '</b></div>' +
           (cur.progressNotes ? '<p class="mut" style="line-height:2">📈 ' + esc(cur.progressNotes) + '</p>' : '') +
           (canEdit('students') ? '<button class="btn btn-gold btn-sm" onclick="openStudent(\'' + escJs(cur.id) + '\')">✏️ تحديث التقدم</button> ' : '') +
           '<button class="btn btn-ghost btn-sm" onclick="showView(\'assistant\')">🤖 اسألي المساعد الذكي</button></div>' +
@@ -3342,7 +3341,8 @@ function closeMapCenter() { const m = $('mapCenterModal'); if (m) m.classList.ad
 
 /* ---------- 📜 السند والإجازات: إجازات القراءات بالسند المتصل ---------- */
 const SANAD_RIWAYAT = ['حفص عن عاصم', 'شعبة عن عاصم', 'ورش عن نافع', 'قالون عن نافع', 'الدوري عن أبي عمرو', 'السوسي عن أبي عمرو', 'البزي عن ابن كثير', 'قنبل عن ابن كثير', 'هشام عن ابن عامر', 'ابن ذكوان عن ابن عامر', 'خلف عن حمزة', 'خلاد عن حمزة', 'أبو الحارث عن الكسائي', 'الدوري عن الكسائي', 'القراءات العشر', 'أخرى'];
-const SANAD_TYPES = ['إجازة بالحفظ', 'إجازة بالتلاوة', 'إجازة بالقراءات', 'إجازة بالسند المتصل'];
+const SANAD_TYPES = ['إجازة بالتلاوة', 'إجازة بالقراءة والإقراء', 'إجازة بالقراءات', 'إجازة بالسند المتصل'];
+function sanadTypeLabel(t) { t = String(t || '').trim(); return t === 'إجازة بالحفظ' ? 'إجازة بالتلاوة' : t; }
 const SANAD_FIELDS = ['name', 'personType', 'riwaya', 'ijazaType', 'sheikh', 'sheikhSanad', 'date', 'gov', 'center', 'notes'];
 function sanadList() { return (state && Array.isArray(state.sanad)) ? state.sanad : []; }
 function saveSanad() { try { LS.set('daquran_sanad', state.sanad); } catch (e) {} markLocalDirty(); if (typeof Cloud !== 'undefined') Cloud.push(); }
@@ -3379,7 +3379,7 @@ function filteredSanad() {
   return sanadList().filter(x => {
     if (fr && x.riwaya !== fr) return false;
     if (fg && x.gov !== fg) return false;
-    if (ft && x.ijazaType !== ft) return false;
+    if (ft && sanadTypeLabel(x.ijazaType) !== ft) return false;
     if (q && ![x.name, x.sheikh, x.riwaya, x.center, x.ijazaType].join(' ').toLowerCase().includes(q)) return false;
     return true;
   });
@@ -3417,7 +3417,7 @@ function renderSanad() {
       '<tr' + (edit ? ' onclick="openSanad(\'' + escJs(x.id) + '\')"' : '') + '>' +
       '<td data-label="المجازة"><b>' + esc(x.name) + '</b>' + (x.personType ? '<div class="mut">' + esc(x.personType) + '</div>' : '') + '</td>' +
       '<td data-label="الرواية">' + esc(x.riwaya) + '</td>' +
-      '<td data-label="نوع الإجازة">' + esc(x.ijazaType) + '</td>' +
+      '<td data-label="نوع الإجازة">' + esc(sanadTypeLabel(x.ijazaType)) + '</td>' +
       '<td data-label="الشيخ المُجيز">' + esc(x.sheikh || '—') + '</td>' +
       '<td data-label="تاريخ الإجازة">' + esc(fmtSanadDate(x.date)) + '</td>' +
       '<td data-label="المحافظة">' + esc(x.gov || '—') + '</td>' +
@@ -3446,13 +3446,14 @@ function openSanad(id) {
   $('sn_id').value = t ? t.id : '';
   SANAD_FIELDS.forEach(f => {
     const el = $('sn_' + f); if (!el) return;
-    el.value = t ? (t[f] || '') : (f === 'gov' ? 'غزة' : (f === 'riwaya' ? SANAD_RIWAYAT[0] : (f === 'ijazaType' ? SANAD_TYPES[3] : (f === 'personType' ? 'مدرّسة' : ''))));
+    el.value = t ? (f === 'ijazaType' ? sanadTypeLabel(t[f]) : (t[f] || '')) : (f === 'gov' ? 'غزة' : (f === 'riwaya' ? SANAD_RIWAYAT[0] : (f === 'ijazaType' ? SANAD_TYPES[3] : (f === 'personType' ? 'مدرّسة' : ''))));
     el.disabled = !canEdit('sanad');
   });
   // قيمة رواية/نوع غير موجودة بالقائمة (بيانات قديمة) تُحفظ كخيار إضافي
   ['riwaya', 'ijazaType'].forEach(f => {
     const el = $('sn_' + f);
-    if (t && t[f] && el && el.value !== t[f]) { const o = document.createElement('option'); o.textContent = t[f]; el.appendChild(o); el.value = t[f]; }
+    const val = t && t[f] ? (f === 'ijazaType' ? sanadTypeLabel(t[f]) : t[f]) : '';
+    if (val && el && el.value !== val) { const o = document.createElement('option'); o.textContent = val; el.appendChild(o); el.value = val; }
   });
   $('snDelBtn').classList.toggle('hidden', !t || !canEdit('sanad'));
   $('snSaveBtn').style.display = canEdit('sanad') ? '' : 'none';
@@ -3515,7 +3516,7 @@ function openSanadChain(id) {
   let html = '<div class="sanad-chain">';
   built.chain.forEach((x, i) => {
     if (i > 0) html += arrow('روايةً عن');
-    html += node(x.name, [x.riwaya, x.ijazaType, x.date ? fmtSanadDate(x.date) : ''].filter(Boolean).join(' • '));
+    html += node(x.name, [x.riwaya, sanadTypeLabel(x.ijazaType), x.date ? fmtSanadDate(x.date) : ''].filter(Boolean).join(' • '));
   });
   if (built.terminalSheikh) html += arrow('روايةً عن') + node(built.terminalSheikh, 'الشيخ/الشيخة المُجيز/ة');
   html += '</div>';
@@ -3682,7 +3683,7 @@ function certPickSanad() {
   if (!rec) return;
   $('certName').value = rec.name || '';
   $('certType').value = 'إجازة بالسند';
-  $('certDetail').value = [rec.riwaya, rec.ijazaType].filter(Boolean).join(' — ');
+  $('certDetail').value = [rec.riwaya, sanadTypeLabel(rec.ijazaType)].filter(Boolean).join(' — ');
   $('certIssuer').value = rec.sheikh || 'إدارة قسم القراءات — منى الزهار';
   if (rec.date) $('certDate').value = rec.date;
 }
@@ -3772,7 +3773,7 @@ function sanadCertHtml(rec, certEntry) {
     '<h2>📜 شهادة إجازة بالسند</h2>' +
     '<p>تشهد إدارة قسم القراءات بأن</p>' +
     '<div class="c-name">' + esc(rec.name) + '</div>' +
-    '<p class="c-details">قد أُجيزت بـ<b>' + esc(rec.ijazaType || 'إجازة بالسند المتصل') + '</b> برواية <b>' + esc(rec.riwaya) + '</b>' +
+    '<p class="c-details">قد أُجيزت بـ<b>' + esc(sanadTypeLabel(rec.ijazaType) || 'إجازة بالسند المتصل') + '</b> برواية <b>' + esc(rec.riwaya) + '</b>' +
     (rec.sheikh ? ' عن الشيخ/الشيخة <b>' + esc(rec.sheikh) + '</b>' : '') +
     (rec.center ? '، وذلك في ' + esc(rec.center) : '') + (rec.gov ? ' — محافظة ' + esc(rec.gov) : '') +
     '، سائلين الله لها دوام التوفيق والسداد وأن ينفع بها.</p>' +
@@ -3782,7 +3783,7 @@ function sanadCertHtml(rec, certEntry) {
 }
 function issueSanadCertificate(rec) {
   return issueCertificate({ name: rec.name, type: 'إجازة بالسند',
-    detail: [rec.riwaya, rec.ijazaType].filter(Boolean).join(' — '),
+    detail: [rec.riwaya, sanadTypeLabel(rec.ijazaType)].filter(Boolean).join(' — '),
     issuer: rec.sheikh || 'إدارة قسم القراءات — منى الزهار',
     date: rec.date || todayStr(), sourceRef: 'sanad:' + rec.id },
     canEdit('certs') || canEdit('sanad'));
@@ -4389,7 +4390,7 @@ function download(name, content, type) {
   a.download = name; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
-const EXPORT_HEADERS = [['num', 'م'], ['name', 'الاسم رباعي'], ['idNo', 'رقم الهوية'], ['phone', 'الجوال'], ['center', 'اسم المركز'], ['centerAddr', 'عنوان المركز'], ['students', 'عدد الطالبات'], ['supervisor', 'مشرفة المركز'], ['contract', 'نوع العقد'], ['schedule', 'موعد التحفيظ'], ['mode', 'وجاهي / الكتروني'], ['dept', 'القسم'], ['gov', 'المحافظة'], ['region', 'المنطقة'], ['notes', 'ملاحظات']];
+const EXPORT_HEADERS = [['num', 'م'], ['name', 'الاسم رباعي'], ['idNo', 'رقم الهوية'], ['phone', 'الجوال'], ['center', 'اسم المركز'], ['centerAddr', 'عنوان المركز'], ['students', 'عدد الطالبات'], ['supervisor', 'مشرفة المركز'], ['contract', 'نوع العقد'], ['schedule', 'الموعد'], ['mode', 'وجاهي / الكتروني'], ['dept', 'القسم'], ['gov', 'المحافظة'], ['region', 'المنطقة'], ['notes', 'ملاحظات']];
 function exportExcel(all) {
   if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة الإكسل غير متاحة (تحقق من الإنترنت)');
   const list = all ? records : filteredRecords();
@@ -4403,8 +4404,8 @@ function exportExcel(all) {
     const ts = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'القسم', 'التخصص', 'ملاحظات']]
       .concat(teachers.map(t => [t.name, t.idNo, t.phone, t.center, t.gov, t.dept, t.specialty, t.notes]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ts), 'المدرسات');
-    const ss = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'الدورة', 'المستوى', 'أجزاء الحفظ', 'السورة الحالية', 'نسبة الحضور', 'ملاحظات التقدم', 'ملاحظات']]
-      .concat(students.map(s => [s.name, s.idNo, s.phone, s.center, s.gov, courseTitle(s.courseId), s.level, studentJuz(s), s.currentSurah || '', s.attendancePct == null ? '' : s.attendancePct, s.progressNotes || '', s.notes]));
+    const ss = [['الاسم', 'الهوية', 'الجوال', 'المركز', 'المحافظة', 'الدورة', 'مستوى الدورة', 'نسبة الحضور', 'ملاحظات المتابعة', 'ملاحظات']]
+      .concat(students.map(s => [s.name, s.idNo, s.phone, s.center, s.gov, courseTitle(s.courseId), s.level, s.attendancePct == null ? '' : s.attendancePct, s.progressNotes || '', s.notes]));
     XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(ss), 'الطالبات');
   }
   XLSX.writeFile(wb, 'سجلات-دار-القرآن-' + todayStr() + '.xlsx');
@@ -4419,7 +4420,7 @@ function printReport() {
   const totalStudents = list.reduce((a, r) => a + num(r.students), 0);
   const logoHtml = (typeof genLogoHtml === 'function') ? genLogoHtml(60) : '';
   $('printArea').innerHTML =
-    '<div class="p-head">' + logoHtml + '<p>دولة فلسطين — وزارة الأوقاف والشؤون الدينية</p><h2>إدارة قسم القراءات</h2><p>قسم القراءات — كشف العاملات بمراكز التحفيظ</p><p>التاريخ: ' + todayStr() + ' • عدد السجلات: ' + list.length + ' • إجمالي الطالبات: ' + totalStudents + '</p></div>' +
+    '<div class="p-head">' + logoHtml + '<p>دولة فلسطين — وزارة الأوقاف والشؤون الدينية</p><h2>إدارة قسم القراءات</h2><p>قسم القراءات — كشف العاملات بمراكز دورات القراءات</p><p>التاريخ: ' + todayStr() + ' • عدد السجلات: ' + list.length + ' • إجمالي الطالبات: ' + totalStudents + '</p></div>' +
     '<table><thead><tr><th>م</th><th>الاسم</th><th>الهوية</th><th>الجوال</th><th>المركز</th><th>الطالبات</th><th>المشرفة</th><th>العقد</th><th>الموعد</th><th>النمط</th><th>المحافظة</th></tr></thead><tbody>' +
     list.map((r, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(r.name) + '</td><td>' + esc(r.idNo) + '</td><td>' + esc(r.phone) + '</td><td>' + esc(r.center) + '</td><td>' + esc(r.students) + '</td><td>' + esc(r.supervisor) + '</td><td>' + esc(r.contract) + '</td><td>' + esc(r.schedule) + '</td><td>' + esc(r.mode) + '</td><td>' + esc(r.gov) + '</td></tr>').join('') +
     '</tbody></table><div class="p-foot"><span>إجمالي الطالبات: <b>' + totalStudents + '</b></span><span>رئيس قسم القراءات: منى الزهار</span><span>التوقيع: ....................</span></div>';
@@ -4574,7 +4575,7 @@ function parseSanadAiJson(s) {
     return {
       name: sanadCleanName(o.name), sheikh: sanadCleanName(o.sheikh),
       riwaya: SANAD_RIWAYAT.indexOf(riwaya) >= 0 ? riwaya : '',
-      ijazaType: SANAD_TYPES.indexOf(ijazaType) >= 0 ? ijazaType : '',
+      ijazaType: SANAD_TYPES.indexOf(sanadTypeLabel(ijazaType)) >= 0 ? sanadTypeLabel(ijazaType) : '',
       date: /^\d{4}-\d{2}-\d{2}$/.test(date) ? date : '',
       gov: SANAD_GOVS.indexOf(gov) >= 0 ? gov : '',
       chain: String(o.chain || '').trim()
@@ -4732,7 +4733,7 @@ const SANAD_EXPORT_HEADERS = [['name', 'المجازة'], ['personType', 'الص
 function exportSanadExcel() {
   if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة الإكسل غير متاحة (تحقق من الإنترنت)');
   const list = sanadList();
-  const aoa = [SANAD_EXPORT_HEADERS.map(h => h[1])].concat(list.map(r => SANAD_EXPORT_HEADERS.map(h => r[h[0]] || '')));
+  const aoa = [SANAD_EXPORT_HEADERS.map(h => h[1])].concat(list.map(r => SANAD_EXPORT_HEADERS.map(h => h[0] === 'ijazaType' ? sanadTypeLabel(r[h[0]]) : (r[h[0]] || ''))));
   const wb = XLSX.utils.book_new();
   XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), 'الأسانيد');
   XLSX.writeFile(wb, 'الأسانيد-' + todayStr() + '.xlsx');
@@ -4805,7 +4806,7 @@ function parseSanadSheet(ws) {
       name: name,
       personType: SANAD_PERSON_TYPES.indexOf(personType) >= 0 ? personType : 'مدرّسة',
       riwaya: String(get('riwaya') || '').trim() || SANAD_RIWAYAT[0],
-      ijazaType: SANAD_TYPES.indexOf(ijazaType) >= 0 ? ijazaType : 'إجازة بالسند المتصل',
+      ijazaType: SANAD_TYPES.indexOf(sanadTypeLabel(ijazaType)) >= 0 ? sanadTypeLabel(ijazaType) : 'إجازة بالسند المتصل',
       sheikh: sanadCleanName(get('sheikh')),
       date: normalizeSanadDate(get('date')),
       gov: SANAD_GOVS.indexOf(gov) >= 0 ? gov : '',
