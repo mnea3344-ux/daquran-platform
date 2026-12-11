@@ -5,8 +5,10 @@
 
 ## الروابط المباشرة
 
-- **النظام الرئيسي:** https://mnea3344-ux.github.io/daquran-platform/
-- **صفحة تسجيل الطالبات (للمشرفات):** https://mnea3344-ux.github.io/daquran-platform/register.html
+- **النظام الرئيسي:** https://qiraat-awkaf.top
+- **رابط تسجيل الطالبات القصير:** https://qiraat-awkaf.top/join
+- **صفحة الدورات العامة:** https://qiraat-awkaf.top/courses
+- **التحقق من الشهادات (QR):** https://qiraat-awkaf.top/verify.html
 
 ## الملفات
 

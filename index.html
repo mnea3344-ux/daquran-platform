@@ -4171,7 +4171,7 @@ function certVerifyPayload(entry) {
   return { serial: entry.serial || '', name: entry.name || '', type: entry.type || '', detail: entry.detail || '', date: entry.date || '', issuer: entry.issuer || '' };
 }
 function certVerifyUrl(entry) {
-  return 'https://qiraat-awkaf.mnea2026.workers.dev/verify.html#' + certB64UrlEncode(certVerifyPayload(entry));
+  return 'https://qiraat-awkaf.top/verify.html#' + certB64UrlEncode(certVerifyPayload(entry));
 }
 /* سجل التحقق الخادمي: كل شهادة تُسجَّل برقمها التسلسلي في certVerify حتى تتحقق
    صفحة QR من السجل نفسه لا من بيانات الرابط فقط. فشل التسجيل لا يعطّل الإصدار. */
