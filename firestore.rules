@@ -136,12 +136,10 @@ service cloud.firestore {
       allow get: if true;
       allow list: if false;
       allow create, update: if canWrite()
-        && request.resource.data.keys().hasOnly(['courses', 'updatedAt'])
-        && request.resource.data.keys().hasAll(['courses', 'updatedAt'])
-        && request.resource.data.courses is list
-        && request.resource.data.courses.size() <= 500
-        && request.resource.data.updatedAt is number
-        && request.resource.data.updatedAt > 0;
+        && request.resource.data.keys().hasOnly(['courses', 'updatedAt', 'supervisors'])
+        && (!('courses' in request.resource.data) || (request.resource.data.courses is list && request.resource.data.courses.size() <= 500))
+        && (!('updatedAt' in request.resource.data) || (request.resource.data.updatedAt is number && request.resource.data.updatedAt > 0))
+        && (!('supervisors' in request.resource.data) || (request.resource.data.supervisors is list && request.resource.data.supervisors.size() <= 500));
       allow delete: if isAdmin();
     }
 
