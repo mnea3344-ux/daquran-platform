@@ -2859,7 +2859,7 @@ function refreshWebauthnUI() {
   const hint = $('webauthnHint');
   if (hint) {
     if (!webauthnSupported()) hint.textContent = 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة.';
-    else hint.textContent = enrolled ? '✔️ ' + bioLabel() + ' مفعّلة لحسابك على هذا الجهاز.' : (isAppleDevice() ? 'على الآيفون تعمل ببصمة الوجه Face ID على نفس الجهاز، دون الحاجة لتسجيل حساب آيكلاود.' : '');
+    else hint.textContent = enrolled ? '✔️ ' + bioLabel() + ' مفعّلة لحسابك على هذا الجهاز.' : (isAppleDevice() ? 'على الآيفون تعمل ببصمة الوجه Face ID (قد يطلب الآيفون تفعيل كلمات سر آيكلاود).' : '');
   }
   const btn = $('webauthnBtn');
   if (btn) {
