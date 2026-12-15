@@ -165,8 +165,8 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
       <input id="r_studentName" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي" maxlength="120">
     </div>
     <div class="field">
-      <label for="r_idNo">رقم الهوية</label>
-      <input id="r_idNo" type="text" inputmode="numeric" placeholder="اختياري — يلزم للاستعلام عن حالة الطلب" maxlength="20">
+      <label for="r_idNo">رقم الهوية <span class="req">*</span></label>
+      <input id="r_idNo" type="text" inputmode="numeric" maxlength="20">
     </div>
     <div class="field">
       <label for="r_phone">رقم الجوال <span class="req">*</span></label>
@@ -209,8 +209,8 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
       <input id="tc_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي" maxlength="120">
     </div>
     <div class="field">
-      <label for="tc_idNo">رقم الهوية</label>
-      <input id="tc_idNo" type="text" inputmode="numeric" placeholder="اختياري" maxlength="20">
+      <label for="tc_idNo">رقم الهوية <span class="req">*</span></label>
+      <input id="tc_idNo" type="text" inputmode="numeric" maxlength="20">
     </div>
     <div class="field">
       <label for="tc_phone">رقم الجوال <span class="req">*</span></label>
@@ -294,8 +294,8 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
       <input id="sp_name" type="text" autocomplete="name" placeholder="مثال: فاطمة محمد أحمد علي" maxlength="120">
     </div>
     <div class="field">
-      <label for="sp_idNo">رقم الهوية</label>
-      <input id="sp_idNo" type="text" inputmode="numeric" placeholder="اختياري" maxlength="20">
+      <label for="sp_idNo">رقم الهوية <span class="req">*</span></label>
+      <input id="sp_idNo" type="text" inputmode="numeric" maxlength="20">
     </div>
     <div class="field">
       <label for="sp_phone">رقم الجوال <span class="req">*</span></label>
@@ -589,6 +589,17 @@ let db = null;
 })();
 
 /* ---------- الإرسال ---------- */
+function normDigits(v) {
+  return String(v || '').replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/[^0-9]/g, '');
+}
+function checkIdNo(id) {
+  const el = $(id);
+  const digits = normDigits(el.value);
+  if (digits) el.value = digits;
+  if (!digits) { markInvalid(el, 'رقم الهوية مطلوب'); return el; }
+  if (!/^\d{9}$/.test(digits)) { markInvalid(el, 'رقم الهوية يجب أن يكون 9 أرقام بالضبط'); return el; }
+  return null;
+}
 function validate() {
   let first = null;
   const need = [
@@ -611,6 +622,8 @@ function validate() {
     markInvalid($('r_phone'), 'رقم الجوال يبدو غير مكتمل');
     if (!first) first = $('r_phone');
   }
+  const badId = checkIdNo('r_idNo');
+  if (badId && !first) first = badId;
   if (first) first.focus();
   return !first;
 }
@@ -665,7 +678,7 @@ $('regForm').addEventListener('submit', async ev => {
 });
 
 /* ---------- إرسال تسجيل مدرّسة / مشرفة ---------- */
-function validatePerson(need, phoneId, nameId) {
+function validatePerson(need, phoneId, nameId, idNoId) {
   let first = null;
   if (nameId && $(nameId).value.trim().length <= 2) {
     markInvalid($(nameId), 'اكتبي الاسم كاملاً');
@@ -680,6 +693,7 @@ function validatePerson(need, phoneId, nameId) {
     markInvalid($(phoneId), 'رقم الجوال يبدو غير مكتمل');
     if (!first) first = $(phoneId);
   }
+  if (idNoId) { const badId = checkIdNo(idNoId); if (badId && !first) first = badId; }
   if (first) first.focus();
   return !first;
 }
@@ -687,7 +701,7 @@ async function submitPerson(ev, cfg) {
   ev.preventDefault();
   showError('', cfg.errorId);
   if (!db) { showError('⛔ التسجيل غير مفعّل بعد. أخبري إدارة قسم القراءات.', cfg.errorId); return; }
-  if (!validatePerson(cfg.need, cfg.phoneId, cfg.nameId)) return;
+  if (!validatePerson(cfg.need, cfg.phoneId, cfg.nameId, cfg.idNoId)) return;
   const name = $(cfg.nameId).value.trim();
   const btn = $(cfg.btnId);
   if (btn.disabled) return;
