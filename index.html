@@ -2541,7 +2541,8 @@ async function checkSecurityAlerts(announce) {
       const lastSeen = Number(localStorage.getItem('daquran_alert_last_at') || 0) || 0;
       const fresh = _secAlerts.filter(a => Number(a.at) > lastSeen && !a.read);
       if (fresh.length) {
-        toast('error', '🚨 تنبيه أمني', 'وصل ' + fresh.length + ' تنبيه محاولات دخول فاشلة — راجعي قسم «الموظفات» ← «تنبيهات أمنية».');
+        const _f0 = fresh[0];
+        toast('error', '🚨 تنبيه أمني — محاولات دخول فاشلة', 'وصل ' + fresh.length + ' تنبيه. آخرها: حساب «' + (_f0.identifier || '') + '» بتاريخ ' + new Date(Number(_f0.at) || Date.now()).toLocaleString('ar-EG') + ' — راجعي قسم «الموظفات» ← «تنبيهات أمنية».');
       }
       try { localStorage.setItem('daquran_alert_last_at', String(Math.max.apply(null, _secAlerts.map(a => Number(a.at) || 0)))); } catch (e) {}
     }
@@ -2824,6 +2825,20 @@ function lockNow() {
   // قفل فوري يدوي فقط — التحديث/إعادة الفتح يبقيان بلا قفل كما طلب المستخدم
   showLockScreen(s.username || s.email, s.uid || s.username);
 }
+
+/* 🔒 قفل تلقائي بعد 30 دقيقة خمول داخل الصفحة فقط — التحديث يبقى فورياً */
+let _lastActivityAt = Date.now();
+['pointerdown','keydown','touchstart','scroll'].forEach(ev => document.addEventListener(ev, () => { _lastActivityAt = Date.now(); }, { passive: true }));
+setInterval(() => {
+  try {
+    const s = session(); if (!s) return;
+    const app = $('appView'); if (!app || app.classList.contains('hidden')) return;
+    if (Date.now() - _lastActivityAt < 30 * 60 * 1000) return;
+    _lastActivityAt = Date.now();
+    if (fpEnrolledForSession() && webauthnSupported()) showLockScreen(s.username || s.email, s.uid || s.username);
+    else { toast('warning', '🔒 قفل تلقائي', 'تم القفل بعد 30 دقيقة بدون استخدام — سجّلي الدخول من جديد'); exitToLogin(); }
+  } catch (e) {}
+}, 60000);
 function lockUsePassword() {
   heartbeatLogin(true);
   try { sessionStorage.removeItem('daquran_login_logged'); sessionStorage.removeItem('daquran_login_entry_id'); } catch (e) {}
