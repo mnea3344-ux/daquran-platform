@@ -1239,10 +1239,11 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="toolbar">
       <div class="sel"><select id="studentFCenter" onchange="renderStudents()"><option value="">كل المراكز</option></select></div>
       <div class="sel"><select id="studentFCourse" onchange="renderStudents()"><option value="">كل الدورات</option></select></div>
+      <div class="sel"><select id="studentFSupervisor" onchange="renderStudents()"><option value="">كل المشرفات</option></select></div>
     </div>
     <div class="mut" id="studentsCount" style="margin-bottom:10px"></div>
     <div class="tablebox"><table style="min-width:720px">
-      <thead><tr><th>الاسم</th><th>الهوية</th><th>الجوال</th><th>المركز</th><th>المحافظة</th><th>الدورة المسجلة</th><th>مستوى الدورة</th><th>ملاحظات</th></tr></thead>
+      <thead><tr><th>الاسم</th><th>الهوية</th><th>الجوال</th><th>المركز</th><th>المحافظة</th><th>المشرفة</th><th>الدورة المسجلة</th><th>مستوى الدورة</th><th>ملاحظات</th></tr></thead>
       <tbody id="studentBody"></tbody>
     </table></div>
   </section>
@@ -1645,6 +1646,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="field"><label>رقم الهوية</label><input id="s_idNo" inputmode="numeric"></div>
       <div class="field"><label>رقم الجوال</label><input id="s_phone" inputmode="tel"></div>
       <div class="field"><label>المركز</label><input id="s_center" list="dlCenters"></div>
+      <div class="field"><label>المشرفة</label><input id="s_supervisor" list="dlSups" placeholder="اسم المشرفة"></div>
       <div class="field"><label>المحافظة</label><select id="s_gov"><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="field"><label>الدورة المسجلة</label><select id="s_courseId"><option value="">— بدون دورة —</option></select></div>
       <div class="field"><label>مستوى الدورة</label><select id="s_level"><option value="">— اختاري المستوى —</option><option>مبتدئ</option><option>متوسط</option><option>متقدم</option></select></div>
@@ -3320,6 +3322,9 @@ function openGov(g) {
 function buildCourseFilters() {
   fillSelect('courseFGov', uniqVals('gov'), true);
   fillSelect('studentFCenter', uniqVals('center'), true);
+  const _fs = $('studentFSupervisor');
+  if (_fs) { const _curS = _fs.value; const _sups = Array.from(new Set(students.map(x => String(x.supervisor || '').trim()).filter(Boolean))).sort((a,b)=>a.localeCompare(b,'ar'));
+    _fs.innerHTML = '<option value="">كل المشرفات</option>' + _sups.map(x => '<option' + (x === _curS ? ' selected' : '') + '>' + esc(x) + '</option>').join(''); }
   const cs = $('studentFCourse'); const cur = cs.value;
   cs.innerHTML = '<option value="">كل الدورات</option>' + courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === cur ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
   $('dlTeachers').innerHTML = teachers.map(t => '<option value="' + esc(t.name) + '">').join('');
@@ -3495,17 +3500,19 @@ function renderStudents() {
   buildCourseFilters();
   const q = ($('studentQ').value || '').trim().toLowerCase();
   const fc = $('studentFCenter').value, fco = $('studentFCourse').value;
+  const fsup = $('studentFSupervisor') ? $('studentFSupervisor').value : '';
   const list = students.filter(s => {
     if (fc && s.center !== fc) return false;
     if (fco && s.courseId !== fco) return false;
-    if (q && !(s.name + ' ' + s.idNo + ' ' + s.phone + ' ' + s.center).toLowerCase().includes(q)) return false;
+    if (fsup && String(s.supervisor || '').trim() !== fsup) return false;
+    if (q && !(s.name + ' ' + s.idNo + ' ' + s.phone + ' ' + s.center + ' ' + (s.supervisor || '')).toLowerCase().includes(q)) return false;
     return true;
   });
   $('studentsCount').textContent = 'عدد الطالبات: ' + list.length;
   $('studentBody').innerHTML = list.map(s => '<tr onclick="openStudent(\'' + escJs(s.id) + '\')"><td data-label="الاسم"><b>' + esc(s.name) + '</b></td><td data-label="الهوية">' + esc(s.idNo) + '</td><td data-label="الجوال">' + phoneCell(s.phone) + '</td><td data-label="المركز">' + esc(s.center) + '</td><td data-label="المحافظة">' + esc(s.gov) + '</td><td data-label="الدورة المسجلة">' + esc(courseTitle(s.courseId) || '—') + '</td><td data-label="مستوى الدورة">' + esc(s.level || '—') + (studentAttendance(s) != null ? ' <span class="pill waj">✅ حضور ' + studentAttendance(s) + '%</span>' : '') + '</td><td data-label="ملاحظات" class="mut">' + esc(s.notes) + '</td></tr>').join('') ||
-    '<tr><td colspan="8" style="text-align:center" class="mut">لا توجد طالبات بعد</td></tr>';
+    '<tr><td colspan="9" style="text-align:center" class="mut">لا توجد طالبات بعد</td></tr>';
 }
-const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'courseId', 'level', 'attendancePct', 'progressNotes', 'notes'];
+const STUDENT_FIELDS = ['name', 'idNo', 'phone', 'center', 'gov', 'supervisor', 'courseId', 'level', 'attendancePct', 'progressNotes', 'notes'];
 function fillCourseSelect(sel, val) {
   sel.innerHTML = '<option value="">— بدون دورة —</option>' + courses.map(c => '<option value="' + esc(c.id) + '"' + (c.id === val ? ' selected' : '') + '>' + esc(c.title) + '</option>').join('');
 }
@@ -7788,7 +7795,7 @@ async function acceptOneRegistration(r, render) {
       if (r.supervisor) noteParts.push('المشرفة: ' + r.supervisor);
       const student = {
         id: uid(), name: cand.name, idNo: cand.idNo, phone: cand.phone,
-        center: r.center || '', gov: r.gov || 'غزة', courseId: '', level: '',
+        center: r.center || '', gov: r.gov || 'غزة', supervisor: r.supervisor || '', courseId: '', level: '',
         notes: noteParts.join(' — ')
       };
       students.unshift(student);

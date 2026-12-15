@@ -189,7 +189,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="r_supervisor">اسم المشرفة <span class="req">*</span></label>
-      <select id="r_supervisor"><option value="">— اختاري المشرفة —</option></select><input id="r_supervisor_manual" type="text" placeholder="اكتبي اسم المشرفة" maxlength="120" style="display:none; margin-top:8px">
+      <input id="r_supervisor" type="text" placeholder="اسم المشرفة" maxlength="120">
     </div>
     <div class="field">
       <label for="r_notes">ملاحظات</label>
@@ -279,7 +279,7 @@ details.faq p{margin:8px 0 2px; font-size:13.5px; color:var(--muted); line-heigh
     </div>
     <div class="field">
       <label for="tc_supervisor">اسم المشرفة <span class="req">*</span></label>
-      <select id="tc_supervisor"><option value="">— اختاري المشرفة —</option></select><input id="tc_supervisor_manual" type="text" placeholder="اكتبي اسم المشرفة" maxlength="120" style="display:none; margin-top:8px">
+      <input id="tc_supervisor" type="text" placeholder="اسم المشرفة" maxlength="120">
     </div>
     <button type="submit" class="btn btn-primary" id="teacherSubmit">📨 إرسال التسجيل</button>
   </form>
@@ -581,7 +581,6 @@ let db = null;
     firebase.initializeApp(FIREBASE_CONFIG);
     db = firebase.firestore();
     $('regTabs').classList.remove('hidden');
-    loadSupervisors();
     $('regForm').classList.remove('hidden');
   } catch (e) {
     console.warn('Firebase init failed:', e);
@@ -639,7 +638,7 @@ $('regForm').addEventListener('submit', async ev => {
       phone: $('r_phone').value.trim(),
       gov: $('r_gov').value,
       center: $('r_center').value.trim(),
-      supervisor: supervisorValue('r_supervisor'),
+      supervisor: $('r_supervisor').value.trim(),
       notes: $('r_notes').value.trim(),
       status: 'جديد'
     }, refCode);
@@ -735,7 +734,7 @@ $('teacherForm').addEventListener('submit', ev => submitPerson(ev, {
     phone: $('tc_phone').value.trim(),
     gov: $('tc_region').value,
     center: $('tc_coursePlace').value.trim(),
-    supervisor: supervisorValue('tc_supervisor'),
+    supervisor: $('tc_supervisor').value.trim(),
     notes: '',
     status: 'جديد',
     refCode: refCode,
