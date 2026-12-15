@@ -1327,7 +1327,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="sel"><select id="sanadFRiwaya" onchange="renderSanad()"><option value="">كل الروايات</option></select></div>
       <div class="sel"><select id="sanadFGov" onchange="renderSanad()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
-      <div class="sel"><select id="sanadFStatus" onchange="renderSanad()"><option value="">الكل: مجازات وقيد الإقراء</option><option value="مجازة">✅ المجازات — امتحنوا وخلصوا</option><option value="قيد الإقراء">📖 قيد الإقراء — لسه بيدرسوا</option></select></div>
+      <div class="sel"><select id="sanadFStatus" onchange="renderSanad()"><option value="">الكل: مجازات وقيد الإقراء</option><option value="مجازة">✅ المجازات</option><option value="قيد الإقراء">📖 قيد الإقراء</option></select></div>
       <div class="sel"><select id="sanadFComplete" onchange="renderSanad()"><option value="">كل الإجازات</option><option value="incomplete">⚠ ناقصة البيانات فقط</option><option value="complete">✅ مكتملة البيانات</option></select></div>
     </div>
     <div class="mut" id="sanadCount" style="margin-bottom:10px"></div>
@@ -3912,8 +3912,8 @@ function renderSanad() {
     const _prog = list.length - _done;
     const _sb = $('sanadStatusBoxes');
     if (_sb) _sb.innerHTML =
-      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="document.getElementById(\'sanadFStatus\').value=\'مجازة\';renderSanad()"><h3 style="margin:0">✅ المجازات — امتحنوا وخلصوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>' +
-      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="document.getElementById(\'sanadFStatus\').value=\'قيد الإقراء\';renderSanad()"><h3 style="margin:0">📖 قيد الإقراء — لسه بيدرسوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>';
+      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="document.getElementById(\'sanadFStatus\').value=\'مجازة\';renderSanad()"><h3 style="margin:0">✅ المجازات</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>' +
+      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="document.getElementById(\'sanadFStatus\').value=\'قيد الإقراء\';renderSanad()"><h3 style="margin:0">📖 قيد الإقراء</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>';
     renderSanadIncompleteCard();
     renderSanadByMujiza();
     const rows = filteredSanad();
