@@ -2859,7 +2859,7 @@ function refreshWebauthnUI() {
   const hint = $('webauthnHint');
   if (hint) {
     if (!webauthnSupported()) hint.textContent = 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة.';
-    else hint.textContent = enrolled ? '✔️ ' + bioLabel() + ' مفعّلة لحسابك على هذا الجهاز.' : (isAppleDevice() ? 'على الآيفون تعمل ببصمة الوجه Face ID.' : '');
+    else hint.textContent = enrolled ? '✔️ ' + bioLabel() + ' مفعّلة لحسابك على هذا الجهاز.' : (isAppleDevice() ? 'على الآيفون تعمل ببصمة الوجه Face ID على نفس الجهاز، دون الحاجة لتسجيل حساب آيكلاود.' : '');
   }
   const btn = $('webauthnBtn');
   if (btn) {
@@ -2882,7 +2882,7 @@ async function enableFingerprint() {
           ? { id: new TextEncoder().encode(s.uid), name: s.email || s.username, displayName: s.username }
           : { id: new TextEncoder().encode(s.username), name: s.username, displayName: s.username },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
         attestation: 'none',
         hints: ['client-device'],
         timeout: 60000
