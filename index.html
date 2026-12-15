@@ -904,7 +904,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
   <section id="view-assistant" class="hidden">
     <div class="card">
       <h3>🤖 المساعد الذكي — اسألي عن بياناتك بضغطة زر</h3>
-      <p class="mut" style="margin-top:-6px">مساعد محلي يعمل فوراً على بياناتك الحالية. أمثلة: «كم عاملة في غزة؟» — «مين مشرفة مركز المحبة؟» — «أكبر المراكز» — «ابحث عن فاطمة».</p>
+      <p class="mut" style="margin-top:-6px">مساعد محلي يعمل فوراً على بياناتك الحالية. أمثلة: «كم عاملة في غزة؟» — «من هي مشرفة مركز المحبة؟» — «أكبر المراكز» — «ابحث عن فاطمة».</p>
       <div class="chips" id="chips"></div>
       <div class="chatlog" id="chatlog"></div>
       <div class="chat-in">
@@ -1028,7 +1028,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <h3>📜 الأسانيد</h3>
     <div class="card" style="margin:12px 0; border:2px dashed var(--primary,#009EF7)">
       <h3>📥 استيراد أسماء الأسانيد من ملف</h3>
-      <p class="mut" style="margin-top:-4px">ارفعي ملف إكسل أو Word (.xlsx / .xls / .csv / .docx / .doc) — حتى عدة ملفات معاً — وستتعرّف المنصة على الأسماء والبيانات تلقائياً (اسم القارئة، المقرئة، الرواية/نوع السند، التواريخ، المحافظة، الدرجة...) وتدخل <b>كل اسم في سجل مستقل لحاله</b>، مع معاينة ومراجعة قبل الحفظ وتنبيه عند التكرار.</p>
+      <p class="mut" style="margin-top:-4px">ارفعي ملف إكسل أو Word (.xlsx / .xls / .csv / .docx / .doc) — حتى عدة ملفات معاً — وستتعرّف المنصة على الأسماء والبيانات تلقائياً (اسم القارئة، المقرئة، الرواية/نوع السند، التواريخ، المحافظة، الدرجة...) وتدخل <b>كل اسم في سجل مستقل على حدة</b>، مع معاينة ومراجعة قبل الحفظ وتنبيه عند التكرار.</p>
       <div class="field"><label>ملفات الأسانيد (إكسل / Word)</label><input type="file" id="impSanadFiles" accept=".xlsx,.xls,.csv,.docx,.doc,.txt" multiple></div>
       <button class="btn btn-gold" onclick="withLoading(this, importSanadFiles)">📥 قراءة الملفات وإدخال الأسماء</button>
     </div>
@@ -6205,7 +6205,7 @@ function importSanadExcel() {
 /* =====================================================================
    المساعد الذكي — محرك محلي فوري + Gemini اختياري
    ===================================================================== */
-const CHIPS = ['كم عاملة في غزة؟', 'كم عاملة في الشمال؟', 'كم متطوعة ومثبتة؟', 'أكبر المراكز', 'مين مشرفة مركز المحبة؟', 'كم إجمالي الطالبات؟', 'كم دورة قائمة؟', 'ابحث عن فاطمة'];
+const CHIPS = ['كم عاملة في غزة؟', 'كم عاملة في الشمال؟', 'كم متطوعة ومثبتة؟', 'أكبر المراكز', 'من هي مشرفة مركز المحبة؟', 'كم إجمالي الطالبات؟', 'كم دورة قائمة؟', 'ابحث عن فاطمة'];
 function addMsg(text, who) {
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = text;
@@ -6275,7 +6275,7 @@ function localAnswer(raw) {
     const hits = records.filter(r => (r.name + ' ' + r.center + ' ' + r.supervisor).includes(frag)).slice(0, 8);
     if (hits.length) return 'وجدت ' + hits.length + ' نتيجة عن «' + frag + '»:\n' + hits.map(r => '• ' + r.name + ' — مركز ' + (r.center || '—') + ' — ' + (r.gov || '') + ' — جوال: ' + (r.phone || '—')).join('\n');
   }
-  return 'أهلاً بك أستاذة منى 🌙 أستطيع الإجابة فوراً عن:\n• كم عاملة في [محافظة]؟\n• التوزيع حسب العقد أو النمط\n• مين مشرفة مركز [اسم المركز]؟\n• أكبر المراكز بعدد الطالبات\n• إجمالي الطالبات والمراكز والدورات\n• ابحث عن [اسم]\nجرّبي أحد الأسئلة الجاهزة بالأعلى.';
+  return 'أهلاً بك أستاذة منى 🌙 أستطيع الإجابة فوراً عن:\n• كم عاملة في [محافظة]؟\n• التوزيع حسب العقد أو النمط\n• من هي مشرفة مركز [اسم المركز]؟\n• أكبر المراكز بعدد الطالبات\n• إجمالي الطالبات والمراكز والدورات\n• ابحث عن [اسم]\nجرّبي أحد الأسئلة الجاهزة بالأعلى.';
 }
 /* ترتيب النماذج المكتشفة: الحسابات الجديدة لا تحصل إلا على نماذج الجيل الثالث (3.x) — النماذج القديمة (2.5/2.0/1.5) تعيد 404 "no longer available to new users"، لذلك نكتشف ما يتيحه المفتاح فعلياً ونرتّبه بدل افتراض أسماء ثابتة */
 const AI_MODEL_EXCLUDES = ['tts', 'image', 'embedding', 'aqa', 'robotics', 'computer-use', 'deep-research'];
@@ -6442,7 +6442,7 @@ async function askAssistant() {
   const prompt = 'أنت مساعد ذكي لإدارة قسم القراءات (وزارة الأوقاف والشؤون الدينية الفلسطينية). أجب بالعربية باختصار ووضوح، واستخدم فقط البيانات التالية؛ إذا لم تكن الإجابة موجودة في البيانات قل ذلك بلطف. يمكنك حساب المجاميع والمقارنات من دليل المراكز.\n\nالبيانات:\n' + buildAiContext() + '\n\nالسؤال: ' + text;
   const res = await geminiAsk(key, prompt);
   if (res.ok) { wait.textContent = res.text; return; }
-  wait.textContent = '⚠️ ما قدرت أوصل للذكاء الاصطناعي: ' + res.reason + ' — وهاي إجابة من البيانات المحلية:\n' + localAnswer(text);
+  wait.textContent = '⚠️ تعذّر الاتصال بالذكاء الاصطناعي: ' + res.reason + ' — وفيما يلي إجابة من البيانات المحلية:\n' + localAnswer(text);
 }
 async function testAiKey() {
   const out = $('aiTestResult');
@@ -7622,7 +7622,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled) { try { await Cloud.init(); } catch (e) {} }
   if (!Cloud.auth || !Cloud.auth.currentUser) {
-    toast('info', 'لازم تسجيل دخول', 'سجّل دخولك بحساب المنصة مرة وحدة وبعدها كل إشي بيصير لحالو');
+    toast('info', 'يلزم تسجيل الدخول', 'سجّل الدخول بحساب المنصة مرة واحدة، وبعدها تتم بقية الخطوات تلقائياً');
     setTimeout(() => exitToLogin(), 1000);
     return;
   }
