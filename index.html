@@ -3888,6 +3888,14 @@ function filteredSanad() {
     return true;
   });
 }
+function sanadShowStatus(status) {
+  // الضغط على بطاقة الحالة: تصفية القائمة والنزول إليها مباشرة
+  ['sanadQ','sanadFRiwaya','sanadFGov','sanadFType','sanadFComplete'].forEach(id => { const el = $(id); if (el) el.value = ''; });
+  const fs = $('sanadFStatus'); if (fs) fs.value = status;
+  renderSanad();
+  const target = $('sanadCount');
+  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
+}
 function renderSanad() {
   try {
     if (!$('sanadBody')) return;
@@ -3912,8 +3920,8 @@ function renderSanad() {
     const _prog = list.length - _done;
     const _sb = $('sanadStatusBoxes');
     if (_sb) _sb.innerHTML =
-      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="document.getElementById(\'sanadFStatus\').value=\'مجازة\';renderSanad()"><h3 style="margin:0">✅ المجازات</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>' +
-      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="document.getElementById(\'sanadFStatus\').value=\'قيد الإقراء\';renderSanad()"><h3 style="margin:0">📖 قيد الإقراء</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>';
+      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="sanadShowStatus(\'مجازة\')"><h3 style="margin:0">✅ المجازات</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>' +
+      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="sanadShowStatus(\'قيد الإقراء\')"><h3 style="margin:0">📖 قيد الإقراء</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>';
     renderSanadIncompleteCard();
     renderSanadByMujiza();
     const rows = filteredSanad();
