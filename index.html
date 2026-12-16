@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<script>if(location.hostname.endsWith('.pages.dev'))location.replace('https://qiraat-awkaf.top'+location.pathname+location.search+location.hash);</script>
+<script>if((location.hostname.endsWith('.pages.dev')||location.hostname.endsWith('.workers.dev')))location.replace('https://qiraat-awkaf.top'+location.pathname+location.search+location.hash);</script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <meta name="theme-color" content="#181C32">
@@ -904,7 +904,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
   <section id="view-assistant" class="hidden">
     <div class="card">
       <h3>🤖 المساعد الذكي — اسألي عن بياناتك بضغطة زر</h3>
-      <p class="mut" style="margin-top:-6px">مساعد محلي يعمل فوراً على بياناتك الحالية. أمثلة: «كم عاملة في غزة؟» — «من هي مشرفة مركز المحبة؟» — «أكبر المراكز» — «ابحث عن فاطمة».</p>
+      <p class="mut" style="margin-top:-6px">مساعد محلي يعمل فوراً على بياناتك الحالية. أمثلة: «كم عاملة في غزة؟» — «مين مشرفة مركز المحبة؟» — «أكبر المراكز» — «ابحث عن فاطمة».</p>
       <div class="chips" id="chips"></div>
       <div class="chatlog" id="chatlog"></div>
       <div class="chat-in">
@@ -1028,7 +1028,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <h3>📜 الأسانيد</h3>
     <div class="card" style="margin:12px 0; border:2px dashed var(--primary,#009EF7)">
       <h3>📥 استيراد أسماء الأسانيد من ملف</h3>
-      <p class="mut" style="margin-top:-4px">ارفعي ملف إكسل أو Word (.xlsx / .xls / .csv / .docx / .doc) — حتى عدة ملفات معاً — وستتعرّف المنصة على الأسماء والبيانات تلقائياً (اسم القارئة، المقرئة، الرواية/نوع السند، التواريخ، المحافظة، الدرجة...) وتدخل <b>كل اسم في سجل مستقل على حدة</b>، مع معاينة ومراجعة قبل الحفظ وتنبيه عند التكرار.</p>
+      <p class="mut" style="margin-top:-4px">ارفعي ملف إكسل أو Word (.xlsx / .xls / .csv / .docx / .doc) — حتى عدة ملفات معاً — وستتعرّف المنصة على الأسماء والبيانات تلقائياً (اسم القارئة، المقرئة، الرواية/نوع السند، التواريخ، المحافظة، الدرجة...) وتدخل <b>كل اسم في سجل مستقل لحاله</b>، مع معاينة ومراجعة قبل الحفظ وتنبيه عند التكرار.</p>
       <div class="field"><label>ملفات الأسانيد (إكسل / Word)</label><input type="file" id="impSanadFiles" accept=".xlsx,.xls,.csv,.docx,.doc,.txt" multiple></div>
       <button class="btn btn-gold" onclick="withLoading(this, importSanadFiles)">📥 قراءة الملفات وإدخال الأسماء</button>
     </div>
@@ -1327,7 +1327,7 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="sel"><select id="sanadFRiwaya" onchange="renderSanad()"><option value="">كل الروايات</option></select></div>
       <div class="sel"><select id="sanadFGov" onchange="renderSanad()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option></select></div>
-      <div class="sel"><select id="sanadFStatus" onchange="renderSanad()"><option value="">الكل: مجازات وقيد الإقراء</option><option value="مجازة">✅ المجازات</option><option value="قيد الإقراء">📖 قيد الإقراء</option></select></div>
+      <div class="sel"><select id="sanadFStatus" onchange="renderSanad()"><option value="">الكل: مجازات وقيد الإقراء</option><option value="مجازة">✅ المجازات — امتحنوا وخلصوا</option><option value="قيد الإقراء">📖 قيد الإقراء — لسه بيدرسوا</option></select></div>
       <div class="sel"><select id="sanadFComplete" onchange="renderSanad()"><option value="">كل الإجازات</option><option value="incomplete">⚠ ناقصة البيانات فقط</option><option value="complete">✅ مكتملة البيانات</option></select></div>
     </div>
     <div class="mut" id="sanadCount" style="margin-bottom:10px"></div>
@@ -2643,7 +2643,6 @@ function exitToLogin() {
   document.documentElement.classList.remove('instant-session', 'instant-lock');
   const app = $('appView'); if (app) app.classList.add('hidden');
   const login = $('loginView'); if (login) login.classList.remove('hidden');
-  const lb = $('loginBtn'); if (lb) { lb.disabled = false; lb.innerHTML = 'دخول'; }
 }
 /* خطوة تهيئة/عرض معزولة: فشل أي قسم لا يعطّل التنقل لباقي الأقسام أبداً */
 function safeStep(name, fn) {
@@ -2860,7 +2859,7 @@ function refreshWebauthnUI() {
   const hint = $('webauthnHint');
   if (hint) {
     if (!webauthnSupported()) hint.textContent = 'هذا المتصفح أو الجهاز لا يدعم الدخول بالبصمة.';
-    else hint.textContent = enrolled ? '✔️ ' + bioLabel() + ' مفعّلة لحسابك على هذا الجهاز.' : (isAppleDevice() ? 'على الآيفون تعمل ببصمة الوجه Face ID (قد يطلب الآيفون تفعيل كلمات سر آيكلاود).' : '');
+    else hint.textContent = enrolled ? '✔️ ' + bioLabel() + ' مفعّلة لحسابك على هذا الجهاز.' : (isAppleDevice() ? 'على الآيفون تعمل ببصمة الوجه Face ID.' : '');
   }
   const btn = $('webauthnBtn');
   if (btn) {
@@ -2883,7 +2882,7 @@ async function enableFingerprint() {
           ? { id: new TextEncoder().encode(s.uid), name: s.email || s.username, displayName: s.username }
           : { id: new TextEncoder().encode(s.username), name: s.username, displayName: s.username },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'discouraged', requireResidentKey: false },
+        authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required', residentKey: 'preferred' },
         attestation: 'none',
         hints: ['client-device'],
         timeout: 60000
@@ -3889,14 +3888,6 @@ function filteredSanad() {
     return true;
   });
 }
-function sanadShowStatus(status) {
-  // الضغط على بطاقة الحالة: تصفية القائمة والنزول إليها مباشرة
-  ['sanadQ','sanadFRiwaya','sanadFGov','sanadFType','sanadFComplete'].forEach(id => { const el = $(id); if (el) el.value = ''; });
-  const fs = $('sanadFStatus'); if (fs) fs.value = status;
-  renderSanad();
-  const target = $('sanadCount');
-  if (target) target.scrollIntoView({ behavior: 'smooth', block: 'start' });
-}
 function renderSanad() {
   try {
     if (!$('sanadBody')) return;
@@ -3921,8 +3912,8 @@ function renderSanad() {
     const _prog = list.length - _done;
     const _sb = $('sanadStatusBoxes');
     if (_sb) _sb.innerHTML =
-      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="sanadShowStatus(\'مجازة\')"><h3 style="margin:0">✅ المجازات</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>' +
-      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="sanadShowStatus(\'قيد الإقراء\')"><h3 style="margin:0">📖 قيد الإقراء</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرض القائمة</p></div>';
+      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="document.getElementById(\'sanadFStatus\').value=\'مجازة\';renderSanad()"><h3 style="margin:0">✅ المجازات — امتحنوا وخلصوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>' +
+      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="document.getElementById(\'sanadFStatus\').value=\'قيد الإقراء\';renderSanad()"><h3 style="margin:0">📖 قيد الإقراء — لسه بيدرسوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>';
     renderSanadIncompleteCard();
     renderSanadByMujiza();
     const rows = filteredSanad();
@@ -6206,7 +6197,7 @@ function importSanadExcel() {
 /* =====================================================================
    المساعد الذكي — محرك محلي فوري + Gemini اختياري
    ===================================================================== */
-const CHIPS = ['كم عاملة في غزة؟', 'كم عاملة في الشمال؟', 'كم متطوعة ومثبتة؟', 'أكبر المراكز', 'من هي مشرفة مركز المحبة؟', 'كم إجمالي الطالبات؟', 'كم دورة قائمة؟', 'ابحث عن فاطمة'];
+const CHIPS = ['كم عاملة في غزة؟', 'كم عاملة في الشمال؟', 'كم متطوعة ومثبتة؟', 'أكبر المراكز', 'مين مشرفة مركز المحبة؟', 'كم إجمالي الطالبات؟', 'كم دورة قائمة؟', 'ابحث عن فاطمة'];
 function addMsg(text, who) {
   const d = document.createElement('div');
   d.className = 'msg ' + who; d.textContent = text;
@@ -6276,7 +6267,7 @@ function localAnswer(raw) {
     const hits = records.filter(r => (r.name + ' ' + r.center + ' ' + r.supervisor).includes(frag)).slice(0, 8);
     if (hits.length) return 'وجدت ' + hits.length + ' نتيجة عن «' + frag + '»:\n' + hits.map(r => '• ' + r.name + ' — مركز ' + (r.center || '—') + ' — ' + (r.gov || '') + ' — جوال: ' + (r.phone || '—')).join('\n');
   }
-  return 'أهلاً بك أستاذة منى 🌙 أستطيع الإجابة فوراً عن:\n• كم عاملة في [محافظة]؟\n• التوزيع حسب العقد أو النمط\n• من هي مشرفة مركز [اسم المركز]؟\n• أكبر المراكز بعدد الطالبات\n• إجمالي الطالبات والمراكز والدورات\n• ابحث عن [اسم]\nجرّبي أحد الأسئلة الجاهزة بالأعلى.';
+  return 'أهلاً بك أستاذة منى 🌙 أستطيع الإجابة فوراً عن:\n• كم عاملة في [محافظة]؟\n• التوزيع حسب العقد أو النمط\n• مين مشرفة مركز [اسم المركز]؟\n• أكبر المراكز بعدد الطالبات\n• إجمالي الطالبات والمراكز والدورات\n• ابحث عن [اسم]\nجرّبي أحد الأسئلة الجاهزة بالأعلى.';
 }
 /* ترتيب النماذج المكتشفة: الحسابات الجديدة لا تحصل إلا على نماذج الجيل الثالث (3.x) — النماذج القديمة (2.5/2.0/1.5) تعيد 404 "no longer available to new users"، لذلك نكتشف ما يتيحه المفتاح فعلياً ونرتّبه بدل افتراض أسماء ثابتة */
 const AI_MODEL_EXCLUDES = ['tts', 'image', 'embedding', 'aqa', 'robotics', 'computer-use', 'deep-research'];
@@ -6443,7 +6434,7 @@ async function askAssistant() {
   const prompt = 'أنت مساعد ذكي لإدارة قسم القراءات (وزارة الأوقاف والشؤون الدينية الفلسطينية). أجب بالعربية باختصار ووضوح، واستخدم فقط البيانات التالية؛ إذا لم تكن الإجابة موجودة في البيانات قل ذلك بلطف. يمكنك حساب المجاميع والمقارنات من دليل المراكز.\n\nالبيانات:\n' + buildAiContext() + '\n\nالسؤال: ' + text;
   const res = await geminiAsk(key, prompt);
   if (res.ok) { wait.textContent = res.text; return; }
-  wait.textContent = '⚠️ تعذّر الاتصال بالذكاء الاصطناعي: ' + res.reason + ' — وفيما يلي إجابة من البيانات المحلية:\n' + localAnswer(text);
+  wait.textContent = '⚠️ ما قدرت أوصل للذكاء الاصطناعي: ' + res.reason + ' — وهاي إجابة من البيانات المحلية:\n' + localAnswer(text);
 }
 async function testAiKey() {
   const out = $('aiTestResult');
@@ -7126,10 +7117,7 @@ const Cloud = {
     const delays = [600, 1500];
     for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const doc = await Promise.race([
-          ref.get(),
-          new Promise((_, reject) => setTimeout(() => reject(new Error('profile-timeout')), 10000))
-        ]);
+        const doc = await ref.get();
         if (!doc.exists) return { status: 'missing' };
         return { status: 'ok', data: doc.data() || {} };
       } catch (e) {
@@ -7193,9 +7181,10 @@ const Cloud = {
       }
       // دخول بملف الحساب المحفوظ على هذا الجهاز؛ المراقبة الحية تطرد عند الإيقاف/الحذف عند عودة الاتصال
       setSession({ username: cache.name || user.email, email: user.email, uid: user.uid, role: cache.role || 'viewer', perms: cache.perms || {}, temp: !!cache.temp, expiresAt: cache.expiresAt || null, loginUsername: cache.username || '' });
+      try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
+      if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
       this.watchProfile(user);
       this.enterOrLock(user, cache.name || user.email);
-      this.pullInBackground(user);
       recordLogin(!!_justLoggedIn); _justLoggedIn = false;
       startTempExpiryWatch();
       maybeAutoBackup(); syncAiKeyFromCloud(); checkSecurityAlerts(true);
@@ -7219,9 +7208,10 @@ const Cloud = {
     cacheProfile({ uid: user.uid, name: u.name || '', email: user.email, role: u.role || 'viewer', perms: u.perms || {}, disabled: false, temp: !!u.temp, expiresAt: u.expiresAt || null, username: u.username || '' });
     setSession({ username: u.name || user.email, email: user.email, uid: user.uid, role: u.role || 'viewer', perms: u.perms || {}, temp: !!u.temp, expiresAt: u.expiresAt || null, loginUsername: u.username || '' });
     if (!isTempProfile(u)) indexAccountEmail(user.email);
+    try { await this.pull(); } catch (e) { console.warn('initial pull failed', e); }
+    if (!this.auth.currentUser || this.auth.currentUser.uid !== user.uid) return;
     this.watchProfile(user);
     this.enterOrLock(user, u.name || user.email);
-    this.pullInBackground(user);
     recordLogin(!!_justLoggedIn); _justLoggedIn = false;
     startTempExpiryWatch();
     maybeAutoBackup(); syncAiKeyFromCloud(); checkSecurityAlerts(true);
@@ -7273,15 +7263,10 @@ const Cloud = {
   async login(identifier, pass) {
     if (refreshLoginLockout()) return;
     _justLoggedIn = true; // دخول يدوي بكلمة المرور الآن = لا شاشة قفل بصمة
-    const btn = $('loginBtn');
-    const oldBtn = btn ? btn.innerHTML : '';
-    if (btn) { btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> جارٍ الدخول...'; }
     try {
       await this.auth.signInWithEmailAndPassword(loginIdentifierToEmail(identifier), pass);
       resetLoginLockout(); // دخول ناجح = تصفير عدّاد الفشل ومستوى الحظر
-      // الدخول الفعلي يقوده onAuthStateChanged؛ زر الدخول يبقى معطّلاً حتى فتح التطبيق
     } catch (e) {
-      if (btn) { btn.disabled = false; btn.innerHTML = oldBtn; }
       _justLoggedIn = false;
       if (e && (e.code === 'auth/user-not-found' || e.code === 'auth/invalid-credential' || e.code === 'auth/wrong-password' || e.code === 'auth/invalid-email' || e.code === 'auth/too-many-requests')) {
         if (recordLoginFailure(identifier)) showLoginError(lockoutMessage());
@@ -7346,16 +7331,6 @@ const Cloud = {
         }
       }, e => console.warn('main watch failed', e));
     } catch (e) { console.warn('watchMain failed', e); }
-  },
-  /* المزامنة الأولى بالخلفية: الدخول لا ينتظر تنزيل بيانات السحابة أبداً
-     (كان انتظار pull قبل فتح التطبيق يجمّد شاشة الدخول على الشبكات الضعيفة) */
-  pullInBackground(user) {
-    this.pull().then(() => {
-      if (this.auth && this.auth.currentUser && this.auth.currentUser.uid === user.uid && _entered) {
-        safeStep('renderAll', renderAll);
-        safeStep('renderViewData', () => renderViewData(state.view || 'dashboard'));
-      }
-    }).catch(e => console.warn('initial pull failed', e));
   },
   async pull() {
     try {
@@ -7639,7 +7614,7 @@ document.addEventListener('visibilitychange', () => { if (document.visibilitySta
 async function syncNow() {
   if (typeof Cloud === 'undefined' || !Cloud.enabled) { try { await Cloud.init(); } catch (e) {} }
   if (!Cloud.auth || !Cloud.auth.currentUser) {
-    toast('info', 'يلزم تسجيل الدخول', 'سجّل الدخول بحساب المنصة مرة واحدة، وبعدها تتم بقية الخطوات تلقائياً');
+    toast('info', 'لازم تسجيل دخول', 'سجّل دخولك بحساب المنصة مرة وحدة وبعدها كل إشي بيصير لحالو');
     setTimeout(() => exitToLogin(), 1000);
     return;
   }
