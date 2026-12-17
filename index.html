@@ -1695,8 +1695,8 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
       <div class="field"><label>مكان الميلاد</label><input id="sn_birthPlace"></div>
       <div class="field"><label>الدرجة</label><input id="sn_grade"></div>
       <div class="field"><label>تاريخ بداية الإقراء</label><input id="sn_startDate" type="date"></div>
-      <div class="field"><label>يوم الاختبار</label><input id="sn_examDay"></div>
-      <div class="field"><label>ساعة الاختبار</label><input id="sn_examTime"></div>
+      <div class="field"><label>الأيام</label><input id="sn_examDay"></div>
+      <div class="field"><label>الساعة</label><input id="sn_examTime"></div>
     </div>
     <div class="field"><label>سند الشيخ/الشيخة (اختياري)</label><textarea id="sn_sheikhSanad" placeholder="نص سند الشيخ المُجيز إن وُجد، مثال: عن شيخه فلان، عن شيخه فلان..."></textarea></div>
     <div class="field"><label>ملاحظات</label><textarea id="sn_notes"></textarea></div>
@@ -5543,7 +5543,7 @@ const EXPORT_DATASETS = {
   sanad: { label: 'السند والإجازات', rows: () => state.sanad || [], typeField: 'ijazaType', typeLabel: 'نوع الإجازة',
     cols: [['name', 'اسم القارئة'], ['sheikh', 'اسم المقرئة'], ['idNo', 'الهوية'], ['birthDate', 'تاريخ الميلاد'],
       ['birthPlace', 'مكان الميلاد'], ['grade', 'الدرجة'], ['riwaya', 'نوع السند'], ['startDate', 'تاريخ بداية الإقراء'],
-      ['date', 'تاريخ الاختبار'], ['examDay', 'اليوم'], ['examTime', 'الساعة'], ['center', 'اسم المركز'],
+      ['date', 'تاريخ الاختبار'], ['examDay', 'الأيام'], ['examTime', 'الساعة'], ['center', 'اسم المركز'],
       ['gov', 'المحافظة'], ['personType', 'الصفة'], ['ijazaType', 'نوع الإجازة'], ['sheikhSanad', 'سلسلة السند'], ['notes', 'ملاحظات']],
     short: ['name', 'riwaya', 'ijazaType', 'sheikh', 'date', 'gov'] },
   certificates: { label: 'الشهادات', rows: () => state.certificates || [], typeField: 'type', typeLabel: 'نوع الشهادة',
@@ -5674,7 +5674,7 @@ function renderExtraBackup() {
    نمطية)، مع معاينة قابلة للتعديل قبل الحفظ + إكسل تصدير/استيراد/نموذج
    ===================================================================== */
 const SANAD_GOVS = ['غزة', 'الشمال', 'الوسطى', 'خانيونس', 'رفح'];
-const SANAD_PERSON_TYPES = ['مدرّسة', 'مشرفة', 'طالبة', 'أخرى'];
+const SANAD_PERSON_TYPES = ['مدرّسة', 'مشرفة', 'طالبة', 'قارئة سند', 'أخرى'];
 function sanadNormDigits(s) {
   return String(s == null ? '' : s).replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
 }
@@ -5890,8 +5890,8 @@ function openSanadImportPreview(items) {
       '<div class="field"><label>مكان الميلاد</label><input id="si_' + i + '_birthPlace" value="' + esc(it.birthPlace || '') + '"></div>' +
       '<div class="field"><label>الدرجة</label><input id="si_' + i + '_grade" value="' + esc(it.grade || '') + '"></div>' +
       '<div class="field"><label>تاريخ بداية الإقراء</label><input id="si_' + i + '_startDate" type="date" value="' + esc(it.startDate || '') + '"></div>' +
-      '<div class="field"><label>يوم الاختبار</label><input id="si_' + i + '_examDay" value="' + esc(it.examDay || '') + '"></div>' +
-      '<div class="field"><label>ساعة الاختبار</label><input id="si_' + i + '_examTime" value="' + esc(it.examTime || '') + '"></div>' +
+      '<div class="field"><label>الأيام</label><input id="si_' + i + '_examDay" value="' + esc(it.examDay || '') + '"></div>' +
+      '<div class="field"><label>الساعة</label><input id="si_' + i + '_examTime" value="' + esc(it.examTime || '') + '"></div>' +
       '</div>' +
       '<details style="margin-top:6px"><summary style="cursor:pointer; font-weight:800">🔗 سلسلة السند' + (it.sheikhSanad ? ' (' + it.sheikhSanad.length + ' حرف)' : ' (فارغة)') + '</summary>' +
       '<div class="field" style="margin-top:8px"><textarea id="si_' + i + '_sheikhSanad" rows="5">' + esc(it.sheikhSanad || '') + '</textarea></div></details>' +
@@ -5956,7 +5956,7 @@ async function importSanadDocs() {
   if (items.length) openSanadImportPreview(items);
 }
 /* ---------- أسانيد إكسل: تصدير / نموذج / استيراد ---------- */
-const SANAD_EXPORT_HEADERS = [['name', 'اسم القارئة'], ['sheikh', 'اسم المقرئة'], ['idNo', 'الهوية'], ['birthDate', 'تاريخ الميلاد'], ['birthPlace', 'مكان الميلاد'], ['grade', 'الدرجة'], ['riwaya', 'نوع السند'], ['startDate', 'تاريخ بداية الإقراء'], ['date', 'تاريخ الاختبار'], ['examDay', 'اليوم'], ['examTime', 'الساعة'], ['center', 'اسم المركز'], ['gov', 'المحافظة'], ['personType', 'الصفة'], ['ijazaType', 'نوع الإجازة'], ['sheikhSanad', 'سند الشيخ'], ['notes', 'ملاحظات']];
+const SANAD_EXPORT_HEADERS = [['name', 'اسم القارئة'], ['sheikh', 'اسم المقرئة'], ['idNo', 'الهوية'], ['birthDate', 'تاريخ الميلاد'], ['birthPlace', 'مكان الميلاد'], ['grade', 'الدرجة'], ['riwaya', 'نوع السند'], ['startDate', 'تاريخ بداية الإقراء'], ['date', 'تاريخ الاختبار'], ['examDay', 'الأيام'], ['examTime', 'الساعة'], ['center', 'اسم المركز'], ['gov', 'المحافظة'], ['personType', 'الصفة'], ['ijazaType', 'نوع الإجازة'], ['sheikhSanad', 'سند الشيخ'], ['notes', 'ملاحظات']];
 function exportSanadExcel() {
   if (typeof XLSX === 'undefined') return toast('error', 'خطأ', 'مكتبة الإكسل غير متاحة (تحقق من الإنترنت)');
   const list = sanadList();
@@ -5984,7 +5984,7 @@ const SANAD_HEADER_MAP = [
   ['sheikh', ['اسم المقرئة', 'المقرئة', 'الشيخ المُجيز', 'الشيخ المجيز', 'الشيخة المجيزة', 'المجيز', 'المجيزة', 'sheikh']],
   ['idNo', ['الهوية', 'رقم الهوية', 'idNo']],
   ['startDate', ['تاريخ بداية الإقراء', 'تاريخ بداية الاقراء', 'بداية الإقراء', 'بداية الاقراء', 'تاريخ البداية']],
-  ['examDay', ['اليوم', 'يوم الاختبار']],
+  ['examDay', ['الأيام', 'الايام', 'اليوم', 'يوم الاختبار']],
   ['examTime', ['الساعة', 'ساعة الاختبار']],
   ['date', ['تاريخ نهاية الإقراء', 'نهاية الإقراء', 'تاريخ الاختبار', 'تاريخ الإجازة', 'تاريخ الاجازة', 'التاريخ', 'date']],
   ['birthDate', ['تاريخ الميلاد']],
