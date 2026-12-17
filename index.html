@@ -5914,7 +5914,15 @@ async function saveSanadImport() {
     recs.push(d);
   }
   if (!recs.length) return toast('info', 'تنبيه', 'لم يتم اختيار أي سجل للحفظ');
-  state.sanad = recs.concat(sanadList());
+  // مطابقة تلقائية: السلسلة/البيانات تروح لسجل نفس الطالبة الموجود بدل تكراره
+  const normNm = s => String(s || '').replace(/[\u064B-\u0652]/g, '').replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي').replace(/\s+/g, ' ').trim();
+  const existing = sanadList(); const fresh = []; let merged = 0;
+  recs.forEach(d => {
+    const m = existing.find(x => normNm(x.name) === normNm(d.name) && (!d.riwaya || !x.riwaya || x.riwaya === d.riwaya));
+    if (m) { SANAD_FIELDS.forEach(f => { if (d[f] && (f === 'sheikhSanad' || !m[f])) m[f] = d[f]; }); merged++; }
+    else fresh.push(d);
+  });
+  state.sanad = fresh.concat(existing);
   saveSanad();
   logActivity('استيراد أسانيد (' + recs.length + ')', recs.map(r => r.name).join('، ').slice(0, 200));
   closeSanadImport();
