@@ -3818,7 +3818,7 @@ const SANAD_TYPES = ['إجازة بالتلاوة', 'إجازة بالقراءة
 function sanadTypeLabel(t) { t = String(t || '').trim(); return t === 'إجازة بالحفظ' ? 'إجازة بالتلاوة' : t; }
 const SANAD_FIELDS = ['name', 'personType', 'status', 'idNo', 'birthDate', 'birthPlace', 'riwaya', 'ijazaType', 'sheikh', 'sheikhSanad', 'startDate', 'date', 'examDay', 'examTime', 'grade', 'gov', 'center', 'notes'];
 function sanadStatus(x) { const t = String((x && x.status) || '').trim(); if (t === 'مجازة' || t === 'قيد الإقراء') return t; const n = String((x && x.notes) || ''); if (/الدرجة|تاريخ الميلاد/.test(n)) return 'مجازة'; if (/بداية الإقراء/.test(n)) return 'قيد الإقراء'; return (x && x.date) ? 'مجازة' : 'قيد الإقراء'; }
-function sanadList() { return (state && Array.isArray(state.sanad)) ? state.sanad : []; }
+function sanadList() { const l = (state && Array.isArray(state.sanad)) ? state.sanad : []; if (!localStorage.getItem('daquran_sanad_qaria_v1')) { let ch = false; l.forEach(x => { if (x && x.personType !== 'قارئة سند') { x.personType = 'قارئة سند'; ch = true; } }); if (l.length) { localStorage.setItem('daquran_sanad_qaria_v1', '1'); if (ch && typeof saveSanad === 'function') saveSanad(); } } return l; }
 function saveSanad() { try { LS.set('daquran_sanad', state.sanad); } catch (e) {} markLocalDirty(); try { localStorage.setItem('daquran_sanad_dirty', String(Date.now())); } catch (e) {} if (typeof Cloud !== 'undefined' && Cloud.pushSanad) Cloud.pushSanad(); }
 function applySanad(list) {
   if (!Array.isArray(list)) return;
@@ -3966,7 +3966,7 @@ function openSanad(id) {
   $('sn_id').value = t ? t.id : '';
   SANAD_FIELDS.forEach(f => {
     const el = $('sn_' + f); if (!el) return;
-    el.value = t ? (f === 'ijazaType' ? sanadTypeLabel(t[f]) : (f === 'status' ? sanadStatus(t) : (t[f] || ''))) : (f === 'gov' ? 'غزة' : (f === 'status' ? 'مجازة' : (f === 'riwaya' ? SANAD_RIWAYAT[0] : (f === 'ijazaType' ? SANAD_TYPES[3] : (f === 'personType' ? 'مدرّسة' : '')))));
+    el.value = t ? (f === 'ijazaType' ? sanadTypeLabel(t[f]) : (f === 'status' ? sanadStatus(t) : (t[f] || ''))) : (f === 'gov' ? 'غزة' : (f === 'status' ? 'مجازة' : (f === 'riwaya' ? SANAD_RIWAYAT[0] : (f === 'ijazaType' ? SANAD_TYPES[3] : (f === 'personType' ? 'قارئة سند' : '')))));
     el.disabled = !canEdit('sanad');
   });
   // قيمة رواية/نوع غير موجودة بالقائمة (بيانات قديمة) تُحفظ كخيار إضافي
@@ -5877,7 +5877,7 @@ function openSanadImportPreview(items) {
       (dup ? '<div style="background:rgba(255,199,0,.15); border:1px solid var(--warning); border-radius:10px; padding:8px 12px; margin-bottom:10px">⚠️ تنبيه: توجد إجازة مسجلة بنفس الاسم والرواية والشيخ المُجيز — قد يكون هذا تكراراً.</div>' : '') +
       '<div class="form-grid">' +
       '<div class="field"><label>اسم المجازة *</label><input id="si_' + i + '_name" value="' + esc(it.name || '') + '"></div>' +
-      '<div class="field"><label>الصفة</label>' + sanadSelectHtml('si_' + i + '_personType', SANAD_PERSON_TYPES, it.personType || 'مدرّسة') + '</div>' +
+      '<div class="field"><label>الصفة</label>' + sanadSelectHtml('si_' + i + '_personType', SANAD_PERSON_TYPES, it.personType || 'قارئة سند') + '</div>' +
       '<div class="field"><label>الحالة</label>' + sanadSelectHtml('si_' + i + '_status', ['مجازة', 'قيد الإقراء'], it.status || 'مجازة') + '</div>' +
       '<div class="field"><label>الرواية *</label>' + sanadSelectHtml('si_' + i + '_riwaya', SANAD_RIWAYAT, it.riwaya || SANAD_RIWAYAT[0]) + '</div>' +
       '<div class="field"><label>نوع الإجازة</label>' + sanadSelectHtml('si_' + i + '_ijazaType', SANAD_TYPES, it.ijazaType || 'إجازة بالسند المتصل') + '</div>' +
@@ -6094,7 +6094,7 @@ function parseSanadRows(rows) {
     out.push({
       status: (String(get('grade') || '').trim() || String(get('birthDate') || '').trim()) ? 'مجازة' : ((startRaw !== '' && startRaw != null && String(startRaw).trim()) ? 'قيد الإقراء' : (date ? 'مجازة' : 'قيد الإقراء')),
       name: name,
-      personType: SANAD_PERSON_TYPES.indexOf(personType) >= 0 ? personType : 'مدرّسة',
+      personType: SANAD_PERSON_TYPES.indexOf(personType) >= 0 ? personType : 'قارئة سند',
       riwaya: rw.riwaya,
       ijazaType: ijazaType,
       sheikh: sanadCleanName(get('sheikh')),
