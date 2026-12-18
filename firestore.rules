@@ -92,9 +92,9 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
-    // فهرس إيميلات الحسابات (بصمات فقط) لفحص «نسيت كلمة المرور»
+    // فهرس إيميلات الحسابات: أُغلق الفحص العام (خصوصية) — قراءة للمديرة فقط
     match /accountIndex/{id} {
-      allow get: if true;
+      allow get: if isAdmin();
       allow list: if false;
       allow create, update: if canWrite();
       allow delete: if isAdmin();

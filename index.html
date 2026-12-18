@@ -2073,22 +2073,25 @@ function canSyncPersonIndex() {
   return !!s && (s.role === 'admin' || s.role === 'editor');
 }
 async function personIndexEntries(type, person) {
-  const entries = [{
+  // بصمة الاسم + الجوال فقط — لا بصمة لرقم الهوية وحده (خصوصية: من يعرف
+  // رقم هوية لا يستطيع التأكد إن كانت صاحبته مسجلة)
+  return [{
     id: await sha256(type + ':' + normName(person.name) + '|' + normPhone(person.phone)),
     shared: x => normName(x && x.name) === normName(person.name) && normPhone(x && x.phone) === normPhone(person.phone)
   }];
-  const idNo = String(person.idNo || '').trim();
-  if (idNo) entries.push({
-    id: await sha256(type + 'id:' + idNo),
-    shared: x => String((x && x.idNo) || '').trim() === idNo
-  });
-  return entries;
+}
+async function deleteLegacyIdIndex(type, person) {
+  // تنظيف بصمة رقم الهوية القديمة إن وُجدت (حذفها للمديرة فقط في القواعد)
+  const idNo = String((person && person.idNo) || '').trim();
+  if (!idNo || !Cloud.enabled) return;
+  try { await Cloud.db.collection('personIndex').doc(await sha256(type + 'id:' + idNo)).delete(); } catch (e) {}
 }
 async function indexPerson(type, person) {
   if (!Cloud.enabled || !person || !person.name) return;
   try {
     const entries = await personIndexEntries(type, person);
     await Promise.all(entries.map(e => Cloud.db.collection('personIndex').doc(e.id).set({ at: Date.now() })));
+    deleteLegacyIdIndex(type, person);
   } catch (e) {}
 }
 async function unindexPerson(type, person, remaining) {
@@ -5109,8 +5112,9 @@ async function deleteCloudUser(uid) {
    حتى تستطيع شاشة الدخول التحقق أن الإيميل له حساب قبل إرسال رابط الاستعادة،
    دون كشف قائمة الإيميلات لأحد. */
 async function indexAccountEmail(email) {
+  // لم نعد ننشئ بصمات إيميل (خصوصية) — نحذف القديمة إن وُجدت
   if (!Cloud.enabled || !email) return;
-  try { await Cloud.db.collection('accountIndex').doc(await sha256(email.trim().toLowerCase())).set({ at: Date.now() }); } catch (e) {}
+  try { await Cloud.db.collection('accountIndex').doc(await sha256(email.trim().toLowerCase())).delete(); } catch (e) {}
 }
 async function unindexAccountEmail(email) {
   if (!Cloud.enabled || !email) return;
@@ -5130,23 +5134,10 @@ async function forgotPassword() {
     markInvalid($('loginUser'), '');
     return false;
   }
-  let known = null; // null = تعذّر التحقق (قاعدة الفهرس غير منشورة بعد) فنرسل كالسابق
-  try {
-    const d = await Cloud.db.collection('accountIndex').doc(await sha256(v.toLowerCase())).get();
-    known = d.exists;
-  } catch (e) { known = null; }
-  if (known === false) {
-    showLoginError('لا يمكن إرسال رابط الاستعادة — هذا الإيميل ليس له حساب على المنصة.');
-    markInvalid($('loginUser'), '');
-    return false;
-  }
-  try {
-    await Cloud.auth.sendPasswordResetEmail(v);
-    showLoginError('');
-    toast('success', 'تم الإرسال 📧', 'أرسلنا رابط إعادة تعيين كلمة المرور إلى: ' + v + ' — تحققي من بريدك (وربما مجلد الرسائل غير المرغوبة).');
-  } catch (e) {
-    showLoginError('تعذّر إرسال رابط الاستعادة — تأكدي من الإيميل وحاولي مجدداً.');
-  }
+  // رسالة عامة دائماً: لا نؤكد ولا ننفي وجود حساب لهذا الإيميل (خصوصية)
+  try { await Cloud.auth.sendPasswordResetEmail(v); } catch (e) {}
+  showLoginError('');
+  toast('success', 'تم الإرسال 📧', 'إذا كان هذا الإيميل مسجلاً على المنصة، سيصلك رابط إعادة تعيين كلمة المرور — تحققي من بريدك (وربما مجلد الرسائل غير المرغوبة).');
   return false;
 }
 
