@@ -3990,8 +3990,8 @@ function saveSanadForm() {
   const d = {}; SANAD_FIELDS.forEach(f => { const el = $('sn_' + f); if (el) d[f] = el.value.trim(); });
   if (!d.name) { markInvalid($('sn_name'), 'اسم المجازة مطلوب'); focusInvalid($('sn_name')); return; }
   if (!d.riwaya) { markInvalid($('sn_riwaya'), 'الرواية مطلوبة'); focusInvalid($('sn_riwaya')); return; }
-  const dupName = sanadList().find(x => x.id !== id && normName(x.name) === normName(d.name));
-  if (dupName) { markInvalid($('sn_name'), 'هذا الاسم موجود مسبقاً في السند والإجازات — لا يُضاف مرة أخرى'); focusInvalid($('sn_name')); toast('error', 'اسم مكرر', '«' + d.name + '» موجودة مسبقاً، ولم تتم الإضافة'); return; }
+  const dupName = sanadList().find(x => x.id !== id && normName(x.name) === normName(d.name) && normName(x.riwaya) === normName(d.riwaya));
+  if (dupName) { markInvalid($('sn_name'), 'هذا الاسم موجود مسبقاً بنفس الرواية — لا يُضاف مرة أخرى'); focusInvalid($('sn_name')); toast('error', 'اسم مكرر', '«' + d.name + '» موجودة مسبقاً، ولم تتم الإضافة'); return; }
   if (id) { const cur = sanadList().find(x => x.id === id); if (cur) Object.assign(cur, d); }
   else { d.id = uid(); state.sanad.unshift(d); }
   saveSanad();
@@ -5938,7 +5938,7 @@ async function saveSanadImport() {
   const existing = sanadList(); const fresh = []; let merged = 0;
   recs.forEach(d => {
     const rwEq = (a, b) => { const canon = r => String(r || '').replace(/^.*عن\s+/, '').trim(); return !a || !b || a === b || canon(a) === canon(b) || canon(a) === b || a === canon(b); };
-    const m = existing.concat(fresh).find(x => normNm(x.name) === normNm(d.name));
+    const m = existing.concat(fresh).find(x => normNm(x.name) === normNm(d.name) && rwEq(x.riwaya, d.riwaya));
     if (m) { SANAD_FIELDS.forEach(f => { if (d[f] && !m[f]) m[f] = d[f]; }); if (d.status === 'قيد الإقراء' && !String(m.grade || '').trim()) m.status = 'قيد الإقراء'; merged++; }
     else fresh.push(d);
   });
