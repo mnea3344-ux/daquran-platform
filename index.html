@@ -6102,7 +6102,7 @@ function parseSanadRows(rows) {
       else ijazaType = 'إجازة بالسند المتصل';
     }
     out.push({
-      status: (String(get('grade') || '').trim() || String(get('birthDate') || '').trim()) ? 'مجازة' : ((startRaw !== '' && startRaw != null && String(startRaw).trim()) ? 'قيد الإقراء' : (date ? 'مجازة' : 'قيد الإقراء')),
+      status: String(get('grade') || '').trim() ? 'مجازة' : ((startRaw !== '' && startRaw != null && String(startRaw).trim()) ? 'قيد الإقراء' : (date ? 'مجازة' : 'قيد الإقراء')),
       name: name,
       personType: SANAD_PERSON_TYPES.indexOf(personType) >= 0 ? personType : 'قارئة سند',
       riwaya: rw.riwaya,
