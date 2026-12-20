@@ -1322,12 +1322,13 @@ tr.row-overdue td{background:rgba(241,65,108,.06)}
     <div class="toolbar">
       <div class="grow"><input id="sanadQ" placeholder="🔍 بحث: اسم المجازة، الشيخ المُجيز، الرواية..." oninput="renderSanad()"></div>
       <button class="btn btn-gold" id="sanadAddBtn" onclick="openSanad()">➕ إضافة إجازة</button>
+      <button class="btn btn-danger-solid" id="sanadDelAllBtn" onclick="deleteAllSanad()">🗑️ حذف الكل</button>
     </div>
     <div class="toolbar">
       <div class="sel"><select id="sanadFRiwaya" onchange="renderSanad()"><option value="">كل الروايات</option></select></div>
       <div class="sel"><select id="sanadFGov" onchange="renderSanad()"><option value="">كل المحافظات</option><option>غزة</option><option>الشمال</option><option>الوسطى</option><option>خانيونس</option><option>رفح</option></select></div>
       <div class="sel"><select id="sanadFType" onchange="renderSanad()"><option value="">كل أنواع الإجازة</option><option>إجازة بالتلاوة</option><option>إجازة بالقراءة والإقراء</option><option>إجازة بالقراءات</option><option>إجازة بالسند المتصل</option><option>قراءة فقط</option></select></div>
-      <div class="sel"><select id="sanadFStatus" onchange="renderSanad()"><option value="">الكل: مجازات وقيد الإقراء</option><option value="مجازة">✅ المجازات — امتحنوا وخلصوا</option><option value="قيد الإقراء">📖 قيد الإقراء — لسه بيدرسوا</option></select></div>
+      <div class="sel"><select id="sanadFStatus" onchange="renderSanad()"><option value="">الكل: مجازات وقيد الإقراء</option><option value="مجازة">✅ المجازات</option><option value="قيد الإقراء">📖 قيد الإقراء</option></select></div>
       <div class="sel"><select id="sanadFComplete" onchange="renderSanad()"><option value="">كل الإجازات</option><option value="incomplete">⚠ ناقصة البيانات فقط</option><option value="complete">✅ مكتملة البيانات</option></select></div>
     </div>
     <div class="mut" id="sanadCount" style="margin-bottom:10px"></div>
@@ -3922,8 +3923,8 @@ function renderSanad() {
     const _prog = list.length - _done;
     const _sb = $('sanadStatusBoxes');
     if (_sb) _sb.innerHTML =
-      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="document.getElementById(\'sanadFStatus\').value=\'مجازة\';renderSanad()"><h3 style="margin:0">✅ المجازات — امتحنوا وخلصوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>' +
-      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="document.getElementById(\'sanadFStatus\').value=\'قيد الإقراء\';renderSanad()"><h3 style="margin:0">📖 قيد الإقراء — لسه بيدرسوا</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>';
+      '<div class="card" style="cursor:pointer; border-top:5px solid #1db954" onclick="document.getElementById(\'sanadFStatus\').value=\'مجازة\';renderSanad()"><h3 style="margin:0">✅ المجازات</h3><div class="num" style="font-size:34px;font-weight:900">' + _done + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>' +
+      '<div class="card" style="cursor:pointer; border-top:5px solid #f5a623" onclick="document.getElementById(\'sanadFStatus\').value=\'قيد الإقراء\';renderSanad()"><h3 style="margin:0">📖 قيد الإقراء</h3><div class="num" style="font-size:34px;font-weight:900">' + _prog + '</div><p class="mut" style="margin:0">اضغطي لعرضهم لحالهم</p></div>';
     renderSanadIncompleteCard();
     renderSanadByMujiza();
     const rows = filteredSanad();
@@ -3989,6 +3990,8 @@ function saveSanadForm() {
   const d = {}; SANAD_FIELDS.forEach(f => { const el = $('sn_' + f); if (el) d[f] = el.value.trim(); });
   if (!d.name) { markInvalid($('sn_name'), 'اسم المجازة مطلوب'); focusInvalid($('sn_name')); return; }
   if (!d.riwaya) { markInvalid($('sn_riwaya'), 'الرواية مطلوبة'); focusInvalid($('sn_riwaya')); return; }
+  const dupName = sanadList().find(x => x.id !== id && normName(x.name) === normName(d.name));
+  if (dupName) { markInvalid($('sn_name'), 'هذا الاسم موجود مسبقاً في السند والإجازات — لا يُضاف مرة أخرى'); focusInvalid($('sn_name')); toast('error', 'اسم مكرر', '«' + d.name + '» موجودة مسبقاً، ولم تتم الإضافة'); return; }
   if (id) { const cur = sanadList().find(x => x.id === id); if (cur) Object.assign(cur, d); }
   else { d.id = uid(); state.sanad.unshift(d); }
   saveSanad();
@@ -4007,6 +4010,25 @@ async function deleteSanad() {
   logActivity('حذف إجازة سند', old ? old.name : '');
   closeSanadModal(); renderSanad(); renderSanadDashCard();
   toast('success', 'تم', 'تم الحذف');
+}
+async function deleteAllSanad() {
+  if (!canEdit('sanad')) return toast('error', 'غير مصرح', 'حساب المشاهدة لا يمكنه الحذف');
+  const list = sanadList();
+  const muj = list.filter(x => sanadStatus(x) === 'مجازة');
+  const qid = list.filter(x => sanadStatus(x) === 'قيد الإقراء');
+  if (!list.length) return toast('info', 'تنبيه', 'لا توجد سجلات في السند والإجازات');
+  const choice = await confirmDialog({ title: 'حذف جميع من في السند والإجازات؟', text: 'اختر ما تريد حذفه نهائياً: المجازات (' + muj.length + ') أم قيد الإقراء (' + qid.length + ')؟', icon: '🗑️', confirmText: 'حذف المجازات', altText: 'حذف قيد الإقراء', danger: true });
+  if (choice !== true && choice !== 'alt') return;
+  const target = choice === true ? 'مجازة' : 'قيد الإقراء';
+  const count = choice === true ? muj.length : qid.length;
+  if (!count) return toast('info', 'تنبيه', 'لا توجد سجلات في «' + target + '»');
+  const ok = await confirmDialog({ title: 'تأكيد الحذف النهائي', text: 'سيتم حذف ' + count + ' سجلاً من «' + target + '» نهائياً ولا يمكن التراجع.', confirmText: 'نعم، حذف الكل', danger: true });
+  if (!ok) return;
+  state.sanad = list.filter(x => sanadStatus(x) !== target);
+  saveSanad();
+  logActivity('حذف جميع ' + target + ' من السند', count + ' سجلاً');
+  renderSanad(); renderSanadDashCard();
+  toast('success', 'تم', 'تم حذف ' + count + ' سجلاً من «' + target + '»');
 }
 /* سلسلة السند: المجازة ← الشيخ المُجيز ← شيخه... بمطابقة الأسماء، آمنة ضد الحلقات */
 function buildSanadChain(rec) {
@@ -5916,7 +5938,7 @@ async function saveSanadImport() {
   const existing = sanadList(); const fresh = []; let merged = 0;
   recs.forEach(d => {
     const rwEq = (a, b) => { const canon = r => String(r || '').replace(/^.*عن\s+/, '').trim(); return !a || !b || a === b || canon(a) === canon(b) || canon(a) === b || a === canon(b); };
-    const m = existing.find(x => normNm(x.name) === normNm(d.name) && rwEq(x.riwaya, d.riwaya));
+    const m = existing.concat(fresh).find(x => normNm(x.name) === normNm(d.name));
     if (m) { SANAD_FIELDS.forEach(f => { if (d[f] && (f === 'sheikhSanad' || !m[f])) m[f] = d[f]; }); merged++; }
     else fresh.push(d);
   });
