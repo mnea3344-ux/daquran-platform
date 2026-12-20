@@ -5939,7 +5939,7 @@ async function saveSanadImport() {
   recs.forEach(d => {
     const rwEq = (a, b) => { const canon = r => String(r || '').replace(/^.*عن\s+/, '').trim(); return !a || !b || a === b || canon(a) === canon(b) || canon(a) === b || a === canon(b); };
     const m = existing.concat(fresh).find(x => normNm(x.name) === normNm(d.name));
-    if (m) { SANAD_FIELDS.forEach(f => { if (d[f] && (f === 'sheikhSanad' || !m[f])) m[f] = d[f]; }); merged++; }
+    if (m) { SANAD_FIELDS.forEach(f => { if (d[f] && !m[f]) m[f] = d[f]; }); merged++; }
     else fresh.push(d);
   });
   state.sanad = fresh.concat(existing);
