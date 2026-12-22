@@ -1,0 +1,10 @@
+/data.json /404 404
+/.env /404 404
+/.env.* /404 404
+/firestore.rules /404 404
+/logo-source.png /404 404
+/backup /404 404
+/backup/* /404 404
+/passwords /404 404
+/config /404 404
+/.git/* /404 404
