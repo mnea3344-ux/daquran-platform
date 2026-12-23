@@ -23,11 +23,11 @@ service cloud.firestore {
 
     // بيانات المنصة:
     // - main وبقية الوثائق: قراءة للفعّالات، كتابة للمديرة والمحرّرات، حذف للمديرة فقط
-    // - aiConfig (مفتاح الذكاء الاصطناعي): قراءة للمديرة والمحرّرات فقط، كتابة/حذف للمديرة فقط
+    // - aiConfig (مفتاح الذكاء الاصطناعي): قراءة للمديرة والمحرّرات الدائمات فقط (لا المؤقتات)، كتابة/حذف للمديرة فقط
     // - backup-* (النسخ الاحتياطية): قراءة وحذف للمديرة فقط، كتابة للمديرة والمحرّرات
     // ملاحظة: aiConfig والنسخ مستثناة صراحة من القاعدة العامة داخل نفس القاعدة.
     match /daquran/{docId} {
-      allow get: if docId == 'aiConfig' ? canWrite()
+      allow get: if docId == 'aiConfig' ? (canWrite() && profile().get('temp', false) != true)
                    : docId.matches('backup-.*') ? isAdmin()
                    : activeUser();
       allow list: if false;
@@ -92,9 +92,9 @@ service cloud.firestore {
       allow list, delete: if false;
     }
 
-    // فهرس إيميلات الحسابات: أُغلق الفحص العام (خصوصية) — قراءة للمديرة فقط
+    // فهرس إيميلات الحسابات (بصمات فقط) لفحص «نسيت كلمة المرور»
     match /accountIndex/{id} {
-      allow get: if isAdmin();
+      allow get: if true;
       allow list: if false;
       allow create, update: if canWrite();
       allow delete: if isAdmin();
