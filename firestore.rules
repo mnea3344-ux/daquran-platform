@@ -75,7 +75,7 @@ service cloud.firestore {
         && strCap(request.resource.data, 'courseSchedule', 80)
         && strCap(request.resource.data, 'mode', 20)
         && strCap(request.resource.data, 'appointmentDate', 10);
-      allow read: if activeUser();
+      allow read: if canWrite() || (activeUser() && profile().get('perms', {}).get('registrations', 'view') != 'none');
       allow update, delete: if canWrite();
     }
 
